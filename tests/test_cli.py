@@ -78,5 +78,5 @@ class CliTest(unittest.TestCase):
         _, help_output = self.run_cli("/help")
         for alias in ("/man", "/manual"):
             self.assertEqual(self.run_cli(alias)[1], help_output)
-        for command in ("/allbase", "/sync", "/altarts", "/art use", "/cleanexif"):
+        for command in ("/allbase", "/sync", "/altarts", "/art use", "/cleanexif", "/checkupdate"):
             self.assertIn(command, help_output)

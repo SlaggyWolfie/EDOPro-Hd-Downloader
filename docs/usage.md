@@ -30,6 +30,7 @@ Set `edopro_directory` if the launcher is stored elsewhere. You can use a relati
 | `/purge`, `/purge preview` | Remove obsolete prerelease images with valid replacements, or list the candidates. |
 | `/auditpics` | Scan local card and Field Spell images and remove recognized card backs and HTML pages saved as images. |
 | `/cleanexif` | Remove EXIF from existing Field Spell JPEGs. |
+| `/checkupdate` | Compare the running version with the latest published GitHub release and show its link if newer. |
 | `/help`, `/man`, `/manual` | Show commands and examples. |
 | `/exit` | Exit. |
 
