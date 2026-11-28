@@ -57,7 +57,7 @@ def fetch_cards(params):
         raise
 
 
-def lookup_unknown(db, ids):
+def lookup_unknown(db, ids, catalogue_names):
     version = db.execute("SELECT value FROM settings WHERE key = 'catalogue_version'").fetchone()["value"]
     with db:
         db.execute("DELETE FROM art_lookups WHERE version != ?", (version,))
@@ -68,6 +68,17 @@ def lookup_unknown(db, ids):
         for card in records:
             for code in {card["id"], *(image["id"] for image in card["card_images"])}:
                 matches[code] = card
+        names = {
+            card["name"] for card in records
+            if len(card["card_images"]) == 1 and card["name"] not in catalogue_names
+            and "|" not in card["name"]
+        }
+        if names:
+            families = {card["name"]: card for card in fetch_cards({"name": "|".join(sorted(names))})}
+            for code, card in matches.items():
+                family = families.get(card["name"])
+                if family and code in {image["id"] for image in family["card_images"]}:
+                    matches[code] = family
         with db:
             for code in group:
                 cached[code] = matches.get(code)
@@ -84,9 +95,16 @@ def missing_alternates(db, requested, installed, aliases):
             by_code[code] = card
 
     reverse_ids = {target: source for source, target in ID_CONVERSION.items()}
-    ids = {reverse_ids.get(aliases.get(code, code), aliases.get(code, code)) for code in requested}
+    ids = {reverse_ids.get(code, code) for code in requested}
+    parents = {reverse_ids.get(aliases[code], aliases[code]) for code in requested if code in aliases}
+    ids.update(parents)
+    families = ids.copy()
+    ids.update(
+        reverse_ids.get(code, code) for code, parent in aliases.items()
+        if reverse_ids.get(parent, parent) in families and code not in installed
+    )
     unknown = ids - by_code.keys()
-    recovered = lookup_unknown(db, unknown) if unknown else {}
+    recovered = lookup_unknown(db, unknown, by_name) if unknown else {}
     if unknown - recovered.keys():
         print(f"{len(unknown - recovered.keys())} passcodes have no matching YGOPRODeck entry.")
 
@@ -104,9 +122,9 @@ def missing_alternates(db, requested, installed, aliases):
                     variants.update(image["id"] for image in matching[0]["images"])
 
     return [
-        card for code in sorted(variants)
-        if (card := DownloadCard(code, False))
-        and ID_CONVERSION.get(code, code) not in installed and not image_path(card).exists()
+        card for card in (DownloadCard(code, False) for code in sorted(variants))
+        if ID_CONVERSION.get(card.card_id, card.card_id) not in installed
+        and not image_path(card).exists()
     ]
 
 

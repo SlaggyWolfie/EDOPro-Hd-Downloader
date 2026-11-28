@@ -1,4 +1,4 @@
-DOWNLOADER_VERSION = "3.0.3"
+DOWNLOADER_VERSION = "3.1.0"
 """Program version"""
 
 REQUEST_HEADERS    = {

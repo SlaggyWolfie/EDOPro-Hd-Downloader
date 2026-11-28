@@ -1,0 +1,31 @@
+# Downloader usage
+
+Run the downloader from the EDOPro directory so it can find `deck`, `pics`, and your local card databases.
+
+| Input | Action |
+| --- | --- |
+| Deck name without `.ydk` | Download images for card IDs in `deck/<name>.ydk`. |
+| `/allcards`, `/allfields`, `/alltokens` | Download card images, cropped Field Spell art, or token images. |
+| `/all` | Download card images and Field Spell art. |
+| `/force <input>` | Refresh a deck or bulk download unconditionally. Selected artwork overrides still apply. |
+| `/sync`, `/sync now` | Process due refreshes. Add `now` to check the catalogue version immediately. |
+| `/sync card <ID>` | Refresh a catalogue card by card or image ID. |
+| `/sync set <name or code>` | Refresh cards in an exact set name or printing code. |
+| `/altarts [ID ...]` | Download missing artwork for cards in `pics` or for the specified card and image IDs. |
+| `/art list`, `/art use <set-code> <region>`, `/art reset <passcode>` | List, install, or reset a printing-specific override. |
+| `/cleanexif` | Remove EXIF from existing Field Spell JPEGs. |
+| `/help`, `/exit` | Show help or exit. |
+
+## Incremental sync and localization
+
+The first sync saves a catalogue baseline. Use a deck or bulk command to populate missing art from before that baseline. The downloader imports v2.x tracker entries into `hd_downloader.sqlite3` on first use and checks the corresponding files before trusting those entries. Keep the database with your `pics` directory to retain catalogue state, pending checks, and selected overrides.
+
+Later syncs check YGOPRODeck’s database version at most once per day by default. A new version triggers a catalogue comparison. Relevant differences include names, former names, card text, TCG release details, set membership, and image IDs or URLs. Cards crossing their recorded first TCG release date can also be picked up when the database version stays the same. The queue persists across runs and schedules a follow-up after seven days. Run sync again to process due work. Failed requests stay queued.
+
+For an existing image, the downloader uses its ETag or Last-Modified header when available. A 304 keeps the local file. A fresh response is checked as a JPEG, hashed, and written atomically when its contents differ. An older image replaced at the same URL without a catalogue signal may need a targeted refresh. YGOPRODeck supplies English images and offers translated card data separately. [YGOPRODeck API guide](https://ygoprodeck.com/api-guide/)
+
+## Download pacing
+
+Up to four image jobs can overlap, including while an earlier transfer waits for a response or receives a body. Requests still start about one second apart across all workers. Concurrency can hide latency on slow responses. A full catalogue download can still take hours at this pace.
+
+YGOPRODeck publishes a 20 requests-per-second limit for card data and a one-hour block if exceeded. This client spaces card-data requests by at least 100 ms. The image host gives no numeric rate limit and asks clients to cache images and avoid high-volume requests. Image requests, including conditional requests, share the one-second spacing. HTTP 403 and 429 pause the affected queue, as does 503 with Retry-After. The running process observes the supplied delay or waits an hour when no usable delay was given. [YGOPRODeck API guide](https://ygoprodeck.com/api-guide/)

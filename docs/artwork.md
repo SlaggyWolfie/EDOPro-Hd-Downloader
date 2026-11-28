@@ -1,0 +1,30 @@
+# Card artwork
+
+## Alternate images
+
+`/altarts` reads numeric JPEG and PNG filenames directly under `pics` and finds the corresponding cards in the cached YGOPRODeck catalogue. `/altarts 1861629` does the same for a specific card. A single card record can contain several `card_images` entries. For example, Decode Talker has images `1861629` and `1861630`. The downloader saves missing entries using their own image IDs, so the base image and its alternate can coexist.
+
+The downloader reads nearby alias relationships from local EDOPro `.cdb` files in read-only mode. For IDs it cannot resolve from the catalogue, it sends numeric passcodes in small batches to YGOPRODeck. It caches matches and misses until the catalogue version changes. Existing numeric files, including PNGs, are preserved by this command. EDOPro can offer alternate art when its own database recognizes the corresponding passcode. [YGOPRODeck API guide](https://ygoprodeck.com/api-guide/) · [Project Ignis alias conventions](https://github.com/ProjectIgnis/BabelCDB)
+
+## Over Frame and Extended Art
+
+YGOPRODeck exposes alternate image IDs when it has them. Its API can list a printing without supplying that printing’s image or a set-code-to-image mapping. The downloader supports a local list of verified variant images. Copy `art_variants.example.json` to `art_variants.json` and add entries shaped like this illustrative example:
+
+```json
+[
+  {
+    "set_code": "BLGG-EN137",
+    "region": "TCG-EN",
+    "passcode": 12381100,
+    "source": "my-art/magia-extended.jpg"
+  }
+]
+```
+
+Provide the verified JPEG yourself as a local path or a direct HTTPS URL. Relative paths are resolved from the working directory. Regions are your own labels for distinguishing printings. The sample does not include an image. Select the entry with `/art use BLGG-EN137 TCG-EN`. The choice is saved in SQLite and applied to the corresponding `pics/<passcode>.jpg` during later downloads. Back up any custom file you want to keep before using art selection on its passcode. [Konami’s Extended Art announcement](https://www.yugioh-card.com/eu/the-yu-gi-oh-trading-card-game-launches-even-more-extended-art-cards-in-battles-of-legend-glorious-gallery/) · [Project Ignis FAQ](https://projectignis.github.io/faq.html)
+
+## EXIF in Field Spell crops
+
+The downloader removes EXIF from newly fetched Field Spell JPEGs in `pics/field` without recompressing the image. Run `/cleanexif` to apply that to existing Field Spell JPEGs without making any network requests. The command reports the bytes saved and preserves HTTP validators for tracked files. XMP and other non-EXIF segments are kept. Removing EXIF also removes any EXIF orientation tag and embedded thumbnail.
+
+In the sample checked for this project, full-card JPEGs contained no EXIF. Some crops had only a tiny block, while crops with embedded thumbnails saved several KiB each. Full-card JPEGs keep their original bytes.
