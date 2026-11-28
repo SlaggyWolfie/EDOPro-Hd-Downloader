@@ -10,7 +10,6 @@ from commands.cmd_help import COMMAND_HELP
 from sync import COMMAND_SYNC
 from constants import SETUP_CREATION_FOLDERS
 
-from os.path import exists
 from os import makedirs
 
 def setup_commands():
@@ -26,5 +25,4 @@ def setup_commands():
 
 def setup_folders():
 	for f in SETUP_CREATION_FOLDERS:
-		if not exists(f):
-			makedirs(f)
+		makedirs(f, exist_ok=True)

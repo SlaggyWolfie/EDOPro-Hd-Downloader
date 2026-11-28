@@ -79,12 +79,13 @@ def fetch_image(db, path, source, *, refresh=False, force=False):
     return new_digest != digest
 
 
-def download_image(db, card, *, refresh=False):
-    source = image_url(card)
+def download_image(db, card, *, source=None, refresh=False):
+    source = source or image_url(card)
     if not card.artwork:
         override = db.execute(
             "SELECT source FROM overrides WHERE passcode = ?", (convert_id(card.card_id),)
         ).fetchone()
         if override:
             source = override["source"]
+            refresh = False
     return fetch_image(db, image_path(card), source, refresh=refresh, force=card.force)

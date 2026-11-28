@@ -2,6 +2,7 @@ from contextlib import closing
 from datetime import date
 import json
 from time import time
+from urllib.parse import urlsplit
 
 import requests
 
@@ -111,12 +112,22 @@ def update_catalogue(db, now, *, check_now=False):
 
 def process_pending(db, now):
     rows = db.execute("SELECT * FROM pending WHERE due <= ? ORDER BY due, id, artwork", (now,)).fetchall()
+    sources = {}
+    if rows:
+        for record in read_catalogue(db):
+            for image in record["images"]:
+                for artwork, field in ((False, "image_url"), (True, "image_url_cropped")):
+                    url = image.get(field) or ""
+                    parsed = urlsplit(url)
+                    if parsed.scheme == "https" and parsed.netloc == "images.ygoprodeck.com":
+                        sources[image["id"], artwork] = url
+
     for row in rows:
         card = DownloadCard(row["id"], bool(row["artwork"]))
         try:
             with db:
-                download_image(db, card, refresh=True)
                 key = (card.card_id, card.artwork)
+                download_image(db, card, source=sources.get(key), refresh=True)
                 if row["followup"]:
                     db.execute("DELETE FROM pending WHERE id = ? AND artwork = ?", key)
                 else:
