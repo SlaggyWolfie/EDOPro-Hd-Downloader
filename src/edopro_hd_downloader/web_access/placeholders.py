@@ -1,3 +1,4 @@
+from codecs import BOM_UTF8
 from io import BytesIO
 
 from PIL import Image
@@ -24,3 +25,8 @@ def is_card_back(data):
         sum(abs(a - b) for a, b in zip(thumbnail, reference)) <= 6 * len(reference)
         for reference in CARD_BACKS
     )
+
+
+def is_html_response(data):
+    prefix = data[:256].removeprefix(BOM_UTF8).lstrip().lower()
+    return prefix.startswith((b"<!doctype html", b"<html"))

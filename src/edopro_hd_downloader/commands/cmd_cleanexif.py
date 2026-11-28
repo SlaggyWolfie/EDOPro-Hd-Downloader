@@ -6,16 +6,20 @@ from edopro_hd_downloader.commands.typing import DownloaderCommand
 from edopro_hd_downloader.tracker import image_record, open_manifest
 from edopro_hd_downloader.web_access.downloader import check_jpeg, replace_image
 from edopro_hd_downloader.web_access.jpeg_metadata import strip_exif
+from edopro_hd_downloader.web_access.placeholders import is_html_response
 
 
 def clean_crops(_):
-    count = saved = 0
+    count = saved = skipped = html_files = 0
     with closing(open_manifest()) as db:
         for path in Path("pics/field").iterdir():
             if path.suffix.lower() not in (".jpg", ".jpeg") or path.is_symlink() or not path.is_file():
                 continue
             try:
                 original = path.read_bytes()
+                if is_html_response(original):
+                    html_files += 1
+                    raise ValueError("contains an HTML page saved as an image")
                 check_jpeg(original)
                 cleaned = strip_exif(original)
                 if cleaned == original:
@@ -31,8 +35,13 @@ def clean_crops(_):
                 count += 1
                 saved += len(original) - len(cleaned)
             except (OSError, ValueError) as error:
-                print(f"{path}: {error}")
+                skipped += 1
+                print(f"{path.as_posix()} - skipped: {error}.")
     print(f"Removed EXIF from {count} crops, saving {saved:,} bytes.")
+    if skipped:
+        print(f"Skipped {skipped} unreadable or invalid crop files.")
+    if html_files:
+        print("Run /auditpics to remove recognized card backs and HTML files saved as images.")
     return []
 
 

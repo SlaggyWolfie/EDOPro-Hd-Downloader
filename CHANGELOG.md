@@ -2,6 +2,11 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.3.2
+
+- Improved `/cleanexif` diagnostics for invalid crops and HTTP error pages saved as JPEGs.
+- Extended `/auditpics` to remove HTML files saved as images and record the affected IDs as unavailable.
+
 ## 3.3.1
 
 - Moved the Python package and its tests under `src/edopro_hd_downloader/` and `tests/`. The source launcher is now `python -m edopro_hd_downloader` after an editable install.

@@ -8,7 +8,7 @@ from time import time
 from typing import NamedTuple
 from urllib.parse import urlsplit
 
-from PIL import Image
+from PIL import Image, UnidentifiedImageError
 import requests
 
 from edopro_hd_downloader.commands.typing import DownloadCard
@@ -58,6 +58,8 @@ def check_jpeg(data):
             if image.format != "JPEG":
                 raise ValueError("Expected a JPEG image")
             image.load()
+    except UnidentifiedImageError as error:
+        raise ValueError("not a recognizable JPEG image") from error
     except Image.DecompressionBombError as error:
         raise ValueError(str(error)) from error
 

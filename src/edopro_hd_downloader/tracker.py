@@ -88,5 +88,5 @@ def mark_unavailable(db, path, card_id, reason, source=None, *, remove=False):
     )
     outcome = "Existing image kept." if existing else "Image unavailable."
     if remove and not existing:
-        outcome = "Removed local placeholder. Image unavailable."
+        outcome = "Removed unusable local file. Image unavailable."
     print(f"{path.as_posix()} - {name} (ID {card_id}) - {reason}. {outcome}")

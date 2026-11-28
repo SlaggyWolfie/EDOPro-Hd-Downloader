@@ -25,6 +25,6 @@ Provide the verified JPEG yourself as a local path or a direct HTTPS URL. Relati
 
 ## EXIF in Field Spell crops
 
-The downloader removes EXIF from newly fetched Field Spell JPEGs in `pics/field` without recompressing the image. Run `/cleanexif` to apply that to existing Field Spell JPEGs without making any network requests. The command reports the bytes saved and preserves HTTP validators for tracked files. XMP and other non-EXIF segments are kept. Removing EXIF also removes any EXIF orientation tag and embedded thumbnail.
+The downloader removes EXIF from newly fetched Field Spell JPEGs in `pics/field` without recompressing the image. Run `/cleanexif` to apply that to existing Field Spell JPEGs without making any network requests. The command reports the bytes saved, skips unreadable or invalid images, and preserves HTTP validators for tracked files. XMP and other non-EXIF segments are kept. Removing EXIF also removes any EXIF orientation tag and embedded thumbnail.
 
 In the sample checked for this project, full-card JPEGs contained no EXIF. Some crops had only a tiny block, while crops with embedded thumbnails saved several KiB each. Full-card JPEGs keep their original bytes.

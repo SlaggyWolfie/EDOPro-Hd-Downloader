@@ -11,6 +11,7 @@ from unittest.mock import patch
 from PIL import Image
 
 from edopro_hd_downloader.commands.cmd_auditpics import audit_pictures
+from edopro_hd_downloader.commands.cmd_cleanexif import clean_crops
 from edopro_hd_downloader.commands.typing import DownloadCard
 from edopro_hd_downloader.sync import normalize
 from edopro_hd_downloader.tracker import open_manifest
@@ -73,6 +74,28 @@ class ImagePolicyTest(unittest.TestCase):
             self.assertEqual(db.execute("SELECT card_id FROM unavailable_images").fetchone()[0], 77)
         self.assertFalse(Path("pics/77.jpg").exists())
         self.assertTrue(Path("pics/78.jpg").exists())
+
+    def test_cleanexif_reports_html_and_audit_removes_it(self):
+        invalid = Path("pics/field/77.jpg")
+        invalid.write_bytes(b"<!DOCTYPE html><title>404</title>")
+        valid = Path("pics/field/78.jpg")
+        valid.write_bytes(self.front)
+        with closing(open_manifest()) as db, db:
+            db.execute("INSERT INTO images (path, url) VALUES (?, ?)", (invalid.as_posix(), "example"))
+        with redirect_stdout(StringIO()) as log:
+            clean_crops("/cleanexif")
+        self.assertIn("contains an HTML page saved as an image", log.getvalue())
+        self.assertIn("Skipped 1 unreadable or invalid crop files.", log.getvalue())
+        self.assertTrue(invalid.is_file())
+        with redirect_stdout(StringIO()) as log:
+            audit_pictures("/auditpics")
+        self.assertIn("1 HTML files saved as images", log.getvalue())
+        self.assertFalse(invalid.exists())
+        self.assertEqual(valid.read_bytes(), self.front)
+        with closing(open_manifest()) as db:
+            self.assertIsNone(db.execute("SELECT 1 FROM images WHERE path=?", (invalid.as_posix(),)).fetchone())
+            entry = db.execute("SELECT reason FROM unavailable_images WHERE path=?", (invalid.as_posix(),)).fetchone()
+            self.assertEqual(entry[0], "HTML page saved as an image")
 
     def test_rush_cards_are_excluded_by_format_and_ignis_id(self):
         records = [
