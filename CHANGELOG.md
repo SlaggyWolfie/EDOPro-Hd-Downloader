@@ -2,6 +2,10 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.4.2
+
+- Prerelease downloads now use the same released artwork identified by `/purge preview` to refresh existing obsolete copies. Purged copies stay absent while the released image is usable.
+
 ## 3.4.1
 
 [Release and downloads](https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/releases/tag/3.4.1) · [Changes since 3.4.0](https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/compare/3.4.0...3.4.1)

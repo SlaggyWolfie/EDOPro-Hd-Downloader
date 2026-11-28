@@ -112,3 +112,41 @@ class PrereleaseTest(unittest.TestCase):
                 request.assert_called_once_with(source(14), headers={}, image=True)
             self.assertTrue(Path(f"pics/{matched.card_id}.jpg").is_file())
             self.assertFalse(Path("pics/14.jpg").exists())
+
+    def test_released_artwork_refreshes_existing_copies_without_recreating_purged_ones(self):
+        Path("pics/field").mkdir(parents=True)
+        released = card_record(12, "Released Name", beta=BETA + 1, field=True)
+        released.update(ocg_date="2020-01-01", formats=["OCG"])
+        with closing(open_manifest()) as db, db:
+            db.execute("INSERT INTO catalogue VALUES (?, ?)", (released["id"], json.dumps(released)))
+        old = Path(f"pics/{BETA + 1}.jpg")
+        gone_crop = Path(f"pics/field/{BETA + 1}.jpg")
+        old.write_bytes(b"old version")
+        image = BytesIO()
+        Image.new("RGB", (12, 18), "blue").save(image, "JPEG")
+        Path("pics/12.jpg").write_bytes(image.getvalue())
+        Path("pics/field/12.jpg").write_bytes(image.getvalue())
+        with (
+            closing(open_manifest()) as db,
+            patch("edopro_hd_downloader.prerelease.update_catalogue"),
+            redirect_stdout(StringIO()) as output,
+        ):
+            batch = [DownloadCard(BETA + 1, False), DownloadCard(BETA + 1, True)]
+            self.assertEqual(resolve_prerelease_batch(db, batch), ([], {}))
+            self.assertEqual(old.read_bytes(), image.getvalue())
+            self.assertFalse(gone_crop.exists())
+            self.assertIn(f"{old.as_posix()} - Released Name - refreshed from pics/12.jpg.", output.getvalue())
+            self.assertIn("1 skipped because the released artwork is already present", output.getvalue())
+            row = db.execute("SELECT url FROM images WHERE path=?", (old.as_posix(),)).fetchone()
+            self.assertEqual(row["url"], "pics/12.jpg")
+            self.assertEqual(resolve_prerelease_batch(db, batch), ([], {}))
+            self.assertIn("0 refreshed, 1 unchanged, 0 failed", output.getvalue())
+
+    def test_missing_released_artwork_keeps_the_prerelease_download_eligible(self):
+        record = card_record(12, "Released Name", beta=BETA + 1, field=True)
+        record.update(ocg_date="2020-01-01", formats=["OCG"])
+        card = DownloadCard(BETA + 1, False)
+        with closing(open_manifest()) as db, db:
+            db.execute("INSERT INTO catalogue VALUES (?, ?)", (record["id"], json.dumps(record)))
+        with closing(open_manifest()) as db, patch("edopro_hd_downloader.prerelease.update_catalogue"):
+            self.assertEqual(resolve_prerelease_batch(db, [card]), ([card], {(card.card_id, False): source(12)}))

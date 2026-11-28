@@ -1,5 +1,6 @@
 from collections import defaultdict
 from contextlib import closing
+from datetime import date
 from pathlib import Path
 import sqlite3
 from time import time
@@ -11,6 +12,12 @@ import requests
 
 from edopro_hd_downloader.card_identity import is_rush_id
 from edopro_hd_downloader.commands.typing import DownloadCard
+from edopro_hd_downloader.prerelease_retirement import (
+    picture_index,
+    refresh_prerelease_image,
+    released_image,
+    retirement_mappings,
+)
 from edopro_hd_downloader.sync import read_catalogue, update_catalogue
 from edopro_hd_downloader.tracker import RETIRED_REASON, image_path, mark_unavailable
 from edopro_hd_downloader.web_access.placeholders import is_card_back
@@ -103,25 +110,54 @@ def resolve_prerelease_batch(db, cards):
     except (OSError, ValueError, KeyError, IndexError, requests.RequestException) as error:
         print(f"Could not refresh the YGOPRODeck catalogue. Using saved data if available. {error}")
 
-    indexes = index_catalogue(read_catalogue(db))
+    catalogue = read_catalogue(db)
+    indexes = index_catalogue(catalogue)
+    selected = {row["passcode"] for row in db.execute("SELECT passcode FROM overrides")}
+    requested = {card.card_id for card in cards if card.card_id in prerelease}
+    try:
+        replacements = retirement_mappings(catalogue, date.today().isoformat(), requested=requested, selected=selected)
+    except (OSError, sqlite3.Error) as error:
+        print(f"Could not check local prerelease protections. {error}")
+        replacements = {}
+    pictures = {}
     candidates = []
     sources = {}
-    missing = 0
+    missing = superseded = refreshed = unchanged = failed = 0
     with db:
         for card in cards:
             entries = prerelease.get(card.card_id)
             if entries is None:
                 candidates.append(card)
                 continue
+            record = replacements.get(card.card_id)
+            if record:
+                if card.artwork not in pictures:
+                    pictures[card.artwork] = picture_index(Path("pics/field" if card.artwork else "pics"))
+                indexed = pictures[card.artwork]
+                replacement = released_image(record, card.artwork, indexed)
+                if replacement:
+                    old_files = indexed.get(card.card_id, ())
+                    if not old_files:
+                        superseded += 1
+                    for old in sorted(old_files):
+                        try:
+                            if refresh_prerelease_image(db, old, replacement):
+                                refreshed += 1
+                                print(f"{old.as_posix()} - {record['name']} - refreshed from {replacement.as_posix()}.")
+                            else:
+                                unchanged += 1
+                        except (OSError, ValueError) as error:
+                            failed += 1
+                            print(f"Could not refresh {old.as_posix()} from {replacement.as_posix()}. {error}")
+                    continue
+
             source = match_source(card, entries, indexes)
             if source:
                 candidates.append(card)
                 sources[card.card_id, card.artwork] = source
                 continue
 
-            if not card.artwork and db.execute(
-                "SELECT 1 FROM overrides WHERE passcode = ?", (card.card_id,)
-            ).fetchone():
+            if not card.artwork and card.card_id in selected:
                 candidates.append(card)
                 continue
             missing += 1
@@ -133,5 +169,13 @@ def resolve_prerelease_batch(db, cards):
                     db, path, card.card_id, "no unambiguous YGOPRODeck image for this prerelease ID",
                     remove=placeholder,
                 )
-    print(f"Prerelease artwork: {len(sources):,} image sources matched, {missing:,} without a match.")
+    print(
+        f"Prerelease artwork: {len(sources):,} image sources matched, {missing:,} without a match, "
+        f"{superseded:,} skipped because the released artwork is already present."
+    )
+    if refreshed or unchanged or failed:
+        print(
+            f"Released artwork used for prerelease copies. {refreshed:,} refreshed, "
+            f"{unchanged:,} unchanged, {failed:,} failed."
+        )
     return candidates, sources

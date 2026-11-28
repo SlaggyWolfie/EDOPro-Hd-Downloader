@@ -27,7 +27,9 @@ Provide the verified JPEG yourself as a local path or a direct HTTPS URL. Relati
 
 Run `/prerelease` to scan local regular prerelease cards or `/prerelease <ID ...>` to target specific ones. Deck downloads use the same mapping for known local prerelease IDs. The downloader reads `.cdb` files under `repositories/delta-bagooska` in read-only mode.
 
-A matching YGOPRODeck card or image passcode takes priority, followed by its explicit prerelease passcode and then a unique exact match on a current or former card name. It saves the image under the local prerelease passcode so EDOPro can find it. Field Spell crops are included in `/prerelease` when available. Unmatched IDs, card backs, and other invalid responses are reported without saving a placeholder. [YGOPRODeck API guide](https://ygoprodeck.com/api-guide/) · [Project Ignis passcode conventions](https://github.com/ProjectIgnis/BabelCDB#guidelines-for-passcodes)
+A matching YGOPRODeck card or image passcode takes priority, followed by its explicit prerelease passcode and then a unique exact match on a current or former card name. It saves the image under the local prerelease passcode so EDOPro can find it. Field Spell crops are included in `/prerelease` when available. Unmatched IDs, card backs, and other invalid responses are reported without saving a placeholder.
+
+Where `/purge preview` identifies usable released artwork, `/prerelease` refreshes any existing obsolete copies from that local file. When the old file is absent, the released copy is used as the reason to skip the prerelease download. The old ID stays absent. `/purge` remains the command that removes obsolete images. [YGOPRODeck API guide](https://ygoprodeck.com/api-guide/) · [Project Ignis passcode conventions](https://github.com/ProjectIgnis/BabelCDB#guidelines-for-passcodes)
 
 ## Obsolete prerelease images
 
