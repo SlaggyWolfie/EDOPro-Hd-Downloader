@@ -8,7 +8,7 @@ from commands.cmd_alltokens import COMMAND_ALLTOKENS
 from commands.cmd_cleanexif import COMMAND_CLEANEXIF
 from commands.cmd_exit import COMMAND_EXIT
 from commands.cmd_force import COMMAND_FORCE
-from commands.cmd_help import COMMAND_HELP
+from commands.cmd_help import COMMAND_HELP, HELP_ALIASES
 from sync import COMMAND_SYNC
 from constants import SETUP_CREATION_FOLDERS
 
@@ -22,6 +22,8 @@ def setup_commands():
 	CommandHandler.add_command(COMMAND_EXIT)
 	CommandHandler.add_command(COMMAND_FORCE)
 	CommandHandler.add_command(COMMAND_HELP)
+	for alias in HELP_ALIASES:
+		CommandHandler.add_command(alias)
 	CommandHandler.add_command(COMMAND_ALLTOKENS)
 	CommandHandler.add_command(COMMAND_SYNC)
 	CommandHandler.add_command(COMMAND_ART)

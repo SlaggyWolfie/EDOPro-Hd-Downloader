@@ -150,5 +150,6 @@ def run_altarts(user_input):
 
 
 COMMAND_ALTARTS = DownloaderCommand(
-    "altarts", "downloads missing artwork for cards in pics or for specified passcodes", run_altarts
+    "altarts", "downloads missing artwork for cards in pics or for specified passcodes", run_altarts,
+    shown_name="altarts [ID ...]",
 )

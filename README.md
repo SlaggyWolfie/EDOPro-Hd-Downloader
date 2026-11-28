@@ -1,4 +1,4 @@
-# EDOPro HD Downloader 3.1.1
+# EDOPro HD Downloader 3.2.0
 
 Silly fork of NiiMiyo’s Python downloader for Project Ignis: EDOPro. It downloads full-card JPEGs and cropped Field Spell artwork from YGOPRODeck.
 
@@ -14,21 +14,14 @@ py -3.12 -m venv .venv
 
 Start `main.py` using that environment’s Python. Set the working directory to your EDOPro installation if you want to write directly to its `pics` folder. Deck lookup, downloaded images, the SQLite manifest, and the optional art manifest all use paths relative to the working directory. Run one instance per working directory.
 
-To build a Windows executable, install `requirements-build.txt` in the same environment and run:
-
-```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements-build.txt
-.\.venv\Scripts\python.exe -m PyInstaller --onefile --name EDOPro-HD-Downloader main.py
-```
-
-Run the executable from the EDOPro working directory. The original Makefile is also available.
+For Windows, macOS, and Linux packages, see [Build and distribution](docs/build.md).
 
 ## Quick usage
 
 - Enter a deck name without `.ydk` to download its card images from YGOPRODeck.
-- Run `/sync` for incremental updates or `/all` for the full catalogue and Field Spell crops.
+- Run `/all` for first-time setup, including Field Spell crops and an alternate-art scan. Use `/allbase` for the bulk-only workflow or `/sync` for later updates.
 - Run `/altarts` to find missing variants for cards in `pics`, or `/altarts <ID>` for a specific card.
-- Run `/cleanexif` to strip EXIF from existing Field Spell crops, or `/help` for all commands.
+- Run `/cleanexif` to strip EXIF from existing Field Spell crops, or `/help`, `/man`, or `/manual` for all commands.
 
 - [Commands, sync, and download behavior](docs/usage.md)
 - [Alternate art, Extended Art, and crop metadata](docs/artwork.md)

@@ -6,7 +6,8 @@ Run the downloader from the EDOPro directory so it can find `deck`, `pics`, and 
 | --- | --- |
 | Deck name without `.ydk` | Download images for card IDs in `deck/<name>.ydk`. |
 | `/allcards`, `/allfields`, `/alltokens` | Download card images, cropped Field Spell art, or token images. |
-| `/all` | Download card images and Field Spell art. |
+| `/all` | Initialize sync on first use, download card images and Field Spell art, then run the alternate-art scan. |
+| `/allbase` | Download only card images and Field Spell art. |
 | `/force <input>` | Refresh a deck or bulk download unconditionally. Selected artwork overrides still apply. |
 | `/sync`, `/sync now` | Process due refreshes. Add `now` to check the catalogue version immediately. |
 | `/sync card <ID>` | Refresh a catalogue card by card or image ID. |
@@ -14,7 +15,8 @@ Run the downloader from the EDOPro directory so it can find `deck`, `pics`, and 
 | `/altarts [ID ...]` | Download missing artwork for cards in `pics` or for the specified card and image IDs. |
 | `/art list`, `/art use <set-code> <region>`, `/art reset <passcode>` | List, install, or reset a printing-specific override. |
 | `/cleanexif` | Remove EXIF from existing Field Spell JPEGs. |
-| `/help`, `/exit` | Show help or exit. |
+| `/help`, `/man`, `/manual` | Show commands and examples. |
+| `/exit` | Exit. |
 
 ## Incremental sync and localization
 
