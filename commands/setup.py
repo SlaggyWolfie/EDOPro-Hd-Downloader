@@ -6,6 +6,7 @@ from commands.cmd_alltokens import COMMAND_ALLTOKENS
 from commands.cmd_exit import COMMAND_EXIT
 from commands.cmd_force import COMMAND_FORCE
 from commands.cmd_help import COMMAND_HELP
+from sync import COMMAND_SYNC
 from constants import SETUP_CREATION_FOLDERS
 
 from os.path import exists
@@ -19,6 +20,7 @@ def setup_commands():
 	CommandHandler.add_command(COMMAND_FORCE)
 	CommandHandler.add_command(COMMAND_HELP)
 	CommandHandler.add_command(COMMAND_ALLTOKENS)
+	CommandHandler.add_command(COMMAND_SYNC)
 
 def setup_folders():
 	for f in SETUP_CREATION_FOLDERS:
