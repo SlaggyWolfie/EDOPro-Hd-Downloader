@@ -2,8 +2,6 @@ from contextlib import closing
 import sys
 from traceback import print_exc
 
-from requests import HTTPError
-
 if __name__ == "__main__":
     sys.dont_write_bytecode = True
 
@@ -13,7 +11,7 @@ from config import configure_working_directory, state_path
 from constants import INPUT_STRING, INTRO_STRING
 from input_handler import handle_input
 from tracker import open_manifest
-from web_access.downloader import download_batch
+from web_access.downloader import UnavailableImage, download_batch
 from web_access.request_helper import DownloadPaused
 
 
@@ -32,12 +30,7 @@ def main():
                         continue
                     for cards in download_stages(result):
                         for index, (card, error) in enumerate(download_batch(db, cards), 1):
-                            if (
-                                card.artwork and isinstance(error, HTTPError)
-                                and error.response is not None and error.response.status_code == 404
-                            ):
-                                print(f"Card {card.card_id}: cropped artwork is unavailable on YGOPRODeck (HTTP 404).")
-                            elif error:
+                            if error and not isinstance(error, UnavailableImage):
                                 print(f"Card {card.card_id}: {error}")
                             print(f"Processed {index}/{len(cards)}", end="\r")
                         if cards:

@@ -6,6 +6,7 @@ from urllib.parse import urlsplit
 
 import requests
 
+from card_identity import is_rush_id, is_rush_record
 from commands.typing import DownloadCard, DownloaderCommand
 from commands.utils import get_args
 from constants import YGOPRODECK_CARDS_URL
@@ -25,6 +26,7 @@ def normalize(card):
         "konami_id": misc.get("konami_id"),
         "name": card["name"],
         "beta_name": misc.get("beta_name"),
+        "beta_id": misc.get("beta_id"),
         "text": card.get("desc"),
         "tcg_date": misc.get("tcg_date"),
         "formats": sorted(misc.get("formats", [])),
@@ -35,11 +37,16 @@ def normalize(card):
 
 
 def read_catalogue(db):
-    return [json.loads(row["record"]) for row in db.execute("SELECT record FROM catalogue")]
+    return [
+        record for row in db.execute("SELECT record FROM catalogue")
+        if not is_rush_record(record := json.loads(row["record"]))
+    ]
 
 
 def cards_for(record):
     for image in record["images"]:
+        if is_rush_id(image["id"]):
+            continue
         yield DownloadCard(image["id"], False)
         if record["field"]:
             yield DownloadCard(image["id"], True)
@@ -68,9 +75,9 @@ def update_catalogue(db, now, *, check_now=False):
     previous_version = settings.get("catalogue_version")
     old = read_catalogue(db)
     current = old
-    if version != previous_version or not old:
+    if version != previous_version or not old or "beta_id" not in old[0]:
         payload = make_request(YGOPRODECK_CARDS_URL, {"misc": "yes"}).json()
-        current = [normalize(card) for card in payload["data"]]
+        current = [normalize(card) for card in payload["data"] if not is_rush_record(card)]
         if not current:
             raise ValueError("YGOPRODeck returned an empty card catalogue")
 

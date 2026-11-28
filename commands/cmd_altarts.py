@@ -7,11 +7,12 @@ from time import time
 
 import requests
 
+from card_identity import is_rush_id, is_rush_record
 from commands.typing import DownloadCard, DownloaderCommand
 from commands.utils import get_args
 from constants import ID_CONVERSION, YGOPRODECK_CARDS_URL
 from sync import read_catalogue, update_catalogue
-from tracker import image_path, open_manifest
+from tracker import image_path, image_url, mark_unavailable, open_manifest
 from web_access.request_helper import make_request
 
 NO_MATCH = "No card matching your query was found"
@@ -49,7 +50,8 @@ def local_aliases():
 
 def fetch_cards(params):
     try:
-        return make_request(YGOPRODECK_CARDS_URL, params=params).json()["data"]
+        records = make_request(YGOPRODECK_CARDS_URL, params={**params, "misc": "yes"}).json()["data"]
+        return [record for record in records if not is_rush_record(record)]
     except requests.HTTPError as error:
         response = error.response
         if response is not None and response.status_code == 400:
@@ -120,11 +122,18 @@ def missing_alternates(db, requested, installed, aliases):
         reverse_ids.get(code, code) for code, parent in aliases.items()
         if reverse_ids.get(parent, parent) in families and code not in installed
     )
+    ids = {code for code in ids if not is_rush_id(code)}
     unknown = ids - by_code.keys()
     recovered, deferred = lookup_unknown(db, unknown, by_name) if unknown else ({}, set())
     unmatched = unknown - recovered.keys() - deferred
     if unmatched:
         print(f"{len(unmatched)} passcodes have no matching YGOPRODeck entry.")
+        with db:
+            for code in sorted(unmatched):
+                card = DownloadCard(code, False)
+                path = image_path(card)
+                if int(path.stem) not in installed and not path.exists():
+                    mark_unavailable(db, path, code, "no matching YGOPRODeck entry", image_url(card))
 
     variants = set()
     for code in ids:
@@ -141,7 +150,7 @@ def missing_alternates(db, requested, installed, aliases):
 
     return [
         card for card in (DownloadCard(code, False) for code in sorted(variants))
-        if ID_CONVERSION.get(card.card_id, card.card_id) not in installed
+        if not is_rush_id(card.card_id) and ID_CONVERSION.get(card.card_id, card.card_id) not in installed
         and not image_path(card).exists()
     ]
 
@@ -155,6 +164,9 @@ def run_altarts(user_input):
         with closing(open_manifest()) as db:
             installed = picture_ids()
             requested = {int(value) for value in args.split()} if args else installed
+            if args:
+                for card_id in sorted(code for code in requested if is_rush_id(code)):
+                    print(f"Skipped Rush Duel card {card_id}.")
             if not requested:
                 print("No numeric picture files found in pics.")
                 return []

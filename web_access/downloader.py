@@ -3,19 +3,26 @@ from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+from time import time
 from typing import NamedTuple
 from urllib.parse import urlsplit
 
 from PIL import Image
 import requests
 
+from card_identity import card_name, is_rush_id
 from id_conversor import convert_id
-from tracker import image_path, image_record, image_url
+from tracker import image_path, image_record, image_url, mark_unavailable
 from web_access.jpeg_metadata import strip_exif
+from web_access.placeholders import is_card_back
 from web_access.request_helper import make_request
 
 IMAGE_WORKERS = 4
 IMAGE_ERRORS = (OSError, ValueError, requests.RequestException)
+
+
+class UnavailableImage(ValueError):
+    """The image URL has no usable card art."""
 
 
 class ImageRequest(NamedTuple):
@@ -48,10 +55,19 @@ def replace_image(path, data):
             temp_path.unlink(missing_ok=True)
 
 
-def prepare_image(db, path, source, *, refresh=False, force=False):
+def prepare_image(db, path, source, card_id, *, refresh=False, force=False):
     previous = image_record(db, path)
     local = path.read_bytes() if path.is_file() else None
     digest = sha256(local).hexdigest() if local is not None else None
+    if local is not None and is_card_back(local):
+        mark_unavailable(db, path, card_id, "card-back placeholder", source, remove=True)
+        local = digest = previous = None
+    unavailable = db.execute(
+        "SELECT url, checked_at FROM unavailable_images WHERE path = ?", (path.as_posix(),)
+    ).fetchone()
+    if unavailable and unavailable["url"] == source and time() - unavailable["checked_at"] < 86400:
+        if not (refresh or force):
+            return None
     same_file = previous and previous["url"] == source and local is not None
     if same_file and previous["digest"] is None:
         try:
@@ -78,7 +94,12 @@ def prepare_image(db, path, source, *, refresh=False, force=False):
 def transfer_image(job):
     etag = modified = None
     if urlsplit(job.source).scheme == "https":
-        response = make_request(job.source, headers=job.headers, image=True)
+        try:
+            response = make_request(job.source, headers=job.headers, image=True)
+        except requests.HTTPError as error:
+            if error.response is not None and error.response.status_code == 404:
+                raise UnavailableImage("image URL returned HTTP 404") from error
+            raise
         if response.status_code == 304:
             if not job.headers:
                 raise ValueError("Received HTTP 304 without a cached validator")
@@ -89,7 +110,14 @@ def transfer_image(job):
     else:
         data = Path(job.source).read_bytes()
 
-    check_jpeg(data)
+    try:
+        check_jpeg(data)
+    except (OSError, ValueError) as error:
+        if urlsplit(job.source).scheme != "https":
+            raise
+        raise UnavailableImage("response did not contain a usable JPEG") from error
+    if is_card_back(data):
+        raise UnavailableImage("card-back placeholder")
     if job.path.parent == Path("pics/field"):
         data = strip_exif(data)
     return data, etag, modified
@@ -106,15 +134,23 @@ def save_image(db, job, result):
         "INSERT OR REPLACE INTO images VALUES (?, ?, ?, ?, ?)",
         (job.path.as_posix(), job.source, etag, modified, digest),
     )
+    db.execute("DELETE FROM unavailable_images WHERE path = ?", (job.path.as_posix(),))
     return digest != job.digest
 
 
 def fetch_image(db, path, source, *, refresh=False, force=False):
-    job = prepare_image(db, path, source, refresh=refresh, force=force)
+    card_id = int(path.stem)
+    if is_rush_id(card_id):
+        raise ValueError(f"{path.as_posix()} - {card_name(db, card_id)} (ID {card_id}) - Rush Duel skipped.")
+    job = prepare_image(db, path, source, card_id, refresh=refresh, force=force)
     return job is not None and save_image(db, job, transfer_image(job))
 
 
 def card_request(db, card, *, source=None, refresh=False):
+    if is_rush_id(card.card_id):
+        path = image_path(card)
+        print(f"{path.as_posix()} - {card_name(db, card.card_id)} (ID {card.card_id}) - Rush Duel skipped.")
+        return None
     source = source or image_url(card)
     if not card.artwork:
         override = db.execute(
@@ -123,12 +159,18 @@ def card_request(db, card, *, source=None, refresh=False):
         if override:
             source = override["source"]
             refresh = False
-    return prepare_image(db, image_path(card), source, refresh=refresh, force=card.force)
+    return prepare_image(db, image_path(card), source, card.card_id, refresh=refresh, force=card.force)
 
 
 def download_image(db, card, *, source=None, refresh=False):
     job = card_request(db, card, source=source, refresh=refresh)
-    return job is not None and save_image(db, job, transfer_image(job))
+    if job is None:
+        return False
+    try:
+        return save_image(db, job, transfer_image(job))
+    except UnavailableImage as error:
+        mark_unavailable(db, job.path, card.card_id, str(error), job.source)
+        return False
 
 
 def download_batch(db, cards, *, sources=None, refresh=False):
@@ -171,6 +213,10 @@ def finish_transfers(db, pending):
             result = future.result()
             with db:
                 save_image(db, job, result)
+        except UnavailableImage as error:
+            with db:
+                mark_unavailable(db, job.path, card.card_id, str(error), job.source)
+            yield card, error
         except IMAGE_ERRORS as error:
             yield card, error
         else:

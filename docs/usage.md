@@ -27,9 +27,16 @@ Set `edopro_directory` if the launcher is stored elsewhere. You can use a relati
 | `/sync set <name or code>` | Refresh cards in an exact set name or printing code. |
 | `/altarts [ID ...]` | Download missing artwork for cards in `pics` or for the specified card and image IDs. |
 | `/art list`, `/art use <set-code> <region>`, `/art reset <passcode>` | List, install, or reset a printing-specific override. |
+| `/auditpics` | Scan local card and Field Spell images and remove recognized card-back placeholders. |
 | `/cleanexif` | Remove EXIF from existing Field Spell JPEGs. |
 | `/help`, `/man`, `/manual` | Show commands and examples. |
 | `/exit` | Exit. |
+
+## Card formats and unavailable images
+
+Regular commands exclude Rush Duel by YGOPRODeck format metadata and Project Ignis passcodes. Existing Rush Duel images stay in place. [YGOPRODeck API guide](https://ygoprodeck.com/api-guide/) · [Project Ignis passcode conventions](https://github.com/ProjectIgnis/BabelCDB#guidelines-for-passcodes)
+
+The downloader rejects recognized card backs, missing image URLs, and non-JPEG responses. It reports the filename, card name when available, and passcode, and records the status in SQLite. If a download fails while a usable local picture already exists, the existing picture stays in place. Run `/auditpics` to check local pictures for recognized placeholders. Ordinary downloads skip a recently unavailable URL for a day. Use `/sync card <ID>` or a targeted forced download to recheck it sooner.
 
 ## Incremental sync and localization
 

@@ -57,8 +57,8 @@ class SyncTest(unittest.TestCase):
             self.assertEqual(path.read_bytes(), valid)
             self.assertFalse(download_image(db, CARD, refresh=True))
             request.assert_called_with(URL, headers={"If-Modified-Since": "saved timestamp"}, image=True)
-            with self.assertRaises(OSError):
-                download_image(db, CARD, refresh=True)
+            self.assertFalse(download_image(db, CARD, refresh=True))
+            self.assertIsNotNone(db.execute("SELECT reason FROM unavailable_images").fetchone())
             self.assertEqual(path.read_bytes(), valid)
 
     def test_catalogue_rename_queues_only_the_changed_card_and_retries(self):

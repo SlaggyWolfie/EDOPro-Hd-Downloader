@@ -1,0 +1,61 @@
+import json
+from contextlib import closing
+from pathlib import Path
+import sqlite3
+
+CARD_NAMES = {}
+RUSH_IDS = set()
+
+
+def is_rush_id(card_id):
+    # Project Ignis reserves the 160ZYYXXX passcode range for Rush Duel.
+    return 160_000_000 <= card_id < 161_000_000 or card_id in RUSH_IDS
+
+
+def is_rush_record(card):
+    misc = next(iter(card.get("misc_info", [])), {})
+    formats = misc.get("formats", card.get("formats", []))
+    return is_rush_id(card["id"]) or any(value.casefold() == "rush duel" for value in formats)
+
+
+def remember_api_cards(cards):
+    for card in cards:
+        images = card.get("card_images", [])
+        ids = {card["id"], *(image["id"] for image in images)}
+        if is_rush_record(card):
+            RUSH_IDS.update(ids)
+        for card_id in ids:
+            if card.get("name"):
+                CARD_NAMES[card_id] = card["name"]
+
+
+def install_databases():
+    yield from sorted(Path("expansions").glob("*.cdb"))
+    yield from sorted(Path("repositories").glob("*/*.cdb"))
+    if Path("cards.cdb").is_file():
+        yield Path("cards.cdb")
+
+
+def card_name(db, card_id):
+    if card_id in CARD_NAMES:
+        return CARD_NAMES[card_id]
+    row = db.execute("""
+        SELECT record FROM catalogue AS card
+        WHERE id = ? OR json_extract(record, '$.beta_id') = ?
+        OR EXISTS (
+            SELECT 1 FROM json_each(card.record, '$.images')
+            WHERE json_extract(value, '$.id') = ?
+        )
+        LIMIT 1
+    """, (card_id, card_id, card_id)).fetchone()
+    if row:
+        return json.loads(row[0])["name"]
+    for path in install_databases():
+        try:
+            with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as cards:
+                row = cards.execute("SELECT name FROM texts WHERE id = ?", (card_id,)).fetchone()
+                if row:
+                    return row[0]
+        except sqlite3.Error:
+            continue
+    return "name unavailable"

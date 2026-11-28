@@ -1,5 +1,8 @@
 from pathlib import Path
 import sqlite3
+from time import time
+
+from card_identity import card_name
 
 from commands.typing import DownloadCard
 from config import state_path
@@ -16,6 +19,10 @@ def open_manifest():
         CREATE TABLE IF NOT EXISTS images (
             path TEXT PRIMARY KEY, url TEXT NOT NULL, etag TEXT,
             modified TEXT, digest TEXT
+        );
+        CREATE TABLE IF NOT EXISTS unavailable_images (
+            path TEXT PRIMARY KEY, card_id INTEGER NOT NULL, name TEXT NOT NULL,
+            reason TEXT NOT NULL, url TEXT, checked_at INTEGER NOT NULL
         );
         CREATE TABLE IF NOT EXISTS settings (
             key TEXT PRIMARY KEY, value TEXT NOT NULL
@@ -63,3 +70,23 @@ def image_url(card):
 
 def image_record(db, path):
     return db.execute("SELECT * FROM images WHERE path = ?", (path.as_posix(),)).fetchone()
+
+
+def mark_unavailable(db, path, card_id, reason, source=None, *, remove=False):
+    name = card_name(db, card_id)
+    previous = image_record(db, path)
+    if source is None and previous:
+        source = previous["url"]
+    if remove:
+        path.unlink(missing_ok=True)
+    existing = path.is_file()
+    if not existing:
+        db.execute("DELETE FROM images WHERE path = ?", (path.as_posix(),))
+    db.execute(
+        "INSERT OR REPLACE INTO unavailable_images VALUES (?, ?, ?, ?, ?, ?)",
+        (path.as_posix(), card_id, name, reason, source, int(time())),
+    )
+    outcome = "Existing image kept." if existing else "Image unavailable."
+    if remove and not existing:
+        outcome = "Removed local placeholder. Image unavailable."
+    print(f"{path.as_posix()} - {name} (ID {card_id}) - {reason}. {outcome}")
