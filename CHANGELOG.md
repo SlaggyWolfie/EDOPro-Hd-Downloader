@@ -2,21 +2,25 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
-## 3.3.4
+## 3.4.0
+
+Includes the source layout changes, improved crop diagnostics, `/purge`, and `/checkupdate` from the entries below. [Release and downloads](https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/releases/tag/3.4.0) · [Changes since 3.3.0](https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/compare/3.3.0...3.4.0)
+
+### 3.3.4
 
 - Added `/checkupdate` to compare the running version with the latest published GitHub release and link to an available update.
 
-## 3.3.3
+### 3.3.3
 
 - Added `/purge` to remove obsolete prerelease image files with usable replacements under their released passcodes. `/purge preview` lists the candidates.
 - Preserved prerelease IDs used in decks, known artwork aliases, and entries without a confirmed TCG or OCG release. Retired images are recorded in the manifest.
 
-## 3.3.2
+### 3.3.2
 
 - Improved `/cleanexif` diagnostics for invalid crops and HTTP error pages saved as JPEGs.
 - Extended `/auditpics` to remove HTML files saved as images and record the affected IDs as unavailable.
 
-## 3.3.1
+### 3.3.1
 
 - Moved the Python package and its tests under `src/edopro_hd_downloader/` and `tests/`. The source launcher is now `python -m edopro_hd_downloader` after an editable install.
 - Updated PyInstaller and the build guide for the new paths.
