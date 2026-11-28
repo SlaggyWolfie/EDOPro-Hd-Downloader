@@ -16,6 +16,6 @@ def __cmd_force_action(user_input: str) -> CommandReturn:
 COMMAND_FORCE = DownloaderCommand(
     name="force",
     shown_name="force <input>",
-    help_text="executes <input> ignoring trackers (example: /force /allcards)",
+    help_text="refreshes <input> unconditionally (example: /force /allcards)",
     action=__cmd_force_action
 )

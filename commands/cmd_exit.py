@@ -3,7 +3,7 @@ from commands.typing import CommandReturn, DownloaderCommand
 
 def __cmd_exit_action(_: str) -> CommandReturn:
     print("Bye bye <3")
-    exit(0)
+    raise SystemExit(0)
 
 
 COMMAND_EXIT = DownloaderCommand(

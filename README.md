@@ -8,6 +8,7 @@ Use Python 3.12 or newer. The dependency pins were tested on Windows with Python
 
 ```powershell
 py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
@@ -66,7 +67,7 @@ Provide the verified JPEG yourself as a local path or a direct HTTPS URL. Relati
 
 ## Rate limits and image metadata
 
-YGOPRODeck publishes a 20 requests-per-second limit for card data, with a one-hour block when exceeded. It asks clients to cache images locally and avoid high-volume image downloads. The image guide gives no numeric limit. This client spaces card-data requests by at least 100 ms and image requests by at least one second, including conditional requests. It pauses on HTTP 403 or 429, and on 503 with Retry-After. Bulk jobs can take hours. [YGOPRODeck API guide](https://ygoprodeck.com/api-guide/)
+YGOPRODeck publishes a 20 requests-per-second limit for card data, with a one-hour block when exceeded. It asks clients to cache images locally and avoid high-volume image downloads. The image guide gives no numeric limit. This client spaces card-data requests by at least 100 ms and image requests by at least one second, including conditional requests. It pauses on HTTP 403 or 429, and on 503 with Retry-After. It uses the supplied delay or waits an hour within the running process. Bulk jobs can take hours. [YGOPRODeck API guide](https://ygoprodeck.com/api-guide/)
 
 The downloader saves original JPEG bytes. In a small YGOPRODeck sample, full-size images had no EXIF. Some cropped JPEGs carried export metadata or embedded thumbnails. Removing those could save several KiB on individual crops. A JPEG metadata tool can remove the segments without recompression if you choose to do so.
 
