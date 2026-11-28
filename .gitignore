@@ -15,3 +15,6 @@ HdDownloader.LICENSE.txt
 hd_downloader.sqlite3*
 art_variants.json
 .venv/
+
+/edopro-hd-downloader-config.toml
+/edopro-hd-downloader/

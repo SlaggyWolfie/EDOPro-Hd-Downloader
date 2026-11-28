@@ -15,7 +15,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m PyInstaller --clean EDOPro-HD-Downloader.spec
 ```
 
-The executable is `dist/EDOPro-HD-Downloader.exe`. To use it with EDOPro, open PowerShell in the EDOPro directory and run the executable by its absolute path. For example, use `& "C:\path\to\fork\dist\EDOPro-HD-Downloader.exe"`. Its working directory determines where it finds decks and writes images and state.
+The executable is `dist/edopro-hd-downloader.exe`. Keep it in a folder where you can write files. It creates its config beside the executable. To use an existing EDOPro installation, edit `working_directory` in that config. [Local files and configuration](usage.md#local-files-and-configuration)
 
 ## macOS and Linux
 
@@ -30,13 +30,13 @@ python3.12 -m venv .venv
 .venv/bin/python -m PyInstaller --clean EDOPro-HD-Downloader.spec
 ```
 
-Run the resulting `dist/EDOPro-HD-Downloader` by its absolute path from the EDOPro directory. Test the package on a clean machine or VM of the intended platform before distributing it.
+Keep the resulting `dist/edopro-hd-downloader` in a writable folder. Its config and default data directory are created beside it. Test the package on a clean machine or VM of the intended platform before distributing it.
 
 ## Choose how to run or share it
 
 - **For your own use**, run `main.py` from a trusted Git tag in a project-local virtual environment with `requirements.txt`. This runs the source you can inspect and avoids a separate packaging step. Run it as a regular user.
-- **For people without Python**, share a build from the same tagged commit for their OS and architecture. Smoke-test `/help` and `/exit` in a disposable working directory. Ship the executable, the MIT license and applicable dependency notices, and a link to the tagged source. Publish SHA-256 checksums alongside the artifacts and sign builds if you have a signing identity. Checksums help recipients verify the file against the published build.
-- Keep your `deck`, `pics`, `art_variants.json`, and `hd_downloader.sqlite3` out of distribution archives. Recipients can download their own images and keep their local settings.
+- **For people without Python**, share a build from the same tagged commit for their OS and architecture. Smoke-test `/help` and `/exit` using a copy of the executable in a disposable directory. Ship the executable, the MIT license and applicable dependency notices, and a link to the tagged source. Publish SHA-256 checksums alongside the artifacts and sign builds if you have a signing identity. Checksums help recipients verify the file against the published build.
+- Keep your `deck`, `pics`, `art_variants.json`, `hd_downloader.sqlite3`, and your generated TOML config out of distribution archives. Recipients can download their own images and keep their local settings.
 
 ## Artwork icon
 

@@ -1,4 +1,4 @@
-FILENAME    = EDOPro-HD-Downloader
+FILENAME    = edopro-hd-downloader
 LICENSE     = LICENSE
 LICENSE_BIN = HdDownloader.LICENSE.txt
 DISTPATH    = bin
@@ -6,7 +6,7 @@ WORKPATH    = workpath_pyinstaller
 ZIP_WIN     = windows.zip
 
 build:
-	pyinstaller "$(FILENAME).spec" -y --distpath "$(DISTPATH)" --workpath "$(WORKPATH)" --clean
+	pyinstaller EDOPro-HD-Downloader.spec -y --distpath "$(DISTPATH)" --workpath "$(WORKPATH)" --clean
 	cp "$(LICENSE)" "$(DISTPATH)/$(LICENSE_BIN)"
 
 	rm -rf "$(WORKPATH)"

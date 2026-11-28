@@ -1,6 +1,18 @@
 # Downloader usage
 
-Run the downloader from the EDOPro directory so it can find `deck`, `pics`, and your local card databases.
+## Local files and configuration
+
+On first launch the program creates `edopro-hd-downloader-config.toml` beside the executable, or beside `main.py` when running from source.
+
+```toml
+working_directory = "edopro-hd-downloader"
+```
+
+The default creates an `edopro-hd-downloader/` directory beside the config. It contains the SQLite database and downloaded pictures. It is also where the program looks for `deck/`, `art_variants.json`, local card databases, and any legacy trackers.
+
+To use an existing EDOPro installation and its saved downloader state directly, set `working_directory` to that folder, for example `"C:/ProjectIgnis"`, and restart. Use forward slashes in Windows TOML paths. Relative paths are resolved beside the config, and `"."` uses the directory containing the config. Changing this setting leaves old files in their original location. Run one instance per configured directory.
+
+## Commands
 
 | Input | Action |
 | --- | --- |

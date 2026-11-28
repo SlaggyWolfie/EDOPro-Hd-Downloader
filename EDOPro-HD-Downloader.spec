@@ -13,7 +13,7 @@ executable = EXE(
     analysis.scripts,
     analysis.binaries,
     analysis.datas,
-    name="EDOPro-HD-Downloader",
+    name="edopro-hd-downloader",
     console=True,
     icon=icon,
 )

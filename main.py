@@ -1,8 +1,13 @@
 from contextlib import closing
+import sys
 from traceback import print_exc
+
+if __name__ == "__main__":
+    sys.dont_write_bytecode = True
 
 from commands.setup import setup_commands, setup_folders
 from commands.typing import download_stages
+from config import configure_working_directory
 from constants import INPUT_STRING, INTRO_STRING
 from input_handler import handle_input
 from tracker import open_manifest
@@ -40,4 +45,10 @@ def main():
 
 
 if __name__ == "__main__":
+    try:
+        directory = configure_working_directory()
+    except (OSError, ValueError) as error:
+        print(f"Could not configure the working directory: {error}", file=sys.stderr)
+        raise SystemExit(1) from error
+    print(f"Working directory: {directory}")
     main()
