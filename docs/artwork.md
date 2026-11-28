@@ -23,6 +23,12 @@ YGOPRODeck exposes alternate image IDs when it has them. Its API can list a prin
 
 Provide the verified JPEG yourself as a local path or a direct HTTPS URL. Relative paths resolve from the folder containing `art_variants.json`. Regions are your own labels for distinguishing printings. The sample does not include an image. Select the entry with `/art use BLGG-EN137 TCG-EN`. The choice is saved in SQLite and applied to the corresponding `pics/<passcode>.jpg` during later downloads. Back up any custom file you want to keep before using art selection on its passcode. [Konami’s Extended Art announcement](https://www.yugioh-card.com/eu/the-yu-gi-oh-trading-card-game-launches-even-more-extended-art-cards-in-battles-of-legend-glorious-gallery/) · [Project Ignis FAQ](https://projectignis.github.io/faq.html)
 
+## Prerelease artwork
+
+Run `/prerelease` to scan local regular prerelease cards or `/prerelease <ID ...>` to target specific ones. Deck downloads use the same mapping for known local prerelease IDs. The downloader reads `.cdb` files under `repositories/delta-bagooska` in read-only mode.
+
+A matching YGOPRODeck card or image passcode takes priority, followed by its explicit prerelease passcode and then a unique exact match on a current or former card name. It saves the image under the local prerelease passcode so EDOPro can find it. Field Spell crops are included in `/prerelease` when available. Unmatched IDs, card backs, and other invalid responses are reported without saving a placeholder. [YGOPRODeck API guide](https://ygoprodeck.com/api-guide/) · [Project Ignis passcode conventions](https://github.com/ProjectIgnis/BabelCDB#guidelines-for-passcodes)
+
 ## Obsolete prerelease images
 
 Run `/purge preview` to list the files `/purge` would delete. The command uses YGOPRODeck's prerelease-to-release mappings for regular TCG and OCG cards. It requires a usable local image for the released passcode and checks card images and Field Spell crops separately.

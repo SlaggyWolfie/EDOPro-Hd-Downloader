@@ -22,7 +22,7 @@ class CliTest(unittest.TestCase):
             with closing(open_manifest()) as db, db:
                 db.execute("INSERT INTO settings VALUES ('catalogue_version', '1')")
 
-        def download(db, cards):
+        def download(db, cards, *, sources):
             if cards:
                 events.append(tuple(cards))
                 if paused:

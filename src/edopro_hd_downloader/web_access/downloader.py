@@ -88,10 +88,10 @@ def prepare_image(db, path, source, card_id, *, refresh=False, force=False):
     unavailable = db.execute(
         "SELECT url, checked_at, reason FROM unavailable_images WHERE path = ?", (path.as_posix(),)
     ).fetchone()
-    if unavailable and unavailable["url"] == source and not (refresh or force):
+    if unavailable and not (refresh or force):
         if unavailable["reason"].startswith(RETIRED_REASON):
             return Outcome.RETIRED
-        if time() - unavailable["checked_at"] < 86400:
+        if unavailable["url"] == source and time() - unavailable["checked_at"] < 86400:
             return Outcome.RECENTLY_UNAVAILABLE
     same_file = previous and previous["url"] == source and local is not None
     if same_file and previous["digest"] is None:
