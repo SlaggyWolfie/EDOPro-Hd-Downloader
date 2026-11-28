@@ -10,6 +10,7 @@ from edopro_hd_downloader.constants import CARD_CACHE_PATH, FIELD_CACHE_PATH, IM
 from edopro_hd_downloader.id_conversor import convert_id
 
 MANIFEST_PATH = "hd_downloader.sqlite3"
+RETIRED_REASON = "retired prerelease image"
 
 
 def open_manifest():
@@ -88,5 +89,5 @@ def mark_unavailable(db, path, card_id, reason, source=None, *, remove=False):
     )
     outcome = "Existing image kept." if existing else "Image unavailable."
     if remove and not existing:
-        outcome = "Removed unusable local file. Image unavailable."
+        outcome = "Removed local file. Image unavailable."
     print(f"{path.as_posix()} - {name} (ID {card_id}) - {reason}. {outcome}")

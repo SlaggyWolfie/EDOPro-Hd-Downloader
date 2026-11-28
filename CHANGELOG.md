@@ -2,6 +2,11 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.3.3
+
+- Added `/purge` to remove obsolete prerelease image files with usable replacements under their released passcodes. `/purge preview` lists the candidates.
+- Preserved prerelease IDs used in decks, known artwork aliases, and entries without a confirmed TCG or OCG release. Retired images are recorded in the manifest.
+
 ## 3.3.2
 
 - Improved `/cleanexif` diagnostics for invalid crops and HTTP error pages saved as JPEGs.

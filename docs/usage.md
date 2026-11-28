@@ -27,6 +27,7 @@ Set `edopro_directory` if the launcher is stored elsewhere. You can use a relati
 | `/sync set <name or code>` | Refresh cards in an exact set name or printing code. |
 | `/altarts [ID ...]` | Download missing artwork for cards in `pics` or for the specified card and image IDs. |
 | `/art list`, `/art use <set-code> <region>`, `/art reset <passcode>` | List, install, or reset a printing-specific override. |
+| `/purge`, `/purge preview` | Remove obsolete prerelease images with valid replacements, or list the candidates. |
 | `/auditpics` | Scan local card and Field Spell images and remove recognized card backs and HTML pages saved as images. |
 | `/cleanexif` | Remove EXIF from existing Field Spell JPEGs. |
 | `/help`, `/man`, `/manual` | Show commands and examples. |

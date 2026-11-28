@@ -1,0 +1,85 @@
+from contextlib import closing, redirect_stdout
+from io import BytesIO, StringIO
+import json
+import os
+from pathlib import Path
+import sqlite3
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from PIL import Image
+
+from edopro_hd_downloader.commands.cmd_purge import purge
+from edopro_hd_downloader.commands.typing import DownloadCard
+from edopro_hd_downloader.sync import normalize
+from edopro_hd_downloader.tracker import RETIRED_REASON, open_manifest
+from edopro_hd_downloader.web_access.downloader import Outcome, download_batch
+
+
+def card_record(current, beta, *, field=False, release="2020-01-01", formats=None):
+    return normalize({
+        "id": current,
+        "name": f"Card {current}",
+        "type": "Spell Card" if field else "Effect Monster",
+        "race": "Field" if field else "Warrior",
+        "card_images": [{"id": current}],
+        "misc_info": [{"beta_id": beta, "ocg_date": release, "formats": formats or ["OCG"]}],
+    })
+
+
+class PurgeTest(unittest.TestCase):
+    def setUp(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.addCleanup(os.chdir, Path.cwd())
+        os.chdir(directory.name)
+        Path("pics/field").mkdir(parents=True)
+        Path("deck").mkdir()
+        Path("expansions").mkdir()
+        data = BytesIO()
+        Image.new("RGB", (12, 18), "green").save(data, "JPEG")
+        self.picture = data.getvalue()
+
+    def test_preview_and_purge_preserve_protected_or_unresolved_files(self):
+        first = 100101001
+        cards = [
+            card_record(11, first, field=True),
+            card_record(12, first + 1),  # Referenced by an existing deck.
+            card_record(13, first + 2),  # Installed as a special-format version.
+            card_record(14, first + 3),  # Still referenced as an image ID.
+            card_record(15, first + 4, release="2099-01-01"),
+            card_record(16, first + 5, formats=["Anime"]),
+            card_record(17, first + 6),  # Replacement is invalid.
+            card_record(18, first + 7),  # Referenced by a local alias.
+        ]
+        cards[0]["images"].append({"id": first + 3})
+        for index, card in enumerate(cards):
+            Path(f"pics/{first + index}.jpg").write_bytes(self.picture)
+            replacement = self.picture if index != 6 else b"<html>404</html>"
+            Path(f"pics/{card['id']}.jpg").write_bytes(replacement)
+        Path(f"pics/field/{first}.jpg").write_bytes(self.picture)
+        Path("deck/legacy.ydk").write_text(f"{first + 1}\n", encoding="utf-8")
+        with closing(sqlite3.connect("expansions/test.cdb")) as cdb, cdb:
+            cdb.execute("CREATE TABLE datas (id INTEGER, alias INTEGER, ot INTEGER)")
+            cdb.executemany("INSERT INTO datas VALUES (?, ?, ?)", [(first + 2, 0, 4), (500, first + 7, 0)])
+        with closing(open_manifest()) as db, db:
+            db.executemany(
+                "INSERT INTO catalogue VALUES (?, ?)",
+                ((card["id"], json.dumps(card)) for card in cards),
+            )
+            db.execute("INSERT INTO images (path, url) VALUES (?, ?)", (f"pics/{first}.jpg", "example"))
+        with patch("edopro_hd_downloader.commands.cmd_purge.update_catalogue"), redirect_stdout(StringIO()) as log:
+            purge("/purge preview")
+            self.assertIn("Would remove 1 obsolete prerelease image files.", log.getvalue())
+            self.assertTrue(Path(f"pics/{first}.jpg").is_file())
+            purge("/purge")
+        self.assertFalse(Path(f"pics/{first}.jpg").exists())
+        self.assertTrue(Path("pics/11.jpg").is_file())
+        self.assertTrue(Path(f"pics/field/{first}.jpg").is_file())
+        self.assertTrue(all(Path(f"pics/{first + i}.jpg").is_file() for i in range(1, len(cards))))
+        with closing(open_manifest()) as db, patch("edopro_hd_downloader.web_access.downloader.make_request") as request:
+            self.assertIsNone(db.execute("SELECT path FROM images").fetchone())
+            self.assertTrue(db.execute("SELECT reason FROM unavailable_images").fetchone()[0].startswith(RETIRED_REASON))
+            self.assertEqual(list(download_batch(db, [DownloadCard(first, False)]))[0].outcome, Outcome.RETIRED)
+            request.assert_not_called()

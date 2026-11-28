@@ -14,7 +14,7 @@ import requests
 from edopro_hd_downloader.commands.typing import DownloadCard
 from edopro_hd_downloader.card_identity import card_name, is_rush_id
 from edopro_hd_downloader.id_conversor import convert_id
-from edopro_hd_downloader.tracker import image_path, image_record, image_url, mark_unavailable
+from edopro_hd_downloader.tracker import RETIRED_REASON, image_path, image_record, image_url, mark_unavailable
 from edopro_hd_downloader.web_access.jpeg_metadata import strip_exif
 from edopro_hd_downloader.web_access.placeholders import is_card_back
 from edopro_hd_downloader.web_access.request_helper import make_request
@@ -35,6 +35,7 @@ class Outcome(Enum):
     UNAVAILABLE = auto()
     RECENTLY_UNAVAILABLE = auto()
     RUSH = auto()
+    RETIRED = auto()
     DUPLICATE = auto()
     FAILED = auto()
 
@@ -85,10 +86,12 @@ def prepare_image(db, path, source, card_id, *, refresh=False, force=False):
         mark_unavailable(db, path, card_id, "card-back placeholder", source, remove=True)
         local = digest = previous = None
     unavailable = db.execute(
-        "SELECT url, checked_at FROM unavailable_images WHERE path = ?", (path.as_posix(),)
+        "SELECT url, checked_at, reason FROM unavailable_images WHERE path = ?", (path.as_posix(),)
     ).fetchone()
-    if unavailable and unavailable["url"] == source and time() - unavailable["checked_at"] < 86400:
-        if not (refresh or force):
+    if unavailable and unavailable["url"] == source and not (refresh or force):
+        if unavailable["reason"].startswith(RETIRED_REASON):
+            return Outcome.RETIRED
+        if time() - unavailable["checked_at"] < 86400:
             return Outcome.RECENTLY_UNAVAILABLE
     same_file = previous and previous["url"] == source and local is not None
     if same_file and previous["digest"] is None:

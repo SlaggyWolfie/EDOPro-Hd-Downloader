@@ -23,6 +23,12 @@ YGOPRODeck exposes alternate image IDs when it has them. Its API can list a prin
 
 Provide the verified JPEG yourself as a local path or a direct HTTPS URL. Relative paths resolve from the folder containing `art_variants.json`. Regions are your own labels for distinguishing printings. The sample does not include an image. Select the entry with `/art use BLGG-EN137 TCG-EN`. The choice is saved in SQLite and applied to the corresponding `pics/<passcode>.jpg` during later downloads. Back up any custom file you want to keep before using art selection on its passcode. [Konami’s Extended Art announcement](https://www.yugioh-card.com/eu/the-yu-gi-oh-trading-card-game-launches-even-more-extended-art-cards-in-battles-of-legend-glorious-gallery/) · [Project Ignis FAQ](https://projectignis.github.io/faq.html)
 
+## Obsolete prerelease images
+
+Run `/purge preview` to list the files `/purge` would delete. The command uses YGOPRODeck's prerelease-to-release mappings for regular TCG and OCG cards. It requires a usable local image for the released passcode and checks card images and Field Spell crops separately.
+
+It preserves IDs used in your decks, IDs still referenced by catalogue cards or images, and local alternate or special-format IDs. Files with incomplete or ambiguous mappings stay in place. Retired files are removed from the download manifest and skipped by ordinary downloads. [Project Ignis passcode conventions](https://github.com/ProjectIgnis/BabelCDB#guidelines-for-passcodes)
+
 ## EXIF in Field Spell crops
 
 The downloader removes EXIF from newly fetched Field Spell JPEGs in `pics/field` without recompressing the image. Run `/cleanexif` to apply that to existing Field Spell JPEGs without making any network requests. The command reports the bytes saved, skips unreadable or invalid images, and preserves HTTP validators for tracked files. XMP and other non-EXIF segments are kept. Removing EXIF also removes any EXIF orientation tag and embedded thumbnail.

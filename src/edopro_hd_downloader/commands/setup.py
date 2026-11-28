@@ -10,6 +10,7 @@ from edopro_hd_downloader.commands.cmd_cleanexif import COMMAND_CLEANEXIF
 from edopro_hd_downloader.commands.cmd_exit import COMMAND_EXIT
 from edopro_hd_downloader.commands.cmd_force import COMMAND_FORCE
 from edopro_hd_downloader.commands.cmd_help import COMMAND_HELP, HELP_ALIASES
+from edopro_hd_downloader.commands.cmd_purge import COMMAND_PURGE
 from edopro_hd_downloader.sync import COMMAND_SYNC
 from edopro_hd_downloader.constants import SETUP_CREATION_FOLDERS
 
@@ -31,6 +32,7 @@ def setup_commands():
 	CommandHandler.add_command(COMMAND_ALTARTS)
 	CommandHandler.add_command(COMMAND_CLEANEXIF)
 	CommandHandler.add_command(COMMAND_AUDITPICS)
+	CommandHandler.add_command(COMMAND_PURGE)
 
 def setup_folders():
 	for f in SETUP_CREATION_FOLDERS:

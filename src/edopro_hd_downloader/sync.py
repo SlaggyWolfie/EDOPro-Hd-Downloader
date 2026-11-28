@@ -30,6 +30,7 @@ def normalize(card):
         "beta_id": misc.get("beta_id"),
         "text": card.get("desc"),
         "tcg_date": misc.get("tcg_date"),
+        "ocg_date": misc.get("ocg_date"),
         "formats": sorted(misc.get("formats", [])),
         "field": card.get("type") == "Spell Card" and card.get("race") == "Field",
         "sets": [list(pair) for pair in sorted({(entry["set_code"], entry["set_name"]) for entry in card.get("card_sets", [])})],
@@ -76,7 +77,7 @@ def update_catalogue(db, now, *, check_now=False):
     previous_version = settings.get("catalogue_version")
     old = read_catalogue(db)
     current = old
-    if version != previous_version or not old or "beta_id" not in old[0]:
+    if version != previous_version or not old or not {"beta_id", "ocg_date"}.issubset(old[0]):
         payload = make_request(YGOPRODECK_CARDS_URL, {"misc": "yes"}).json()
         current = [normalize(card) for card in payload["data"] if not is_rush_record(card)]
         if not current:
