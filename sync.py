@@ -10,7 +10,7 @@ from commands.typing import DownloadCard, DownloaderCommand
 from commands.utils import get_args
 from constants import YGOPRODECK_CARDS_URL
 from tracker import image_path, open_manifest
-from web_access.downloader import download_image
+from web_access.downloader import download_batch
 from web_access.request_helper import make_request
 
 VERSION_URL = "https://db.ygoprodeck.com/api/v7/checkDBVer.php"
@@ -122,25 +122,22 @@ def process_pending(db, now):
                     if parsed.scheme == "https" and parsed.netloc == "images.ygoprodeck.com":
                         sources[image["id"], artwork] = url
 
-    for row in rows:
-        card = DownloadCard(row["id"], bool(row["artwork"]))
-        try:
-            with db:
-                key = (card.card_id, card.artwork)
-                download_image(db, card, source=sources.get(key), refresh=True)
-                if row["followup"]:
-                    db.execute("DELETE FROM pending WHERE id = ? AND artwork = ?", key)
-                else:
-                    db.execute(
-                        "UPDATE pending SET followup = 1, due = ? WHERE id = ? AND artwork = ?",
-                        (now + FOLLOWUP_DELAY, *key),
-                    )
-        except (OSError, ValueError, requests.RequestException) as error:
-            print(f"Card {card.card_id}: {error}. Queued for retry.")
-            with db:
+    cards = {
+        DownloadCard(row["id"], bool(row["artwork"])): row["followup"]
+        for row in rows
+    }
+    for card, error in download_batch(db, cards, sources=sources, refresh=True):
+        key = (card.card_id, card.artwork)
+        with db:
+            if error:
+                print(f"Card {card.card_id}: {error}. Queued for retry.")
+                db.execute("UPDATE pending SET due = ? WHERE id = ? AND artwork = ?", (now + DAY, *key))
+            elif cards[card]:
+                db.execute("DELETE FROM pending WHERE id = ? AND artwork = ?", key)
+            else:
                 db.execute(
-                    "UPDATE pending SET due = ? WHERE id = ? AND artwork = ?",
-                    (now + DAY, card.card_id, card.artwork),
+                    "UPDATE pending SET followup = 1, due = ? WHERE id = ? AND artwork = ?",
+                    (now + FOLLOWUP_DELAY, *key),
                 )
     print(f"Processed {len(rows)} queued image checks.")
 

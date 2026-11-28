@@ -1,13 +1,11 @@
 from contextlib import closing
 from traceback import print_exc
 
-import requests
-
 from commands.setup import setup_commands, setup_folders
 from constants import INPUT_STRING, INTRO_STRING
 from input_handler import handle_input
 from tracker import open_manifest
-from web_access.downloader import download_image
+from web_access.downloader import download_batch
 from web_access.request_helper import DownloadPaused
 
 
@@ -24,11 +22,8 @@ def main():
                     if cards is None:
                         print("Deck or command not found.")
                         continue
-                    for index, card in enumerate(cards, 1):
-                        try:
-                            with db:
-                                download_image(db, card)
-                        except (OSError, ValueError, requests.RequestException) as error:
+                    for index, (card, error) in enumerate(download_batch(db, cards), 1):
+                        if error:
                             print(f"Card {card.card_id}: {error}")
                         print(f"Processed {index}/{len(cards)}", end="\r")
                     if cards:

@@ -1,21 +1,37 @@
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+from typing import NamedTuple
 from urllib.parse import urlsplit
 
 from PIL import Image
+import requests
 
 from id_conversor import convert_id
 from tracker import image_path, image_record, image_url
 from web_access.request_helper import make_request
 
+IMAGE_WORKERS = 4
+IMAGE_ERRORS = (OSError, ValueError, requests.RequestException)
+
+
+class ImageRequest(NamedTuple):
+    path: Path
+    source: str
+    digest: str | None
+    headers: dict
+
 
 def check_jpeg(data):
-    with Image.open(BytesIO(data)) as image:
-        if image.format != "JPEG":
-            raise ValueError("Expected a JPEG image")
-        image.load()
+    try:
+        with Image.open(BytesIO(data)) as image:
+            if image.format != "JPEG":
+                raise ValueError("Expected a JPEG image")
+            image.load()
+    except Image.DecompressionBombError as error:
+        raise ValueError(str(error)) from error
 
 
 def replace_image(path, data):
@@ -31,7 +47,7 @@ def replace_image(path, data):
             temp_path.unlink(missing_ok=True)
 
 
-def fetch_image(db, path, source, *, refresh=False, force=False):
+def prepare_image(db, path, source, *, refresh=False, force=False):
     previous = image_record(db, path)
     local = path.read_bytes() if path.is_file() else None
     digest = sha256(local).hexdigest() if local is not None else None
@@ -47,39 +63,55 @@ def fetch_image(db, path, source, *, refresh=False, force=False):
     if same_file and not (refresh or force):
         if previous["digest"] is None:
             db.execute("UPDATE images SET digest = ? WHERE path = ?", (digest, path.as_posix()))
-        return False
+        return None
 
+    headers = {}
+    if same_file and not force:
+        if previous["etag"]:
+            headers["If-None-Match"] = previous["etag"]
+        elif previous["modified"]:
+            headers["If-Modified-Since"] = previous["modified"]
+    return ImageRequest(path, source, digest, headers)
+
+
+def transfer_image(job):
     etag = modified = None
-    if urlsplit(source).scheme == "https":
-        headers = {}
-        if same_file and not force:
-            if previous["etag"]:
-                headers["If-None-Match"] = previous["etag"]
-            elif previous["modified"]:
-                headers["If-Modified-Since"] = previous["modified"]
-        response = make_request(source, headers=headers, image=True)
+    if urlsplit(job.source).scheme == "https":
+        response = make_request(job.source, headers=job.headers, image=True)
         if response.status_code == 304:
-            if not headers:
+            if not job.headers:
                 raise ValueError("Received HTTP 304 without a cached validator")
-            return False
+            return None
         data = response.content
         etag = response.headers.get("ETag") or None
         modified = response.headers.get("Last-Modified") or None
     else:
-        data = Path(source).read_bytes()
+        data = Path(job.source).read_bytes()
 
     check_jpeg(data)
-    new_digest = sha256(data).hexdigest()
-    if new_digest != digest:
-        replace_image(path, data)
+    return data, etag, modified
+
+
+def save_image(db, job, result):
+    if result is None:
+        return False
+    data, etag, modified = result
+    digest = sha256(data).hexdigest()
+    if digest != job.digest:
+        replace_image(job.path, data)
     db.execute(
         "INSERT OR REPLACE INTO images VALUES (?, ?, ?, ?, ?)",
-        (path.as_posix(), source, etag, modified, new_digest),
+        (job.path.as_posix(), job.source, etag, modified, digest),
     )
-    return new_digest != digest
+    return digest != job.digest
 
 
-def download_image(db, card, *, source=None, refresh=False):
+def fetch_image(db, path, source, *, refresh=False, force=False):
+    job = prepare_image(db, path, source, refresh=refresh, force=force)
+    return job is not None and save_image(db, job, transfer_image(job))
+
+
+def card_request(db, card, *, source=None, refresh=False):
     source = source or image_url(card)
     if not card.artwork:
         override = db.execute(
@@ -88,4 +120,55 @@ def download_image(db, card, *, source=None, refresh=False):
         if override:
             source = override["source"]
             refresh = False
-    return fetch_image(db, image_path(card), source, refresh=refresh, force=card.force)
+    return prepare_image(db, image_path(card), source, refresh=refresh, force=card.force)
+
+
+def download_image(db, card, *, source=None, refresh=False):
+    job = card_request(db, card, source=source, refresh=refresh)
+    return job is not None and save_image(db, job, transfer_image(job))
+
+
+def download_batch(db, cards, *, sources=None, refresh=False):
+    """Yield (card, error) as transfers finish, with SQLite writes on the caller's thread."""
+    sources = sources or {}
+    seen_paths = set()
+    pending = {}
+    with ThreadPoolExecutor(max_workers=IMAGE_WORKERS) as pool:
+        try:
+            for card in cards:
+                path = image_path(card)
+                if path in seen_paths:
+                    yield card, None
+                    continue
+                seen_paths.add(path)
+                try:
+                    with db:
+                        source = sources.get((card.card_id, card.artwork))
+                        job = card_request(db, card, source=source, refresh=refresh)
+                    if job is None:
+                        yield card, None
+                        continue
+                    pending[pool.submit(transfer_image, job)] = (card, job)
+                except IMAGE_ERRORS as error:
+                    yield card, error
+                if len(pending) >= IMAGE_WORKERS:
+                    yield from finish_transfers(db, pending)
+            while pending:
+                yield from finish_transfers(db, pending)
+        finally:
+            for future in pending:
+                future.cancel()
+
+
+def finish_transfers(db, pending):
+    done, _ = wait(pending, return_when=FIRST_COMPLETED)
+    for future in done:
+        card, job = pending.pop(future)
+        try:
+            result = future.result()
+            with db:
+                save_image(db, job, result)
+        except IMAGE_ERRORS as error:
+            yield card, error
+        else:
+            yield card, None
