@@ -5,8 +5,12 @@ DISTPATH    = bin
 WORKPATH    = workpath_pyinstaller
 ZIP_WIN     = windows.zip
 
+ifeq ($(OS),Windows_NT)
+ICON_FLAG = --icon "$(abspath assets/plasma-magnum.png)"
+endif
+
 build:
-	pyinstaller main.py -y --distpath "$(DISTPATH)" -F --specpath "$(DISTPATH)" -n "$(FILENAME)" -c --clean --workpath "$(WORKPATH)"
+	pyinstaller main.py -y --distpath "$(DISTPATH)" -F --specpath "$(DISTPATH)" -n "$(FILENAME)" -c --clean $(ICON_FLAG) --workpath "$(WORKPATH)"
 	cp "$(LICENSE)" "$(DISTPATH)/$(LICENSE_BIN)"
 
 	rm -rf "$(WORKPATH)"
