@@ -34,6 +34,8 @@ The Python package lives in `src/edopro_hd_downloader/` and tests live in `tests
 - Alternate-art discovery and printing overrides, with cleanup for card-back placeholders and Field Spell EXIF.
 - Portable configuration, existing EDOPro folder support, and a standalone Windows build.
 
+**New in 3.4.1** — `/prerelease` and deck downloads can map local EDOPro prerelease passcodes to YGOPRODeck artwork. Card-back placeholders are still skipped.
+
 **New in 3.4.0** — use `/checkupdate` to find new releases and `/purge preview` to review obsolete prerelease images. Crop cleanup now identifies HTML error pages saved as pictures.
 
 [Read the full changelog since NiiMiyo v2.3](CHANGELOG.md).

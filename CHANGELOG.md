@@ -4,6 +4,8 @@ This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiM
 
 ## 3.4.1
 
+[Release and downloads](https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/releases/tag/3.4.1) · [Changes since 3.4.0](https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/compare/3.4.0...3.4.1)
+
 - Added `/prerelease [ID ...]` and automatic prerelease artwork mapping for deck downloads using the local `repositories/delta-bagooska` databases. The downloader uses explicit YGOPRODeck passcodes first and falls back to unambiguous exact names. Card-back placeholders are still rejected.
 
 ## 3.4.0
