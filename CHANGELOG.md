@@ -1,0 +1,85 @@
+# Changelog
+
+This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
+
+## 3.3.0
+
+The first GitHub release of the fork includes a Windows x64 executable, the license, and the executable's SHA-256 checksum in the release notes. [Release and downloads](https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/releases/tag/3.3.0) · [Changes since 3.2.0](https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/compare/3.2.0...3.3.0) · [Full diff from upstream 2.3](https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/compare/2.3...3.3.0)
+
+### 3.2.7
+
+- Added progress updates and elapsed time to download and sync batches. The final summary separates new files, replacements, cache hits, revalidations with unchanged files, unavailable images, skips, and failures.
+- Paused batches print partial totals so the last reported count shows how far the batch got.
+
+### 3.2.6
+
+- Excluded Rush Duel from regular downloads, sync, and alternate-art discovery using YGOPRODeck format metadata and Project Ignis passcodes. Existing Rush Duel artwork stays in place.
+- Added detection for recognized card-back placeholders, including resized or recompressed copies of the known variants. Missing URLs and unusable image responses are recorded as unavailable in SQLite.
+- Added `/auditpics` to remove recognized placeholders from local card and Field Spell images and correct their database status.
+- Added CLI details for unavailable images, including the filename, passcode, card name when available, and reason. A failed refresh preserves a usable local picture. Ordinary downloads skip a recently unavailable URL for a day.
+
+### 3.2.5
+
+- Fixed alternate-art scans that stopped when YGOPRODeck returned a JSON HTTP 400 response for a batch with no catalogue matches.
+- Lookup batches affected by transient failures remain eligible for retry. The scan continues with subsequent batches.
+- Field Spell crop URLs that return HTTP 404 are reported as unavailable while the rest of the bulk download continues.
+
+### 3.2.4
+
+- Separated the EDOPro root from the downloader state folder. The default layout writes card images to the top-level `pics/` and Field Spell artwork to `pics/field/`. Decks, local card databases, and legacy trackers are read from the EDOPro root.
+- Added `edopro_directory` to the TOML config. It defaults to `"."`, the directory containing the config. The SQLite database and optional artwork override manifest stay under the configured `working_directory`.
+
+### 3.2.3
+
+- Introduced `edopro-hd-downloader-config.toml`, created beside the executable or source launcher on first run. Relative paths resolve from the config file, and absolute paths are also supported.
+- Set the initial state directory name to `edopro-hd-downloader` and standardized the packaged Windows executable name as `edopro-hd-downloader.exe`.
+
+### 3.2.2
+
+- Added the checked-in PyInstaller spec so Windows builds embed the icon automatically. The documented command and the Makefile use the same build recipe.
+
+### 3.2.1
+
+- Added the cropped **Conduction Warrior Plasma Magnum** artwork as the Windows executable icon. The build guide credits the image source.
+
+## 3.2.0
+
+[Changes since 3.1.0](https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/compare/3.1.0...3.2.0)
+
+- Updated `/help` with guidance for first-time downloads and examples for sync and artwork commands. Added `/man` and `/manual` as aliases.
+- Documented native PyInstaller builds for Windows, macOS, and Linux, including how to distribute the executable with its license and checksum.
+- Added CLI regression tests for staged downloads, force behavior, cooldowns, and help aliases.
+
+### 3.1.1
+
+- Changed `/all` to initialize the sync catalogue when needed, download card images and Field Spell crops, then scan for missing alternate artwork.
+- Added `/allbase` for the original bulk-only workflow. `/force` works with both single downloads and staged commands.
+
+## 3.1.0
+
+[Changes since 3.0](https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/compare/3.0...3.1.0)
+
+- Expanded alternate-art discovery with fallbacks for image IDs and card families absent from the cached catalogue. Lookup results are cached against the catalogue version.
+- Split the detailed [usage](docs/usage.md) and [artwork](docs/artwork.md) guides out of the README and added a quick usage section.
+
+### 3.0.3
+
+- Added `/altarts [ID ...]` to find missing artwork from YGOPRODeck image lists, existing numeric filenames in `pics/`, and alternate passcode relationships in local EDOPro card databases. Existing images are preserved.
+
+### 3.0.2
+
+- Added lossless EXIF removal for Field Spell crops and `/cleanexif` for existing crops. The image data is kept intact and other JPEG metadata such as XMP is preserved.
+
+### 3.0.1
+
+- Added concurrent image transfers for ordinary downloads and sync. Up to four jobs overlap while all image request starts share the same pacing.
+
+## 3.0.0
+
+First version of the Silly fork, tagged `3.0`. [Changes from NiiMiyo 2.3](https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/compare/2.3...3.0)
+
+- Replaced the text trackers with SQLite and added one-time import of v2.x tracker entries. Cached images are checked before imported entries are trusted.
+- Added `/sync` to cache the YGOPRODeck catalogue, detect new or changed images and card localization, and persist targeted refresh and follow-up work. Added refresh commands for a card or set and support for HTTP conditional requests when the server supplies validators.
+- Added JPEG validation, hashing, atomic image writes, timeouts, request pacing, and server cooldown handling.
+- Added `/art` and an example manifest for persistent printing-specific overrides. A verified local or HTTPS JPEG can be selected for a card passcode, including an Extended Art or Over Frame printing whose image is available separately.
+- Refreshed and pinned runtime and build dependencies separately. Added regression coverage for legacy migration, sync, and artwork selection. Fixed `/exit` for PyInstaller builds.

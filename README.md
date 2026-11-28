@@ -26,6 +26,14 @@ For Windows, macOS, and Linux packages, see [Build and distribution](docs/build.
 - [Commands, sync, and download behavior](docs/usage.md)
 - [Alternate art, Extended Art, and crop metadata](docs/artwork.md)
 
+## What changed in the Silly fork
+
+- Faster bulk downloads with shared request pacing, plus incremental sync and clearer progress reports.
+- Alternate-art discovery and printing overrides, with cleanup for card-back placeholders and Field Spell EXIF.
+- Portable configuration, existing EDOPro folder support, and a standalone Windows build.
+
+[Read the full changelog since NiiMiyo v2.3](CHANGELOG.md).
+
 ## License and upstream
 
 [MIT](LICENSE). This repository is a fork of [NiiMiyo’s EDOPro HD Downloader](https://github.com/NiiMiyo/EDOPro-Hd-Downloader). See the license for terms on reuse and redistribution.
