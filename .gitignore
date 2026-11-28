@@ -13,3 +13,4 @@ hd_fields_downloader_tracker
 HdDownloader.LICENSE.txt
 
 hd_downloader.sqlite3*
+art_variants.json
