@@ -2,15 +2,16 @@
 
 ## Local files and configuration
 
-On first launch the program creates `edopro-hd-downloader-config.toml` beside the executable, or beside `main.py` when running from source.
+Place `edopro-hd-downloader.exe` beside `EDOPro.exe`. On first launch the downloader creates `edopro-hd-downloader-config.toml` beside itself, or beside `main.py` when running from source.
 
 ```toml
 working_directory = "edopro-hd-downloader"
+edopro_directory = "."
 ```
 
-The default creates an `edopro-hd-downloader/` directory beside the config. It contains the SQLite database and downloaded pictures. It is also where the program looks for `deck/`, `art_variants.json`, local card databases, and any legacy trackers.
+Both values are relative to the config file. With the default settings, a copy of the downloader in `C:/ProjectIgnis` writes card images to `C:/ProjectIgnis/pics/` and Field Spell artwork to `C:/ProjectIgnis/pics/field/`. It looks for decks, expansions, and legacy trackers in the same EDOPro root. Downloader state, including `hd_downloader.sqlite3` and the optional `art_variants.json`, lives under `C:/ProjectIgnis/edopro-hd-downloader/`.
 
-To use an existing EDOPro installation and its saved downloader state directly, set `working_directory` to that folder, for example `"C:/ProjectIgnis"`, and restart. Use forward slashes in Windows TOML paths. Relative paths are resolved beside the config, and `"."` uses the directory containing the config. Changing this setting leaves old files in their original location. Run one instance per configured directory.
+Set `edopro_directory` if the launcher is stored elsewhere. You can use a relative path or an absolute path like `"C:/ProjectIgnis"`. Use forward slashes in Windows TOML paths. Restart to apply the change. Configs from 3.2.3 that omit `edopro_directory` use `"."`. Pictures previously downloaded to a nested data folder stay where they are. Run one downloader instance per EDOPro installation.
 
 ## Commands
 

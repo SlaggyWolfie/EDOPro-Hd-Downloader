@@ -8,7 +8,7 @@ The downloader reads nearby alias relationships from local EDOPro `.cdb` files i
 
 ## Over Frame and Extended Art
 
-YGOPRODeck exposes alternate image IDs when it has them. Its API can list a printing without supplying that printing’s image or a set-code-to-image mapping. The downloader supports a local list of verified variant images. Copy `art_variants.example.json` to `art_variants.json` and add entries shaped like this illustrative example:
+YGOPRODeck exposes alternate image IDs when it has them. Its API can list a printing without supplying that printing’s image or a set-code-to-image mapping. The downloader supports a local list of verified variant images. Copy `art_variants.example.json` to `art_variants.json` inside the configured downloader state directory and add entries shaped like this illustrative example:
 
 ```json
 [
@@ -21,7 +21,7 @@ YGOPRODeck exposes alternate image IDs when it has them. Its API can list a prin
 ]
 ```
 
-Provide the verified JPEG yourself as a local path or a direct HTTPS URL. Relative paths are resolved from the working directory. Regions are your own labels for distinguishing printings. The sample does not include an image. Select the entry with `/art use BLGG-EN137 TCG-EN`. The choice is saved in SQLite and applied to the corresponding `pics/<passcode>.jpg` during later downloads. Back up any custom file you want to keep before using art selection on its passcode. [Konami’s Extended Art announcement](https://www.yugioh-card.com/eu/the-yu-gi-oh-trading-card-game-launches-even-more-extended-art-cards-in-battles-of-legend-glorious-gallery/) · [Project Ignis FAQ](https://projectignis.github.io/faq.html)
+Provide the verified JPEG yourself as a local path or a direct HTTPS URL. Relative paths resolve from the folder containing `art_variants.json`. Regions are your own labels for distinguishing printings. The sample does not include an image. Select the entry with `/art use BLGG-EN137 TCG-EN`. The choice is saved in SQLite and applied to the corresponding `pics/<passcode>.jpg` during later downloads. Back up any custom file you want to keep before using art selection on its passcode. [Konami’s Extended Art announcement](https://www.yugioh-card.com/eu/the-yu-gi-oh-trading-card-game-launches-even-more-extended-art-cards-in-battles-of-legend-glorious-gallery/) · [Project Ignis FAQ](https://projectignis.github.io/faq.html)
 
 ## EXIF in Field Spell crops
 

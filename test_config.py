@@ -1,11 +1,19 @@
+from contextlib import closing
+from io import BytesIO
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
+
+from PIL import Image
 
 from commands.setup import setup_folders
-from config import CONFIG_NAME, configure_working_directory
+from commands.typing import DownloadCard
+from config import CONFIG_NAME, configure_working_directory, state_path
+from deckread import get_deck
 from tracker import open_manifest
+from web_access.downloader import download_image
 
 
 class ConfigTest(unittest.TestCase):
@@ -13,6 +21,7 @@ class ConfigTest(unittest.TestCase):
         temporary = TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.addCleanup(os.chdir, Path.cwd())
+        self.enterContext(patch("config.STATE_DIRECTORY", Path(".")))
         self.root = Path(temporary.name).resolve()
         self.program = self.root / "launcher" / "edopro-hd-downloader.exe"
         self.program.parent.mkdir()
@@ -21,27 +30,58 @@ class ConfigTest(unittest.TestCase):
         self.invocation_directory.mkdir()
         os.chdir(self.invocation_directory)
 
-    def test_fresh_launch_separates_config_and_data(self):
-        directory = configure_working_directory(self.program)
-        self.assertEqual(directory, self.program.parent / "edopro-hd-downloader")
-        self.assertEqual(Path.cwd(), directory)
+    def test_default_keeps_images_and_decks_at_edopro_root(self):
+        edopro = configure_working_directory(self.program)
+        self.assertEqual(Path.cwd(), self.program.parent)
+        self.assertEqual(edopro, self.program.parent)
         self.assertTrue(self.config.is_file())
-        setup_folders()
-        open_manifest().close()
-        self.assertEqual(list(self.invocation_directory.iterdir()), [])
-        self.assertTrue((directory / "pics" / "field").is_dir())
-        self.assertTrue((directory / "hd_downloader.sqlite3").is_file())
 
-    def test_existing_relative_or_absolute_directory_is_respected(self):
+        setup_folders()
+        Path("deck").mkdir()
+        Path("deck/sample.ydk").write_text("123\n", encoding="utf-8")
+        Path("hd_cards_downloader_tracker").write_text("123\n", encoding="utf-8")
+        self.assertEqual(get_deck("sample"), [DownloadCard(123, False)])
+
+        image = BytesIO()
+        Image.new("RGB", (8, 8)).save(image, format="JPEG")
+        with closing(open_manifest()) as db:
+            self.assertEqual(db.execute("SELECT path FROM images").fetchone()[0], "pics/123.jpg")
+            with db, patch("web_access.downloader.make_request") as request:
+                request.return_value.status_code = 200
+                request.return_value.headers = {}
+                request.return_value.content = image.getvalue()
+                for crop in (False, True):
+                    self.assertTrue(download_image(db, DownloadCard(123, crop)))
+
+        state = edopro / "edopro-hd-downloader"
+        self.assertTrue((state / "hd_downloader.sqlite3").is_file())
+        self.assertTrue((edopro / "pics" / "123.jpg").is_file())
+        self.assertTrue((edopro / "pics" / "field" / "123.jpg").is_file())
+        self.assertFalse((state / "pics").exists())
+        self.assertEqual(list(self.invocation_directory.iterdir()), [])
+
+    def test_existing_config_preserves_relative_or_absolute_state_path(self):
         for value, expected in (
             ("../custom data", self.root / "custom data"),
             ((self.root / "absolute data").as_posix(), self.root / "absolute data"),
         ):
             settings = f'working_directory = "{value}"\n'
             self.config.write_text(settings, encoding="utf-8")
-            self.assertEqual(configure_working_directory(self.program), expected)
-            self.assertEqual(Path.cwd(), expected)
+            self.assertEqual(configure_working_directory(self.program), self.program.parent)
+            self.assertEqual(state_path("art_variants.json"), expected / "art_variants.json")
             self.assertEqual(self.config.read_text(encoding="utf-8"), settings)
+
+    def test_config_can_target_an_existing_edopro_directory(self):
+        self.config.write_text(
+            'working_directory = "edopro-hd-downloader"\nedopro_directory = "../game"\n',
+            encoding="utf-8",
+        )
+        with self.assertRaisesRegex(ValueError, "EDOPro directory does not exist"):
+            configure_working_directory(self.program)
+        game = self.root / "game"
+        game.mkdir()
+        self.assertEqual(configure_working_directory(self.program), game)
+        self.assertEqual(Path.cwd(), game)
 
     def test_invalid_config_reports_location_without_changing_directory(self):
         self.config.write_text("working_directory = 42\n", encoding="utf-8")

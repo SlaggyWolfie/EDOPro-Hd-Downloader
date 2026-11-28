@@ -15,7 +15,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m PyInstaller --clean EDOPro-HD-Downloader.spec
 ```
 
-The executable is `dist/edopro-hd-downloader.exe`. Keep it in a folder where you can write files. It creates its config beside the executable. To use an existing EDOPro installation, edit `working_directory` in that config. [Local files and configuration](usage.md#local-files-and-configuration)
+The executable is `dist/edopro-hd-downloader.exe`. Keep it in a folder where you can write files. It creates its config beside the executable. Place the executable beside `EDOPro.exe` to use the default layout. If the executable lives elsewhere, set `edopro_directory` in the config. [Local files and configuration](usage.md#local-files-and-configuration)
 
 ## macOS and Linux
 
@@ -30,7 +30,7 @@ python3.12 -m venv .venv
 .venv/bin/python -m PyInstaller --clean EDOPro-HD-Downloader.spec
 ```
 
-Keep the resulting `dist/edopro-hd-downloader` in a writable folder. Its config and default data directory are created beside it. Test the package on a clean machine or VM of the intended platform before distributing it.
+Keep the resulting `dist/edopro-hd-downloader` in a writable folder. Its config and default state directory are created beside it. Set `edopro_directory` to the game directory when the executable lives elsewhere. Test the package on a clean machine or VM of the intended platform before distributing it.
 
 ## Choose how to run or share it
 

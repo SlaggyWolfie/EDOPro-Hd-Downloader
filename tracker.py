@@ -2,6 +2,7 @@ from pathlib import Path
 import sqlite3
 
 from commands.typing import DownloadCard
+from config import state_path
 from constants import CARD_CACHE_PATH, FIELD_CACHE_PATH, IMAGES_BASE_URL
 from id_conversor import convert_id
 
@@ -9,7 +10,7 @@ MANIFEST_PATH = "hd_downloader.sqlite3"
 
 
 def open_manifest():
-    db = sqlite3.connect(MANIFEST_PATH)
+    db = sqlite3.connect(state_path(MANIFEST_PATH))
     db.row_factory = sqlite3.Row
     db.executescript("""
         CREATE TABLE IF NOT EXISTS images (

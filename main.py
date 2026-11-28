@@ -7,7 +7,7 @@ if __name__ == "__main__":
 
 from commands.setup import setup_commands, setup_folders
 from commands.typing import download_stages
-from config import configure_working_directory
+from config import configure_working_directory, state_path
 from constants import INPUT_STRING, INTRO_STRING
 from input_handler import handle_input
 from tracker import open_manifest
@@ -50,5 +50,6 @@ if __name__ == "__main__":
     except (OSError, ValueError) as error:
         print(f"Could not configure the working directory: {error}", file=sys.stderr)
         raise SystemExit(1) from error
-    print(f"Working directory: {directory}")
+    print(f"EDOPro directory: {directory}")
+    print(f"Downloader data: {state_path('.')}")
     main()

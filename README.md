@@ -1,4 +1,4 @@
-# EDOPro HD Downloader 3.2.3
+# EDOPro HD Downloader 3.2.4
 
 Silly fork of NiiMiyo’s Python downloader for Project Ignis: EDOPro. It downloads full-card JPEGs and cropped Field Spell artwork from YGOPRODeck.
 
@@ -12,7 +12,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-Start `main.py` using that environment's Python. On first launch it writes `edopro-hd-downloader-config.toml` beside the script. Edit `working_directory` in that file to use your existing EDOPro folder. See [Local files and configuration](docs/usage.md#local-files-and-configuration).
+Start `main.py` using that environment's Python. The packaged executable is designed to sit beside `EDOPro.exe`, where it can use the existing `pics/` and `deck/` folders. The config lives beside the launcher and supports pointing a source checkout or packaged executable at a separate EDOPro folder. [Local files and configuration](docs/usage.md#local-files-and-configuration)
 
 For Windows, macOS, and Linux packages, see [Build and distribution](docs/build.md).
 

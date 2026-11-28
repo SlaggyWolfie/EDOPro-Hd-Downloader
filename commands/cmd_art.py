@@ -7,17 +7,19 @@ import requests
 
 from commands.typing import DownloadCard, DownloaderCommand
 from commands.utils import get_args
+from config import state_path
 from constants import ID_CONVERSION
 from tracker import image_path, image_url, open_manifest
 from web_access.downloader import fetch_image
 
-VARIANTS_PATH = Path("art_variants.json")
+VARIANTS_FILE = "art_variants.json"
 
 
 def read_variants():
-    if not VARIANTS_PATH.is_file():
+    path = state_path(VARIANTS_FILE)
+    if not path.is_file():
         return []
-    return json.loads(VARIANTS_PATH.read_text(encoding="utf-8"))
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def select_variant(db, code, region):
@@ -40,7 +42,7 @@ def select_variant(db, code, region):
     elif "://" in source or source.startswith(("//", "\\\\")):
         raise ValueError("Expected a local JPEG path or HTTPS URL")
     else:
-        source = str((VARIANTS_PATH.parent / source).resolve())
+        source = str((state_path(VARIANTS_FILE).parent / source).resolve())
     path = Path("pics") / f"{passcode}.jpg"
     with db:
         fetch_image(db, path, source, force=True)
@@ -79,7 +81,7 @@ def run_art(user_input):
                     print("Installed overrides:")
                     for variant, passcode in sorted(selected.items()):
                         print(f"  {passcode}: {variant}")
-                elif not VARIANTS_PATH.is_file():
+                elif not state_path(VARIANTS_FILE).is_file():
                     print("No art_variants.json found.")
             elif len(args) == 3 and args[0] == "use":
                 select_variant(db, args[1].upper(), args[2].upper())

@@ -28,8 +28,8 @@ def get_deck(deck_name: str) -> CommandReturn:
     deck_exists = __exists(deck_path)
     if not deck_exists:
         return None
-    deck = open(deck_path, mode="r", encoding="utf8")
-    cards = __filter_card_id([l.strip() for l in deck.readlines()])
+    with open(deck_path, mode="r", encoding="utf8") as deck:
+        cards = __filter_card_id([line.strip() for line in deck])
     return [
         DownloadCard(c, False)
         for c in cards
