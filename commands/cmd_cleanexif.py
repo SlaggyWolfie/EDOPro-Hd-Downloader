@@ -1,0 +1,39 @@
+from contextlib import closing
+from hashlib import sha256
+from pathlib import Path
+
+from commands.typing import DownloaderCommand
+from tracker import image_record, open_manifest
+from web_access.downloader import check_jpeg, replace_image
+from web_access.jpeg_metadata import strip_exif
+
+
+def clean_crops(_):
+    count = saved = 0
+    with closing(open_manifest()) as db:
+        for path in Path("pics/field").iterdir():
+            if path.suffix.lower() not in (".jpg", ".jpeg") or path.is_symlink() or not path.is_file():
+                continue
+            try:
+                original = path.read_bytes()
+                check_jpeg(original)
+                cleaned = strip_exif(original)
+                if cleaned == original:
+                    continue
+                record = image_record(db, path)
+                with db:
+                    replace_image(path, cleaned)
+                    if record and record["digest"] in (None, sha256(original).hexdigest()):
+                        db.execute(
+                            "UPDATE images SET digest = ? WHERE path = ?",
+                            (sha256(cleaned).hexdigest(), path.as_posix()),
+                        )
+                count += 1
+                saved += len(original) - len(cleaned)
+            except (OSError, ValueError) as error:
+                print(f"{path}: {error}")
+    print(f"Removed EXIF from {count} crops, saving {saved:,} bytes.")
+    return []
+
+
+COMMAND_CLEANEXIF = DownloaderCommand("cleanexif", "removes EXIF from existing Field Spell JPEGs", clean_crops)

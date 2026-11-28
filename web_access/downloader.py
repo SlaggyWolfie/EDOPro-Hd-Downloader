@@ -11,6 +11,7 @@ import requests
 
 from id_conversor import convert_id
 from tracker import image_path, image_record, image_url
+from web_access.jpeg_metadata import strip_exif
 from web_access.request_helper import make_request
 
 IMAGE_WORKERS = 4
@@ -89,6 +90,8 @@ def transfer_image(job):
         data = Path(job.source).read_bytes()
 
     check_jpeg(data)
+    if job.path.parent == Path("pics/field"):
+        data = strip_exif(data)
     return data, etag, modified
 
 

@@ -1,4 +1,4 @@
-# EDOPro HD Downloader 3.0.1
+# EDOPro HD Downloader 3.0.2
 
 Silly fork of NiiMiyo’s Python downloader for Project Ignis: EDOPro. It downloads full-card JPEGs and cropped Field Spell artwork from YGOPRODeck.
 
@@ -69,7 +69,7 @@ Provide the verified JPEG yourself as a local path or a direct HTTPS URL. Relati
 
 YGOPRODeck publishes a 20 requests-per-second limit for card data, with a one-hour block when exceeded. It asks clients to cache images locally and avoid high-volume image downloads. The image guide gives no numeric limit. This client spaces card-data requests by at least 100 ms and image requests by at least one second, including conditional requests. It pauses on HTTP 403 or 429, and on 503 with Retry-After. It uses the supplied delay or waits an hour within the running process. Bulk jobs can take hours. [YGOPRODeck API guide](https://ygoprodeck.com/api-guide/)
 
-The downloader saves original JPEG bytes. In a small YGOPRODeck sample, full-size images had no EXIF. Some cropped JPEGs carried export metadata or embedded thumbnails. Removing those could save several KiB on individual crops. A JPEG metadata tool can remove the segments without recompression if you choose to do so.
+New Field Spell crops have EXIF removed without recompression. Run `/cleanexif` for existing crops. Full-card JPEGs keep their original bytes. In a small YGOPRODeck sample, full-size images had no EXIF. Some cropped JPEGs carried export metadata or embedded thumbnails. Removing those could save several KiB on individual crops. A JPEG metadata tool can remove the segments without recompression if you choose to do so.
 
 ## License
 
