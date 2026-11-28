@@ -9,9 +9,9 @@ Run from the repository root.
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --upgrade pip
-.\.venv\Scripts\python.exe -m pip install -r requirements-build.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements-build.txt -e .
 .\.venv\Scripts\python.exe -m pip check
-.\.venv\Scripts\python.exe -m unittest
+.\.venv\Scripts\python.exe -m unittest discover -s tests
 .\.venv\Scripts\python.exe -m PyInstaller --clean EDOPro-HD-Downloader.spec
 ```
 
@@ -24,9 +24,9 @@ Run the same steps from the repository root with the native Python interpreter.
 ```sh
 python3.12 -m venv .venv
 .venv/bin/python -m pip install --upgrade pip
-.venv/bin/python -m pip install -r requirements-build.txt
+.venv/bin/python -m pip install -r requirements-build.txt -e .
 .venv/bin/python -m pip check
-.venv/bin/python -m unittest
+.venv/bin/python -m unittest discover -s tests
 .venv/bin/python -m PyInstaller --clean EDOPro-HD-Downloader.spec
 ```
 
@@ -34,7 +34,7 @@ Keep the resulting `dist/edopro-hd-downloader` in a writable folder. Its config 
 
 ## Choose how to run or share it
 
-- **For your own use**, run `main.py` from a trusted Git tag in a project-local virtual environment with `requirements.txt`. This runs the source you can inspect and avoids a separate packaging step. Run it as a regular user.
+- **For your own use**, install the project from a trusted checkout with `python -m pip install -e .` in a local virtual environment, then use `python -m edopro_hd_downloader`. This runs the source you can inspect and avoids a separate packaging step. Run it as a regular user.
 - **For people without Python**, share a build from the same tagged commit for their OS and architecture. Smoke-test `/help` and `/exit` using a copy of the executable in a disposable directory. Ship the executable, the MIT license and applicable dependency notices, and a link to the tagged source. Publish SHA-256 checksums alongside the artifacts and sign builds if you have a signing identity. Checksums help recipients verify the file against the published build.
 - Keep your `deck`, `pics`, `art_variants.json`, `hd_downloader.sqlite3`, and your generated TOML config out of distribution archives. Recipients can download their own images and keep their local settings.
 

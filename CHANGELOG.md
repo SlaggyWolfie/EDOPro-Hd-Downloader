@@ -2,6 +2,11 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.3.1
+
+- Moved the Python package and its tests under `src/edopro_hd_downloader/` and `tests/`. The source launcher is now `python -m edopro_hd_downloader` after an editable install.
+- Updated PyInstaller and the build guide for the new paths.
+
 ## 3.3.0
 
 The first GitHub release of the fork includes a Windows x64 executable, the license, and the executable's SHA-256 checksum in the release notes. [Release and downloads](https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/releases/tag/3.3.0) · [Changes since 3.2.0](https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/compare/3.2.0...3.3.0) · [Full diff from upstream 2.3](https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/compare/2.3...3.3.0)

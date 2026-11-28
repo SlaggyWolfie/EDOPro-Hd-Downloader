@@ -1,0 +1,246 @@
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from enum import Enum, auto
+from hashlib import sha256
+from io import BytesIO
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+from time import time
+from typing import NamedTuple
+from urllib.parse import urlsplit
+
+from PIL import Image
+import requests
+
+from edopro_hd_downloader.commands.typing import DownloadCard
+from edopro_hd_downloader.card_identity import card_name, is_rush_id
+from edopro_hd_downloader.id_conversor import convert_id
+from edopro_hd_downloader.tracker import image_path, image_record, image_url, mark_unavailable
+from edopro_hd_downloader.web_access.jpeg_metadata import strip_exif
+from edopro_hd_downloader.web_access.placeholders import is_card_back
+from edopro_hd_downloader.web_access.request_helper import make_request
+
+IMAGE_WORKERS = 4
+IMAGE_ERRORS = (OSError, ValueError, requests.RequestException)
+
+
+class UnavailableImage(ValueError):
+    """The image URL has no usable card art."""
+
+
+class Outcome(Enum):
+    SAVED = auto()
+    REPLACED = auto()
+    CACHED = auto()
+    UNCHANGED = auto()
+    UNAVAILABLE = auto()
+    RECENTLY_UNAVAILABLE = auto()
+    RUSH = auto()
+    DUPLICATE = auto()
+    FAILED = auto()
+
+
+class DownloadResult(NamedTuple):
+    card: DownloadCard
+    outcome: Outcome
+    error: Exception | None = None
+
+
+class ImageRequest(NamedTuple):
+    path: Path
+    source: str
+    digest: str | None
+    headers: dict
+
+
+def check_jpeg(data):
+    try:
+        with Image.open(BytesIO(data)) as image:
+            if image.format != "JPEG":
+                raise ValueError("Expected a JPEG image")
+            image.load()
+    except Image.DecompressionBombError as error:
+        raise ValueError(str(error)) from error
+
+
+def replace_image(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with NamedTemporaryFile(dir=path.parent, delete=False) as temporary:
+        temp_path = Path(temporary.name)
+        try:
+            temporary.write(data)
+            temporary.close()
+            temp_path.replace(path)
+        finally:
+            temporary.close()
+            temp_path.unlink(missing_ok=True)
+
+
+def prepare_image(db, path, source, card_id, *, refresh=False, force=False):
+    previous = image_record(db, path)
+    local = path.read_bytes() if path.is_file() else None
+    digest = sha256(local).hexdigest() if local is not None else None
+    if local is not None and is_card_back(local):
+        mark_unavailable(db, path, card_id, "card-back placeholder", source, remove=True)
+        local = digest = previous = None
+    unavailable = db.execute(
+        "SELECT url, checked_at FROM unavailable_images WHERE path = ?", (path.as_posix(),)
+    ).fetchone()
+    if unavailable and unavailable["url"] == source and time() - unavailable["checked_at"] < 86400:
+        if not (refresh or force):
+            return Outcome.RECENTLY_UNAVAILABLE
+    same_file = previous and previous["url"] == source and local is not None
+    if same_file and previous["digest"] is None:
+        try:
+            check_jpeg(local)
+        except (OSError, ValueError):
+            same_file = False
+    elif same_file:
+        same_file = digest == previous["digest"]
+
+    if same_file and not (refresh or force):
+        if previous["digest"] is None:
+            db.execute("UPDATE images SET digest = ? WHERE path = ?", (digest, path.as_posix()))
+        return Outcome.CACHED
+
+    headers = {}
+    if same_file and not force:
+        if previous["etag"]:
+            headers["If-None-Match"] = previous["etag"]
+        elif previous["modified"]:
+            headers["If-Modified-Since"] = previous["modified"]
+    return ImageRequest(path, source, digest, headers)
+
+
+def transfer_image(job):
+    etag = modified = None
+    if urlsplit(job.source).scheme == "https":
+        try:
+            response = make_request(job.source, headers=job.headers, image=True)
+        except requests.HTTPError as error:
+            if error.response is not None and error.response.status_code == 404:
+                raise UnavailableImage("image URL returned HTTP 404") from error
+            raise
+        if response.status_code == 304:
+            if not job.headers:
+                raise ValueError("Received HTTP 304 without a cached validator")
+            return None
+        data = response.content
+        etag = response.headers.get("ETag") or None
+        modified = response.headers.get("Last-Modified") or None
+    else:
+        data = Path(job.source).read_bytes()
+
+    try:
+        check_jpeg(data)
+    except (OSError, ValueError) as error:
+        if urlsplit(job.source).scheme != "https":
+            raise
+        raise UnavailableImage("response did not contain a usable JPEG") from error
+    if is_card_back(data):
+        raise UnavailableImage("card-back placeholder")
+    if job.path.parent == Path("pics/field"):
+        data = strip_exif(data)
+    return data, etag, modified
+
+
+def save_image(db, job, result):
+    if result is None:
+        return False
+    data, etag, modified = result
+    digest = sha256(data).hexdigest()
+    if digest != job.digest:
+        replace_image(job.path, data)
+    db.execute(
+        "INSERT OR REPLACE INTO images VALUES (?, ?, ?, ?, ?)",
+        (job.path.as_posix(), job.source, etag, modified, digest),
+    )
+    db.execute("DELETE FROM unavailable_images WHERE path = ?", (job.path.as_posix(),))
+    return digest != job.digest
+
+
+def fetch_image(db, path, source, *, refresh=False, force=False):
+    card_id = int(path.stem)
+    if is_rush_id(card_id):
+        raise ValueError(f"{path.as_posix()} - {card_name(db, card_id)} (ID {card_id}) - Rush Duel skipped.")
+    job = prepare_image(db, path, source, card_id, refresh=refresh, force=force)
+    return isinstance(job, ImageRequest) and save_image(db, job, transfer_image(job))
+
+
+def card_request(db, card, *, source=None, refresh=False):
+    if is_rush_id(card.card_id):
+        path = image_path(card)
+        print(f"{path.as_posix()} - {card_name(db, card.card_id)} (ID {card.card_id}) - Rush Duel skipped.")
+        return Outcome.RUSH
+    source = source or image_url(card)
+    if not card.artwork:
+        override = db.execute(
+            "SELECT source FROM overrides WHERE passcode = ?", (convert_id(card.card_id),)
+        ).fetchone()
+        if override:
+            source = override["source"]
+            refresh = False
+    return prepare_image(db, image_path(card), source, card.card_id, refresh=refresh, force=card.force)
+
+
+def download_image(db, card, *, source=None, refresh=False):
+    job = card_request(db, card, source=source, refresh=refresh)
+    if isinstance(job, Outcome):
+        return False
+    try:
+        return save_image(db, job, transfer_image(job))
+    except UnavailableImage as error:
+        mark_unavailable(db, job.path, card.card_id, str(error), job.source)
+        return False
+
+
+def download_batch(db, cards, *, sources=None, refresh=False):
+    """Yield a result for each entry, with SQLite writes on the caller's thread."""
+    sources = sources or {}
+    seen_paths = set()
+    pending = {}
+    with ThreadPoolExecutor(max_workers=IMAGE_WORKERS) as pool:
+        try:
+            for card in cards:
+                path = image_path(card)
+                if path in seen_paths:
+                    yield DownloadResult(card, Outcome.DUPLICATE)
+                    continue
+                seen_paths.add(path)
+                try:
+                    with db:
+                        source = sources.get((card.card_id, card.artwork))
+                        job = card_request(db, card, source=source, refresh=refresh)
+                    if isinstance(job, Outcome):
+                        yield DownloadResult(card, job)
+                        continue
+                    pending[pool.submit(transfer_image, job)] = (card, job)
+                except IMAGE_ERRORS as error:
+                    yield DownloadResult(card, Outcome.FAILED, error)
+                if len(pending) >= IMAGE_WORKERS:
+                    yield from finish_transfers(db, pending)
+            while pending:
+                yield from finish_transfers(db, pending)
+        finally:
+            for future in pending:
+                future.cancel()
+
+
+def finish_transfers(db, pending):
+    done, _ = wait(pending, return_when=FIRST_COMPLETED)
+    for future in done:
+        card, job = pending.pop(future)
+        try:
+            result = future.result()
+            with db:
+                changed = save_image(db, job, result)
+        except UnavailableImage as error:
+            with db:
+                mark_unavailable(db, job.path, card.card_id, str(error), job.source)
+            yield DownloadResult(card, Outcome.UNAVAILABLE, error)
+        except IMAGE_ERRORS as error:
+            yield DownloadResult(card, Outcome.FAILED, error)
+        else:
+            outcome = Outcome.UNCHANGED
+            if changed:
+                outcome = Outcome.SAVED if job.digest is None else Outcome.REPLACED
+            yield DownloadResult(card, outcome)

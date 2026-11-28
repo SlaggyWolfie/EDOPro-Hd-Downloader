@@ -2,7 +2,7 @@
 
 ## Local files and configuration
 
-Place `edopro-hd-downloader.exe` beside `EDOPro.exe`. On first launch the downloader creates `edopro-hd-downloader-config.toml` beside itself, or beside `main.py` when running from source.
+Place `edopro-hd-downloader.exe` beside `EDOPro.exe`. On first launch the downloader creates `edopro-hd-downloader-config.toml` beside itself, or at the repository root when running from an editable source checkout.
 
 ```toml
 working_directory = "edopro-hd-downloader"

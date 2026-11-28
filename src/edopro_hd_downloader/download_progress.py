@@ -1,0 +1,46 @@
+from collections import Counter
+from time import monotonic
+
+from edopro_hd_downloader.web_access.downloader import Outcome
+
+STATUS_LABELS = {
+    Outcome.SAVED: "new images saved",
+    Outcome.REPLACED: "existing images replaced",
+    Outcome.CACHED: "cached",
+    Outcome.UNCHANGED: "checked and unchanged",
+    Outcome.UNAVAILABLE: "unavailable",
+    Outcome.RECENTLY_UNAVAILABLE: "skipped (recently unavailable)",
+    Outcome.RUSH: "skipped (Rush Duel)",
+    Outcome.DUPLICATE: "skipped (duplicate path)",
+    Outcome.FAILED: "failed",
+}
+UPDATE_INTERVAL = 15
+
+
+def report_downloads(results, total, label):
+    if not total:
+        return
+    print(f"{label} started with {total:,} image entries.", flush=True)
+    start = last_update = monotonic()
+    counts = Counter()
+    completed = 0
+    try:
+        for result in results:
+            completed += 1
+            counts[result.outcome] += 1
+            yield result
+            now = monotonic()
+            if completed < total and now - last_update >= UPDATE_INTERVAL:
+                saved = counts[Outcome.SAVED] + counts[Outcome.REPLACED]
+                print(
+                    f"{label}: {completed:,}/{total:,} handled, {saved:,} saved or replaced, "
+                    f"{counts[Outcome.CACHED]:,} cached, {counts[Outcome.UNAVAILABLE]:,} unavailable, "
+                    f"{counts[Outcome.FAILED]:,} failed.",
+                    flush=True,
+                )
+                last_update = now
+    finally:
+        completion = "finished" if completed == total else "stopped"
+        elapsed = monotonic() - start
+        breakdown = "\n".join(f"  {counts[outcome]:,} {status}" for outcome, status in STATUS_LABELS.items())
+        print(f"{label} {completion}: {completed:,}/{total:,} handled in {elapsed:.1f}s.\n{breakdown}", flush=True)

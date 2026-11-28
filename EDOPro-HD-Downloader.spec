@@ -6,7 +6,11 @@ import sys
 root = Path(SPECPATH)
 icon = str(root / "assets" / "plasma-magnum.png") if sys.platform == "win32" else None
 
-analysis = Analysis([str(root / "main.py")])
+source = root / "src"
+analysis = Analysis(
+    [str(source / "edopro_hd_downloader" / "__main__.py")],
+    pathex=[str(source)],
+)
 archive = PYZ(analysis.pure)
 executable = EXE(
     archive,

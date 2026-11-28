@@ -18,3 +18,5 @@ art_variants.json
 
 /edopro-hd-downloader-config.toml
 /edopro-hd-downloader/
+
+*.egg-info/

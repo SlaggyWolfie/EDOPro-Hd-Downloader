@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools==84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "edopro-hd-downloader"
+description = "Download Yu-Gi-Oh! card images for Project Ignis: EDOPro"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
+dynamic = ["version", "dependencies"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.dynamic]
+version = {attr = "edopro_hd_downloader.constants.DOWNLOADER_VERSION"}
+dependencies = {file = ["requirements.txt"]}
