@@ -27,6 +27,9 @@ def open_manifest():
             followup INTEGER NOT NULL, due INTEGER NOT NULL,
             PRIMARY KEY (id, artwork)
         );
+        CREATE TABLE IF NOT EXISTS art_lookups (
+            id INTEGER PRIMARY KEY, version TEXT NOT NULL, record TEXT NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS overrides (
             passcode INTEGER PRIMARY KEY, variant TEXT NOT NULL, source TEXT NOT NULL
         );

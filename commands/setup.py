@@ -1,6 +1,7 @@
 from command_handler import CommandHandler
 from commands.cmd_allcards import COMMAND_ALLCARDS
 from commands.cmd_all import COMMAND_ALL
+from commands.cmd_altarts import COMMAND_ALTARTS
 from commands.cmd_art import COMMAND_ART
 from commands.cmd_allfields import COMMAND_ALLFIELDS
 from commands.cmd_alltokens import COMMAND_ALLTOKENS
@@ -23,6 +24,7 @@ def setup_commands():
 	CommandHandler.add_command(COMMAND_ALLTOKENS)
 	CommandHandler.add_command(COMMAND_SYNC)
 	CommandHandler.add_command(COMMAND_ART)
+	CommandHandler.add_command(COMMAND_ALTARTS)
 	CommandHandler.add_command(COMMAND_CLEANEXIF)
 
 def setup_folders():

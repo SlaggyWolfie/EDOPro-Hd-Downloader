@@ -1,4 +1,4 @@
-# EDOPro HD Downloader 3.0.2
+# EDOPro HD Downloader 3.0.3
 
 Silly fork of NiiMiyo’s Python downloader for Project Ignis: EDOPro. It downloads full-card JPEGs and cropped Field Spell artwork from YGOPRODeck.
 

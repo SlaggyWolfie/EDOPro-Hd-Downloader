@@ -1,0 +1,136 @@
+from contextlib import closing
+from itertools import batched
+import json
+from pathlib import Path
+import sqlite3
+from time import time
+
+import requests
+
+from commands.typing import DownloadCard, DownloaderCommand
+from commands.utils import get_args
+from constants import ID_CONVERSION, YGOPRODECK_CARDS_URL
+from sync import read_catalogue, update_catalogue
+from tracker import image_path, open_manifest
+from web_access.request_helper import make_request
+
+NO_MATCH = "No card matching your query was found"
+
+
+def is_passcode(value):
+    return value.isascii() and value.isdecimal() and len(value) <= 9 and int(value) > 0
+
+
+def picture_ids():
+    return {
+        int(path.stem) for path in Path("pics").iterdir()
+        if path.is_file() and path.suffix.lower() in (".jpg", ".jpeg", ".png") and is_passcode(path.stem)
+    }
+
+
+def local_aliases():
+    paths = [Path("cards.cdb")]
+    paths.extend(Path("expansions").glob("*.cdb"))
+    paths.extend(Path("repositories").glob("*/*.cdb"))
+    aliases = {}
+    for path in paths:
+        if not path.is_file():
+            continue
+        try:
+            with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+                for code, parent in db.execute(
+                    "SELECT id, alias FROM datas WHERE alias > 0 AND ABS(id - alias) BETWEEN 1 AND 10"
+                ):
+                    aliases.setdefault(code, parent)
+        except sqlite3.Error as error:
+            print(f"Could not read artwork aliases from {path}: {error}")
+    return aliases
+
+
+def fetch_cards(params):
+    try:
+        return make_request(YGOPRODECK_CARDS_URL, params=params).json()["data"]
+    except requests.HTTPError as error:
+        response = error.response
+        if response is not None and response.status_code == 400 and NO_MATCH in response.json().get("error", ""):
+            return []
+        raise
+
+
+def lookup_unknown(db, ids):
+    version = db.execute("SELECT value FROM settings WHERE key = 'catalogue_version'").fetchone()["value"]
+    with db:
+        db.execute("DELETE FROM art_lookups WHERE version != ?", (version,))
+    cached = {row["id"]: json.loads(row["record"]) for row in db.execute("SELECT * FROM art_lookups")}
+    for group in batched(sorted(ids - cached.keys()), 50):
+        records = fetch_cards({"id": ",".join(map(str, group))})
+        matches = {}
+        for card in records:
+            for code in {card["id"], *(image["id"] for image in card["card_images"])}:
+                matches[code] = card
+        with db:
+            for code in group:
+                cached[code] = matches.get(code)
+                db.execute("INSERT INTO art_lookups VALUES (?, ?, ?)", (code, version, json.dumps(cached[code])))
+    return {code: cached[code] for code in ids if cached[code] is not None}
+
+
+def missing_alternates(db, requested, installed, aliases):
+    by_code = {}
+    by_name = {}
+    for card in read_catalogue(db):
+        by_name.setdefault(card["name"], []).append(card)
+        for code in {card["id"], *(image["id"] for image in card["images"])}:
+            by_code[code] = card
+
+    reverse_ids = {target: source for source, target in ID_CONVERSION.items()}
+    ids = {reverse_ids.get(aliases.get(code, code), aliases.get(code, code)) for code in requested}
+    unknown = ids - by_code.keys()
+    recovered = lookup_unknown(db, unknown) if unknown else {}
+    if unknown - recovered.keys():
+        print(f"{len(unknown - recovered.keys())} passcodes have no matching YGOPRODeck entry.")
+
+    variants = set()
+    for code in ids:
+        card = by_code.get(code)
+        if card:
+            variants.update(image["id"] for image in card["images"])
+        else:
+            found = recovered.get(code)
+            if found:
+                variants.update(image["id"] for image in found["card_images"])
+                matching = by_name.get(found["name"], [])
+                if len(matching) == 1:
+                    variants.update(image["id"] for image in matching[0]["images"])
+
+    return [
+        card for code in sorted(variants)
+        if (card := DownloadCard(code, False))
+        and ID_CONVERSION.get(code, code) not in installed and not image_path(card).exists()
+    ]
+
+
+def run_altarts(user_input):
+    args = get_args(user_input)
+    if args and any(not is_passcode(value) for value in args.split()):
+        print("Use /altarts or /altarts <card or artwork ID> [more IDs].")
+        return []
+    try:
+        with closing(open_manifest()) as db:
+            installed = picture_ids()
+            requested = {int(value) for value in args.split()} if args else installed
+            if not requested:
+                print("No numeric picture files found in pics.")
+                return []
+            update_catalogue(db, int(time()))
+            cards = missing_alternates(db, requested, installed, local_aliases())
+            print(f"Found {len(cards)} missing image IDs for these card families.")
+            return cards
+    except (OSError, ValueError, KeyError, IndexError, requests.RequestException) as error:
+        print(f"Alternate art lookup failed: {error}")
+    return []
+
+
+COMMAND_ALTARTS = DownloaderCommand(
+    "altarts", "downloads missing artwork for cards in pics or for specified passcodes", run_altarts
+)
