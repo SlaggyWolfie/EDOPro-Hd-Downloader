@@ -12,7 +12,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-build.txt
 .\.venv\Scripts\python.exe -m pip check
 .\.venv\Scripts\python.exe -m unittest
-.\.venv\Scripts\python.exe -m PyInstaller --clean --onefile --name EDOPro-HD-Downloader --icon assets/plasma-magnum.png main.py
+.\.venv\Scripts\python.exe -m PyInstaller --clean EDOPro-HD-Downloader.spec
 ```
 
 The executable is `dist/EDOPro-HD-Downloader.exe`. To use it with EDOPro, open PowerShell in the EDOPro directory and run the executable by its absolute path. For example, use `& "C:\path\to\fork\dist\EDOPro-HD-Downloader.exe"`. Its working directory determines where it finds decks and writes images and state.
@@ -27,10 +27,10 @@ python3.12 -m venv .venv
 .venv/bin/python -m pip install -r requirements-build.txt
 .venv/bin/python -m pip check
 .venv/bin/python -m unittest
-.venv/bin/python -m PyInstaller --clean --onefile --name EDOPro-HD-Downloader main.py
+.venv/bin/python -m PyInstaller --clean EDOPro-HD-Downloader.spec
 ```
 
-Run the resulting `dist/EDOPro-HD-Downloader` by its absolute path from the EDOPro directory. To test whether PyInstaller has collected the right files, first try `--onedir` in place of `--onefile` and run the executable from its generated directory. Test the package on a clean machine or VM of the intended platform before distributing it.
+Run the resulting `dist/EDOPro-HD-Downloader` by its absolute path from the EDOPro directory. Test the package on a clean machine or VM of the intended platform before distributing it.
 
 ## Choose how to run or share it
 
