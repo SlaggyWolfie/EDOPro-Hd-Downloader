@@ -1,27 +1,61 @@
+from pathlib import Path
+import sqlite3
+
 from commands.typing import DownloadCard
-from constants import CARD_CACHE_PATH, FIELD_CACHE_PATH
+from constants import CARD_CACHE_PATH, FIELD_CACHE_PATH, IMAGES_BASE_URL
+from id_conversor import convert_id
+
+MANIFEST_PATH = "hd_downloader.sqlite3"
 
 
-def __get_cached(is_artwork: bool):
-    """Reads tracker file and returns a list of ids
-    that already were downloaded"""
+def open_manifest():
+    db = sqlite3.connect(MANIFEST_PATH)
+    db.row_factory = sqlite3.Row
+    db.executescript("""
+        CREATE TABLE IF NOT EXISTS images (
+            path TEXT PRIMARY KEY, url TEXT NOT NULL, etag TEXT,
+            modified TEXT, digest TEXT
+        );
+        CREATE TABLE IF NOT EXISTS settings (
+            key TEXT PRIMARY KEY, value TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS catalogue (
+            id INTEGER PRIMARY KEY, record TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS pending (
+            id INTEGER NOT NULL, artwork INTEGER NOT NULL,
+            followup INTEGER NOT NULL, due INTEGER NOT NULL,
+            PRIMARY KEY (id, artwork)
+        );
+        CREATE TABLE IF NOT EXISTS overrides (
+            passcode INTEGER PRIMARY KEY, variant TEXT NOT NULL, source TEXT NOT NULL
+        );
+    """)
+    with db:
+        if not db.execute("SELECT 1 FROM settings WHERE key = 'legacy_imported'").fetchone():
+            for artwork, filename in enumerate((CARD_CACHE_PATH, FIELD_CACHE_PATH)):
+                legacy = Path(filename)
+                if legacy.is_file():
+                    for raw_id in legacy.read_text(encoding="utf-8").splitlines():
+                        if raw_id.strip().isascii() and raw_id.strip().isdigit():
+                            card = DownloadCard(int(raw_id), bool(artwork))
+                            db.execute(
+                                "INSERT OR IGNORE INTO images (path, url) VALUES (?, ?)",
+                                (image_path(card).as_posix(), image_url(card)),
+                            )
+            db.execute("INSERT INTO settings VALUES ('legacy_imported', '1')")
+    return db
 
-    cache = FIELD_CACHE_PATH if is_artwork else CARD_CACHE_PATH
-    with open(cache, mode="r+", encoding="utf8") as cache_file:
-        cards = [c.strip() for c in cache_file.readlines()]
-    return cards
 
-def already_downloaded(card: DownloadCard):
-    """Returns True if card with id 'card.card_id' was
-    already downloaded"""
+def image_path(card):
+    directory = Path("pics/field" if card.artwork else "pics")
+    return directory / f"{convert_id(card.card_id)}.jpg"
 
-    cards_downloaded = __get_cached(card.artwork)
-    return str(card.card_id) in cards_downloaded
 
-def mark_as_downloaded(card: DownloadCard):
-    """Opens tracker file to add an id to the downloaded list"""
+def image_url(card):
+    suffix = "_cropped" if card.artwork else ""
+    return f"{IMAGES_BASE_URL}{suffix}/{card.card_id}.jpg"
 
-    cache = FIELD_CACHE_PATH if card.artwork else CARD_CACHE_PATH
 
-    with open(cache, mode="a+", encoding="utf8") as cache_file:
-        cache_file.write(f"{card.card_id}\n")
+def image_record(db, path):
+    return db.execute("SELECT * FROM images WHERE path = ?", (path.as_posix(),)).fetchone()

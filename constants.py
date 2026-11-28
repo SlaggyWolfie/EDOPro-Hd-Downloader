@@ -26,14 +26,8 @@ CARD_CACHE_PATH = "./hd_cards_downloader_tracker"
 FIELD_CACHE_PATH = "./hd_fields_downloader_tracker"
 """Path to the fields cache file"""
 
-SETUP_CREATION_FILES = (CARD_CACHE_PATH, FIELD_CACHE_PATH)
-"""Files needed on setup"""
-
 SETUP_CREATION_FOLDERS = ("pics/field",)
 """Folders needed on setup"""
-
-SLEEP_TIME_BETWEEN_DOWNLOADS = 1 / 18
-"""Time in seconds that the program will wait before downloading the next card"""
 
 ID_CONVERSION: dict[int, int] = {
 	# Mecha Phantom Beast Token
