@@ -1,13 +1,13 @@
-DOWNLOADER_VERSION = "2.3"
+DOWNLOADER_VERSION = "3.0.0"
 """Program version"""
 
 REQUEST_HEADERS    = {
-	"User-Agent": f"NiiMiyo-EDOPro-HD-Downloader/{DOWNLOADER_VERSION}"
+	"User-Agent": f"EDOPro-HD-Downloader-Silly/{DOWNLOADER_VERSION}"
 }
 """Header to be used in an HTTP request"""
 
 INTRO_STRING = f"""EDOPro HD Downloader v{DOWNLOADER_VERSION}
-Created by Nii Miyo
+Silly fork of NiiMiyo's downloader
 Type "/help" for help"""
 """String to be used when starting the program"""
 
