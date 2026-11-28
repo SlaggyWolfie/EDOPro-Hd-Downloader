@@ -1,4 +1,4 @@
-from typing import Callable, NamedTuple, Optional
+from typing import Callable, Iterator, NamedTuple, Optional
 
 
 class DownloadCard(NamedTuple):
@@ -9,7 +9,8 @@ class DownloadCard(NamedTuple):
     force: bool = False
 
 
-CommandReturn = Optional[list[DownloadCard]]
+DownloadStages = list[DownloadCard] | Iterator[list[DownloadCard]]
+CommandReturn = Optional[DownloadStages]
 """Type a `CommandAction` should return"""
 
 CommandAction = Callable[[str], CommandReturn]
@@ -18,6 +19,13 @@ CommandAction = Callable[[str], CommandReturn]
 Should only return `None` in case the command fails. If the command does not
 download cards, return an empty list.
 """
+
+
+def download_stages(result: DownloadStages) -> Iterator[list[DownloadCard]]:
+    if isinstance(result, list):
+        yield result
+    else:
+        yield from result
 
 
 class DownloaderCommand(NamedTuple):

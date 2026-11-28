@@ -2,6 +2,7 @@ from contextlib import closing
 from traceback import print_exc
 
 from commands.setup import setup_commands, setup_folders
+from commands.typing import download_stages
 from constants import INPUT_STRING, INTRO_STRING
 from input_handler import handle_input
 from tracker import open_manifest
@@ -18,16 +19,17 @@ def main():
         with closing(open_manifest()) as db:
             while True:
                 try:
-                    cards = handle_input(input(INPUT_STRING))
-                    if cards is None:
+                    result = handle_input(input(INPUT_STRING))
+                    if result is None:
                         print("Deck or command not found.")
                         continue
-                    for index, (card, error) in enumerate(download_batch(db, cards), 1):
-                        if error:
-                            print(f"Card {card.card_id}: {error}")
-                        print(f"Processed {index}/{len(cards)}", end="\r")
-                    if cards:
-                        print()
+                    for cards in download_stages(result):
+                        for index, (card, error) in enumerate(download_batch(db, cards), 1):
+                            if error:
+                                print(f"Card {card.card_id}: {error}")
+                            print(f"Processed {index}/{len(cards)}", end="\r")
+                        if cards:
+                            print()
                 except DownloadPaused as error:
                     print(f"Download paused. {error}")
     except (EOFError, KeyboardInterrupt):

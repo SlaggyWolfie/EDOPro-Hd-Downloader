@@ -1,21 +1,22 @@
-from commands.typing import CommandReturn, DownloadCard, DownloaderCommand
+from commands.typing import CommandReturn, DownloaderCommand, download_stages
 from commands.utils import get_args
 from input_handler import handle_input
 
+
 def __cmd_force_action(user_input: str) -> CommandReturn:
-    args = get_args(user_input)
-    cards = handle_input(args)
-    if cards is None:
+    result = handle_input(get_args(user_input))
+    if result is None:
         return None
 
-    return [
-        DownloadCard(c.card_id, c.artwork, True)
-        for c in cards
-    ]
+    return (
+        [card._replace(force=True) for card in cards]
+        for cards in download_stages(result)
+    )
+
 
 COMMAND_FORCE = DownloaderCommand(
     name="force",
     shown_name="force <input>",
-    help_text="refreshes <input> unconditionally (example: /force /allcards)",
-    action=__cmd_force_action
+    help_text="refreshes a deck or download command unconditionally (example: /force /allbase)",
+    action=__cmd_force_action,
 )

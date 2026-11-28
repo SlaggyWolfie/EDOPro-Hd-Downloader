@@ -1,6 +1,6 @@
 from command_handler import CommandHandler
 from commands.cmd_allcards import COMMAND_ALLCARDS
-from commands.cmd_all import COMMAND_ALL
+from commands.cmd_all import COMMAND_ALL, COMMAND_ALLBASE
 from commands.cmd_altarts import COMMAND_ALTARTS
 from commands.cmd_art import COMMAND_ART
 from commands.cmd_allfields import COMMAND_ALLFIELDS
@@ -16,6 +16,7 @@ from os import makedirs
 
 def setup_commands():
 	CommandHandler.add_command(COMMAND_ALL)
+	CommandHandler.add_command(COMMAND_ALLBASE)
 	CommandHandler.add_command(COMMAND_ALLCARDS)
 	CommandHandler.add_command(COMMAND_ALLFIELDS)
 	CommandHandler.add_command(COMMAND_EXIT)

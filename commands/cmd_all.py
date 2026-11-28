@@ -1,16 +1,39 @@
-from commands.typing import CommandReturn, DownloaderCommand
-from command_handler import CommandHandler
+from contextlib import closing
+
+from commands.cmd_altarts import run_altarts
+from commands.typing import DownloadCard, DownloaderCommand
+from sync import run_sync
+from tracker import open_manifest
+from web_access.ygoprodeck_api import get_all_cards, get_all_fields
 
 
-def __cmd_all(_: str) -> CommandReturn:
-    allcards = CommandHandler.commands.get("allcards")
-    allfields = CommandHandler.commands.get("allfields")
+def bulk_cards(_):
+    return [
+        *(DownloadCard(card_id, False) for card_id in get_all_cards()),
+        *(DownloadCard(card_id, True) for card_id in get_all_fields()),
+    ]
 
-    return allcards.action(_) + allfields.action(_)  # type: ignore
+
+def all_stages(user_input):
+    with closing(open_manifest()) as db:
+        has_baseline = db.execute(
+            "SELECT 1 FROM settings WHERE key = 'catalogue_version'"
+        ).fetchone()
+    if not has_baseline:
+        print("Initializing the sync catalogue...")
+        run_sync("/sync")
+
+    print("Downloading card and Field Spell images...")
+    yield bulk_cards(user_input)
+
+    print("Looking for missing alternate artwork...")
+    yield run_altarts("/altarts")
 
 
 COMMAND_ALL = DownloaderCommand(
-    name="all",
-    help_text="downloads all cards images and all fields artworks",
-    action=__cmd_all
+    "all", "initializes sync if needed, downloads all cards and fields, then checks for missing alternate art",
+    all_stages,
+)
+COMMAND_ALLBASE = DownloaderCommand(
+    "allbase", "downloads all cards and fields with no sync initialization or follow-up scan", bulk_cards,
 )
