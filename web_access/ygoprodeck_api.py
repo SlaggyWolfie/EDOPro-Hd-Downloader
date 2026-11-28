@@ -1,6 +1,6 @@
 from requests import Response
 from constants import YGOPRODECK_CARDS_URL
-from web_access.request_helper import make_request
+from web_access.request_helper import DownloadPaused, make_request
 
 
 def _get_ids_from_response(response: Response) -> list[int]:
@@ -19,6 +19,8 @@ def get_all_cards() -> list[int]:
 	try:
 		response = make_request(YGOPRODECK_CARDS_URL)
 		return _get_ids_from_response(response)
+	except DownloadPaused:
+		raise
 	except Exception as e:
 		print(f"Error fetching db.ygoprodeck.com: {type(e).__name__}\n{e}")
 
@@ -36,6 +38,8 @@ def get_all_fields() -> list[int]:
 			params={"type": "spell card","race": "field"}
 		)
 		return _get_ids_from_response(response)
+	except DownloadPaused:
+		raise
 	except Exception as e:
 		print(f"Error fetching db.ygoprodeck.com: {type(e).__name__}\n{e}")
 
@@ -52,6 +56,8 @@ def get_all_tokens() -> list[int]:
 			params={"type": "token"}
 		)
 		return _get_ids_from_response(response)
+	except DownloadPaused:
+		raise
 	except Exception as e:
 		print(f"Error fetching db.ygoprodeck.com: {type(e).__name__}\n{e}")
 
