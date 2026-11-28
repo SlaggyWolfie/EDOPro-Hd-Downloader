@@ -9,6 +9,7 @@ from unittest.mock import patch
 from commands.typing import DownloadCard
 from main import main
 from tracker import open_manifest
+from web_access.downloader import DownloadResult, Outcome
 from web_access.request_helper import DownloadPaused
 
 
@@ -27,7 +28,7 @@ class CliTest(unittest.TestCase):
                 if paused:
                     raise DownloadPaused("test cooldown")
             for card in cards:
-                yield card, None
+                yield DownloadResult(card, Outcome.SAVED)
 
         def altarts(command):
             self.assertEqual(events[-1][0].card_id, 10)
@@ -58,8 +59,10 @@ class CliTest(unittest.TestCase):
     def test_all_stages_and_bulk_only(self):
         base = (DownloadCard(10, False), DownloadCard(20, True))
         alternate = (DownloadCard(11, False),)
-        events, _ = self.run_cli("/allbase", "/all", "/all")
+        events, output = self.run_cli("/allbase", "/all", "/all")
         self.assertEqual(events, [base, "/sync", base, "/altarts", alternate, base, "/altarts", alternate])
+        self.assertIn("Download batch finished: 2/2 handled", output)
+        self.assertIn("2 new images saved", output)
 
     def test_force_all_and_pause(self):
         base = (DownloadCard(10, False, True), DownloadCard(20, True, True))
@@ -69,6 +72,7 @@ class CliTest(unittest.TestCase):
         events, output = self.run_cli("/all", paused=True)
         self.assertEqual(events, ["/sync", (DownloadCard(10, False), DownloadCard(20, True))])
         self.assertIn("Download paused.", output)
+        self.assertIn("Download batch stopped: 0/2 handled", output)
 
     def test_help_aliases_print_the_same_manual(self):
         _, help_output = self.run_cli("/help")

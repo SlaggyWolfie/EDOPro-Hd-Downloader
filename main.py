@@ -9,9 +9,10 @@ from commands.setup import setup_commands, setup_folders
 from commands.typing import download_stages
 from config import configure_working_directory, state_path
 from constants import INPUT_STRING, INTRO_STRING
+from download_progress import report_downloads
 from input_handler import handle_input
-from tracker import open_manifest
-from web_access.downloader import UnavailableImage, download_batch
+from tracker import image_path, open_manifest
+from web_access.downloader import Outcome, download_batch
 from web_access.request_helper import DownloadPaused
 
 
@@ -29,12 +30,10 @@ def main():
                         print("Deck or command not found.")
                         continue
                     for cards in download_stages(result):
-                        for index, (card, error) in enumerate(download_batch(db, cards), 1):
-                            if error and not isinstance(error, UnavailableImage):
-                                print(f"Card {card.card_id}: {error}")
-                            print(f"Processed {index}/{len(cards)}", end="\r")
-                        if cards:
-                            print()
+                        results = download_batch(db, cards)
+                        for item in report_downloads(results, len(cards), "Download batch"):
+                            if item.outcome is Outcome.FAILED:
+                                print(f"{image_path(item.card).as_posix()} (ID {item.card.card_id}) - {item.error}")
                 except DownloadPaused as error:
                     print(f"Download paused. {error}")
     except (EOFError, KeyboardInterrupt):

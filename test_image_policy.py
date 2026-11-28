@@ -14,7 +14,7 @@ from commands.cmd_auditpics import audit_pictures
 from commands.typing import DownloadCard
 from sync import normalize
 from tracker import open_manifest
-from web_access.downloader import UnavailableImage, download_batch
+from web_access.downloader import DownloadResult, Outcome, UnavailableImage, download_batch
 from web_access.placeholders import CARD_BACKS, is_card_back
 from web_access.ygoprodeck_api import _get_ids_from_response
 
@@ -47,12 +47,13 @@ class ImagePolicyTest(unittest.TestCase):
             with db:
                 db.execute("INSERT INTO catalogue VALUES (?, ?)", (77, json.dumps(record)))
             result = list(download_batch(db, [card]))
-            self.assertIsInstance(result[0][1], UnavailableImage)
+            self.assertIs(result[0].outcome, Outcome.UNAVAILABLE)
+            self.assertIsInstance(result[0].error, UnavailableImage)
             self.assertIn("pics/77.jpg - Example Card (ID 77)", output.getvalue())
             self.assertFalse(Path("pics/77.jpg").exists())
             self.assertEqual(db.execute("SELECT COUNT(*) FROM images").fetchone()[0], 0)
             self.assertEqual(db.execute("SELECT reason FROM unavailable_images").fetchone()[0], "card-back placeholder")
-            self.assertEqual(list(download_batch(db, [card])), [(card, None)])
+            self.assertEqual(list(download_batch(db, [card])), [DownloadResult(card, Outcome.RECENTLY_UNAVAILABLE)])
             request.assert_called_once()
             response.content = self.front
             list(download_batch(db, [card], refresh=True))

@@ -46,6 +46,10 @@ Later syncs check YGOPRODeck’s database version at most once per day by defaul
 
 For an existing image, the downloader uses its ETag or Last-Modified header when available. A 304 keeps the local file. A fresh response is checked as a JPEG, hashed, and written atomically when its contents differ. An older image replaced at the same URL without a catalogue signal may need a targeted refresh. YGOPRODeck supplies English images and offers translated card data separately. [YGOPRODeck API guide](https://ygoprodeck.com/api-guide/)
 
+## Download progress
+
+Download and sync batches report the number of image entries handled and print a final breakdown with elapsed time. Saved and replaced images received new file contents. Cached images already matched the local manifest. Checked and unchanged images were revalidated without changing the file. The summary separates unavailable images, recently unavailable URLs, Rush Duel entries, duplicate destinations, and other failures. A paused batch reports a partial total.
+
 ## Download pacing
 
 Up to four image jobs can overlap, including while an earlier transfer waits for a response or receives a body. Requests still start about one second apart across all workers. Concurrency can hide latency on slow responses. A full catalogue download can still take hours at this pace.

@@ -10,8 +10,9 @@ from card_identity import is_rush_id, is_rush_record
 from commands.typing import DownloadCard, DownloaderCommand
 from commands.utils import get_args
 from constants import YGOPRODECK_CARDS_URL
+from download_progress import report_downloads
 from tracker import image_path, open_manifest
-from web_access.downloader import download_batch
+from web_access.downloader import Outcome, download_batch
 from web_access.request_helper import make_request
 
 VERSION_URL = "https://db.ygoprodeck.com/api/v7/checkDBVer.php"
@@ -133,11 +134,17 @@ def process_pending(db, now):
         DownloadCard(row["id"], bool(row["artwork"])): row["followup"]
         for row in rows
     }
-    for card, error in download_batch(db, cards, sources=sources, refresh=True):
+    if not cards:
+        print("No queued image checks due.")
+        return
+    results = download_batch(db, cards, sources=sources, refresh=True)
+    for card, outcome, error in report_downloads(results, len(cards), "Sync image checks"):
         key = (card.card_id, card.artwork)
         with db:
             if error:
-                print(f"Card {card.card_id}: {error}. Queued for retry.")
+                if outcome is Outcome.FAILED:
+                    print(f"{image_path(card).as_posix()} (ID {card.card_id}) - {error}.")
+                print(f"Card {card.card_id} queued for retry.")
                 db.execute("UPDATE pending SET due = ? WHERE id = ? AND artwork = ?", (now + DAY, *key))
             elif cards[card]:
                 db.execute("DELETE FROM pending WHERE id = ? AND artwork = ?", key)
@@ -146,7 +153,6 @@ def process_pending(db, now):
                     "UPDATE pending SET followup = 1, due = ? WHERE id = ? AND artwork = ?",
                     (now + FOLLOWUP_DELAY, *key),
                 )
-    print(f"Processed {len(rows)} queued image checks.")
 
 
 def run_sync(user_input):
