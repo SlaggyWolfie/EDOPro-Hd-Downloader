@@ -52,8 +52,13 @@ def fetch_cards(params):
         return make_request(YGOPRODECK_CARDS_URL, params=params).json()["data"]
     except requests.HTTPError as error:
         response = error.response
-        if response is not None and response.status_code == 400 and NO_MATCH in response.json().get("error", ""):
-            return []
+        if response is not None and response.status_code == 400:
+            try:
+                body = response.json()
+            except ValueError:
+                body = None
+            if isinstance(body, dict) and NO_MATCH in str(body.get("error", "")):
+                return []
         raise
 
 
@@ -62,8 +67,14 @@ def lookup_unknown(db, ids, catalogue_names):
     with db:
         db.execute("DELETE FROM art_lookups WHERE version != ?", (version,))
     cached = {row["id"]: json.loads(row["record"]) for row in db.execute("SELECT * FROM art_lookups")}
+    deferred = set()
     for group in batched(sorted(ids - cached.keys()), 50):
-        records = fetch_cards({"id": ",".join(map(str, group))})
+        try:
+            records = fetch_cards({"id": ",".join(map(str, group))})
+        except (ValueError, KeyError, requests.RequestException) as error:
+            print(f"Could not look up {len(group)} passcodes ({error}). They remain eligible for retry.")
+            deferred.update(group)
+            continue
         matches = {}
         for card in records:
             for code in {card["id"], *(image["id"] for image in card["card_images"])}:
@@ -74,7 +85,12 @@ def lookup_unknown(db, ids, catalogue_names):
             and "|" not in card["name"]
         }
         if names:
-            families = {card["name"]: card for card in fetch_cards({"name": "|".join(sorted(names))})}
+            try:
+                families = {card["name"]: card for card in fetch_cards({"name": "|".join(sorted(names))})}
+            except (ValueError, KeyError, requests.RequestException) as error:
+                print(f"Could not expand {len(names)} artwork families ({error}). They remain eligible for retry.")
+                families = {}
+                deferred.update(group)
             for code, card in matches.items():
                 family = families.get(card["name"])
                 if family and code in {image["id"] for image in family["card_images"]}:
@@ -82,8 +98,9 @@ def lookup_unknown(db, ids, catalogue_names):
         with db:
             for code in group:
                 cached[code] = matches.get(code)
-                db.execute("INSERT INTO art_lookups VALUES (?, ?, ?)", (code, version, json.dumps(cached[code])))
-    return {code: cached[code] for code in ids if cached[code] is not None}
+                if code not in deferred:
+                    db.execute("INSERT INTO art_lookups VALUES (?, ?, ?)", (code, version, json.dumps(cached[code])))
+    return {code: cached[code] for code in ids if cached.get(code) is not None}, deferred
 
 
 def missing_alternates(db, requested, installed, aliases):
@@ -104,9 +121,10 @@ def missing_alternates(db, requested, installed, aliases):
         if reverse_ids.get(parent, parent) in families and code not in installed
     )
     unknown = ids - by_code.keys()
-    recovered = lookup_unknown(db, unknown, by_name) if unknown else {}
-    if unknown - recovered.keys():
-        print(f"{len(unknown - recovered.keys())} passcodes have no matching YGOPRODeck entry.")
+    recovered, deferred = lookup_unknown(db, unknown, by_name) if unknown else ({}, set())
+    unmatched = unknown - recovered.keys() - deferred
+    if unmatched:
+        print(f"{len(unmatched)} passcodes have no matching YGOPRODeck entry.")
 
     variants = set()
     for code in ids:

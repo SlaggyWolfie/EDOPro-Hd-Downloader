@@ -63,6 +63,9 @@ def make_request(url, params=None, *, headers=None, image=False):
             with GATES[bucket]:
                 PAUSED_UNTIL[bucket] = max(PAUSED_UNTIL.get(bucket, 0), monotonic() + delay)
             raise DownloadPaused(f"Server returned HTTP {response.status_code}. Retry in {int(delay)} seconds.")
+        if not image and response.status_code == 400:
+            # The API uses JSON HTTP 400 responses for catalogue misses.
+            _ = response.content
         response.raise_for_status()
         if response.status_code not in (200, 304):
             raise requests.HTTPError(f"Unexpected HTTP {response.status_code} from {url}")
