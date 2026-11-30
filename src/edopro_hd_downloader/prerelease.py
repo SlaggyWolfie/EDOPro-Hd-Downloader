@@ -2,6 +2,7 @@ from collections import defaultdict
 from contextlib import closing
 from datetime import date
 from pathlib import Path
+import re
 import sqlite3
 from time import time
 from typing import NamedTuple
@@ -24,20 +25,31 @@ from edopro_hd_downloader.sync import read_catalogue, update_catalogue
 from edopro_hd_downloader.tracker import RETIRED_REASON, image_path, mark_unavailable
 from edopro_hd_downloader.web_access.downloader import ImageRequest, Outcome, card_request, install_yugipedia_fallback
 from edopro_hd_downloader.web_access.placeholders import is_card_back
+from edopro_hd_downloader.web_access.request_helper import DownloadPaused
+from edopro_hd_downloader.web_access.yugipedia import resolve_wiki_title
 
 DELTA_DATABASES = Path("repositories/delta-bagooska")
 TYPE_FIELD = 0x80000
+# These two Japanese scans are explicitly listed as extended printings in IMPH.
+# Their gallery filenames do not carry the usual EA marker.
+CONFIRMED_EXTENDED = {
+    "IMPH-JP030": "File:TheWingedDragonofRaSunGodofDarkness-IMPH-JP-PScR.png",
+    "IMPH-JP048": "File:KingofBeastsRisenfromtheValleyofFlames-IMPH-JP-PScR.png",
+}
 
 
 class PrereleaseCard(NamedTuple):
     name: str
     field: bool
     alias: int
+    set_code: str | None = None
 
 
 def read_prerelease_cards():
     cards = defaultdict(set)
     for path in sorted(DELTA_DATABASES.glob("*.cdb")):
+        match = re.fullmatch(r"prerelease-([a-z0-9]{3,5})", path.stem, re.IGNORECASE)
+        set_code = match[1].upper() if match else None
         try:
             with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
                 rows = db.execute("""
@@ -47,7 +59,7 @@ def read_prerelease_cards():
                 """)
                 for card_id, name, card_type, alias in rows:
                     if name and not (is_rush_id(card_id) or is_tbr_id(card_id)):
-                        cards[card_id].add(PrereleaseCard(name, bool(card_type & TYPE_FIELD), alias))
+                        cards[card_id].add(PrereleaseCard(name, bool(card_type & TYPE_FIELD), alias, set_code))
         except sqlite3.Error as error:
             print(f"Could not read prerelease card data from {path}: {error}")
     return cards
@@ -107,6 +119,38 @@ def match_source(card, record):
     return None
 
 
+def prerelease_gallery(db, card, entries, prerelease, matched_card):
+    names = {entry.name for entry in entries}
+    name = matched_card["name"] if matched_card else next(iter(names)) if len(names) == 1 else None
+    sets = {entry.set_code for entry in entries}
+    prefix = next(iter(sets)) if len(sets) == 1 else None
+    options = {"allow_small": True}
+    number = card.card_id % 1000
+    if not prefix or not 1 <= number <= 199:
+        return name, options
+    variant = number > 100 and any(
+        entry.set_code == prefix and entry.name in names
+        for entry in prerelease.get(card.card_id - 100, ())
+    )
+    if number > 100 and not variant:
+        return name, options
+    printing = f"{prefix}-JP{number % 100:03}"
+    confirmed = CONFIRMED_EXTENDED.get(printing)
+    if variant:
+        if not confirmed:
+            return None, options
+        options["required_file"] = confirmed
+    elif confirmed:
+        options["excluded_file"] = confirmed
+    options["preferred_set"] = prefix
+    if not matched_card:
+        try:
+            name = resolve_wiki_title(db, printing) or name
+        except (DownloadPaused, OSError, ValueError, KeyError, requests.RequestException):
+            pass
+    return name, options
+
+
 def resolve_prerelease_batch(db, cards):
     if not cards:
         return cards, {}
@@ -130,7 +174,7 @@ def resolve_prerelease_batch(db, cards):
     pictures = {}
     candidates = []
     sources = {}
-    missing = superseded = refreshed = unchanged = failed = 0
+    missing = superseded = refreshed = unchanged = failed = yugipedia = 0
     with db:
         for card in progress_iter(cards, "Resolving prerelease artwork"):
             entries = prerelease.get(card.card_id)
@@ -173,9 +217,9 @@ def resolve_prerelease_batch(db, cards):
             if job is Outcome.CACHED:
                 continue
             if isinstance(job, ImageRequest):
-                names = {entry.name for entry in entries}
-                name = matched_card["name"] if matched_card else next(iter(names)) if len(names) == 1 else None
-                if name and install_yugipedia_fallback(db, card, job, name=name) is not None:
+                name, options = prerelease_gallery(db, card, entries, prerelease, matched_card)
+                if name and install_yugipedia_fallback(db, card, job, name=name, scan_options=options) is not None:
+                    yugipedia += 1
                     continue
 
             missing += 1
@@ -184,11 +228,12 @@ def resolve_prerelease_batch(db, cards):
             if not old or not old["reason"].startswith(RETIRED_REASON):
                 placeholder = path.is_file() and is_card_back(path.read_bytes())
                 mark_unavailable(
-                    db, path, card.card_id, "no unambiguous YGOPRODeck image for this prerelease ID",
+                    db, path, card.card_id, "no usable prerelease image matched from YGOPRODeck or Yugipedia",
                     remove=placeholder, api_card=matched_card,
                 )
     print(
-        f"Prerelease artwork: {len(sources):,} image sources matched, {missing:,} without a match, "
+        f"Prerelease artwork: {len(sources):,} YGOPRODeck sources matched, {yugipedia:,} from Yugipedia, "
+        f"{missing:,} without a match, "
         f"{superseded:,} skipped because the released artwork is already present."
     )
     if refreshed or unchanged or failed:

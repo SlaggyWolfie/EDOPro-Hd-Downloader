@@ -1,4 +1,5 @@
 from contextlib import closing
+from hashlib import sha256
 from html import unescape
 import json
 from pathlib import Path
@@ -46,7 +47,8 @@ def local_variants(installed, selected, requested):
                 """)
                 for code, base, name, alternate in rows:
                     if (
-                        code in installed and code not in selected
+                        (code in installed or base in installed or (requested is not None and code in requested))
+                        and code not in selected
                         and (requested is None or code in requested or base in requested)
                         and not any(is_rush_id(value) or is_tbr_id(value) for value in (code, base))
                         and name_key(name) == name_key(alternate)
@@ -122,16 +124,23 @@ def download_extended_art(requested):
             variants = local_variants(installed, selected, requested)
             if not variants:
                 return
-            index = extended_sets(wiki_content(db, "Extended art", prop="wikitext"))
-            variants = {code: name for code, name in variants.items() if name_key(name) in index}
-            if not variants:
-                return
             paths = {
-                code: next((path for path in installed[code]
+                code: next((path for path in installed.get(code, ())
                             if path.stem == str(code) and path.suffix.lower() == ".png"),
                            Path("pics") / f"{code}.jpg")
                 for code in variants
             }
+            index = extended_sets(wiki_content(db, "Extended art", prop="wikitext"))
+            variants = {code: name for code, name in variants.items() if name_key(name) in index}
+            if not variants:
+                return
+            for code in tuple(variants):
+                path = paths[code]
+                record = image_record(db, path)
+                if (record and record["url"] == f"https://images.ygoprodeck.com/images/cards/{code}.jpg"
+                        and path.is_file() and sha256(path.read_bytes()).hexdigest() == record["digest"]):
+                    current += 1
+                    del variants[code]
             titles = {f"Card Gallery:{name}" for name in variants.values()}
             galleries = look_up_galleries(db, titles, announce=False)
             needed = set().union(*(index[name_key(name)] for name in variants.values()))
@@ -171,7 +180,7 @@ def download_extended_art(requested):
                         continue
                 else:
                     missing += 1
-                    detail(f"{path.as_posix()} - {name} (ID {code}) - no usable extended art. Existing image kept.")
+                    detail(f"{path.as_posix()} - {name} (ID {code}) - no usable extended art.")
     except (OSError, ValueError, KeyError, TypeError, sqlite3.Error, requests.RequestException) as error:
         print(f"Extended art lookup could not finish. {error}")
     print(f"Extended artwork: {saved} installed, {current} already present, {missing} unavailable.")

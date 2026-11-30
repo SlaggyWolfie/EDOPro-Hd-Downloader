@@ -24,6 +24,7 @@ from edopro_hd_downloader.sync import normalize
 from edopro_hd_downloader.tracker import open_manifest
 from edopro_hd_downloader.web_access.downloader import DownloadResult, Outcome, UnavailableImage, download_batch
 from edopro_hd_downloader.web_access.placeholders import CARD_BACKS, is_card_back
+from edopro_hd_downloader.web_access.yugipedia import find_card_scan
 from edopro_hd_downloader.web_access.ygoprodeck_api import _get_ids_from_response
 
 
@@ -121,6 +122,34 @@ class ImagePolicyTest(unittest.TestCase):
             results = list(download_batch(db, cards))
         self.assertEqual(len(results), 20)
         self.assertTrue(all(result.outcome is Outcome.SAVED for result in results))
+
+    def test_yugipedia_tries_japanese_after_unavailable_english(self):
+        en, jp = "File:Example-SET-EN-R.jpg", "File:Example-SET-JP-R.jpg"
+        english_url, japanese_url = "https://img.yugipedia.com/en.jpg", "https://img.yugipedia.com/jp.jpg"
+        artwork = jpeg(Image.new("RGB", (380, 550), "blue"))
+        missing = Response()
+        missing.status_code = 404
+        module = "edopro_hd_downloader.web_access.yugipedia"
+        with (
+            closing(open_manifest()) as db,
+            patch(f"{module}.look_up_galleries", return_value={"Card Gallery:Example": ("Card Gallery:Example", [en, jp])}),
+            patch(f"{module}.resolve_file_info", return_value={
+                jp: (japanese_url, 380, 550), en: (english_url, 480, 700),
+            }),
+            patch(f"{module}.make_request", side_effect=[HTTPError(response=missing), SimpleNamespace(content=artwork)]) as request,
+        ):
+            self.assertEqual(find_card_scan(db, "Example"), (japanese_url, artwork))
+            self.assertEqual([call.args[0] for call in request.call_args_list], [english_url, japanese_url])
+
+    def test_usable_ygoprodeck_image_takes_priority_over_yugipedia(self):
+        with (
+            closing(open_manifest()) as db,
+            patch("edopro_hd_downloader.web_access.downloader.make_request",
+                  return_value=SimpleNamespace(status_code=200, headers={}, content=self.front)),
+            patch("edopro_hd_downloader.web_access.downloader.find_card_scan") as fallback,
+        ):
+            self.assertEqual(list(download_batch(db, [DownloadCard(77, False)]))[0].outcome, Outcome.SAVED)
+            fallback.assert_not_called()
 
     def test_missing_primary_image_is_saved_from_yugipedia_and_cached(self):
         card = DownloadCard(77, False)

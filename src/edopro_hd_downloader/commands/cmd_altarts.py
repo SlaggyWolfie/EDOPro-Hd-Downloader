@@ -9,13 +9,15 @@ from time import time
 import requests
 
 from edopro_hd_downloader.console import progress_iter
-from edopro_hd_downloader.card_identity import is_rush_id, is_rush_record, is_tbr_id
+from edopro_hd_downloader.card_identity import is_rush_id, is_rush_record, is_tbr_id, local_card_name
+from edopro_hd_downloader.commands.cmd_pre_errata import read_errata_cards
 from edopro_hd_downloader.commands.typing import DownloadCard, DownloaderCommand
 from edopro_hd_downloader.commands.utils import get_args
 from edopro_hd_downloader.constants import ID_CONVERSION, YGOPRODECK_CARDS_URL
 from edopro_hd_downloader.extended_art import download_extended_art
 from edopro_hd_downloader.sync import read_catalogue, update_catalogue
 from edopro_hd_downloader.tracker import image_path, image_url, mark_unavailable, open_manifest
+from edopro_hd_downloader.web_access.downloader import ImageRequest, card_request, install_yugipedia_fallback
 from edopro_hd_downloader.web_access.request_helper import make_request
 
 LOOKUP_WORKERS = 8
@@ -126,7 +128,7 @@ def lookup_unknown(db, ids, catalogue_names):
     return {code: cached[code] for code in ids if cached.get(code) is not None}, deferred
 
 
-def missing_alternates(db, requested, installed, aliases):
+def missing_alternates(db, requested, installed, aliases, historical=()):
     by_code = {}
     by_name = {}
     for card in read_catalogue(db):
@@ -144,19 +146,10 @@ def missing_alternates(db, requested, installed, aliases):
         reverse_ids.get(code, code) for code, parent in aliases.items()
         if reverse_ids.get(parent, parent) in families and code not in installed
     )
-    ids = {code for code in ids if not is_rush_id(code) and not is_tbr_id(code)}
+    ids = {code for code in ids if code not in historical and not is_rush_id(code) and not is_tbr_id(code)}
     unknown = ids - by_code.keys()
     recovered, deferred = lookup_unknown(db, unknown, by_name) if unknown else ({}, set())
     unmatched = unknown - recovered.keys() - deferred
-    if unmatched:
-        print(f"{len(unmatched)} passcodes have no matching YGOPRODeck entry.")
-        with db:
-            for code in sorted(unmatched):
-                card = DownloadCard(code, False)
-                path = image_path(card)
-                if int(path.stem) not in installed and not path.exists():
-                    mark_unavailable(db, path, code, "no matching YGOPRODeck entry", image_url(card))
-
     variants = set()
     for code in ids:
         card = by_code.get(code)
@@ -170,13 +163,14 @@ def missing_alternates(db, requested, installed, aliases):
                 if len(matching) == 1:
                     variants.update(image["id"] for image in matching[0]["images"])
 
-    return [
+    downloads = [
         card for card in (DownloadCard(code, False) for code in sorted(variants))
-        if not (is_rush_id(card.card_id) or is_tbr_id(card.card_id))
+        if card.card_id not in historical and not (is_rush_id(card.card_id) or is_tbr_id(card.card_id))
         and not is_tbr_id(ID_CONVERSION.get(card.card_id, card.card_id))
         and ID_CONVERSION.get(card.card_id, card.card_id) not in installed
         and not image_path(card).exists()
     ]
+    return downloads, unmatched
 
 
 def find_alternates(requested):
@@ -188,17 +182,46 @@ def find_alternates(requested):
             else:
                 for card_id in sorted(code for code in requested if is_rush_id(code)):
                     print(f"Skipped Rush Duel card {card_id}.")
-            requested = {code for code in requested if not is_tbr_id(code)}
+            historical = read_errata_cards()
+            requested = {code for code in requested if code not in historical and not is_tbr_id(code)}
             if not requested:
-                print("No numeric picture files found in pics.")
-                return []
+                print("No eligible card IDs to scan.")
+                return [], set(), {}
             update_catalogue(db, int(time()))
-            cards = missing_alternates(db, requested, installed, local_aliases())
-            print(f"Found {len(cards)} missing image IDs for these card families.")
-            return cards
+            aliases = local_aliases()
+            cards, unmatched = missing_alternates(db, requested, installed, aliases, historical)
+            print(f"Found {len(cards)} missing YGOPRODeck image IDs for these card families.")
+            return cards, unmatched, aliases
     except (OSError, ValueError, KeyError, IndexError, requests.RequestException) as error:
         print(f"Alternate art lookup failed: {error}")
-    return []
+    return [], set(), {}
+
+
+def finish_unmatched(unmatched, aliases):
+    if not unmatched:
+        return
+    installed = picture_ids()
+    remaining = []
+    with closing(open_manifest()) as db:
+        for code in progress_iter(sorted(unmatched), "Checking alternate artwork sources"):
+            card = DownloadCard(code, False)
+            path = image_path(card)
+            if int(path.stem) in installed or path.exists():
+                continue
+            # A gallery for the parent card alone does not identify a printing
+            # for a distinct EDOPro artwork alias.
+            name = local_card_name(code) if code not in aliases else None
+            if name and name != "name unavailable":
+                job = card_request(db, card)
+                if isinstance(job, ImageRequest) and install_yugipedia_fallback(db, card, job, name=name) is not None:
+                    continue
+            remaining.append((card, path))
+        if remaining:
+            print(f"{len(remaining)} missing image IDs have no safe artwork match.")
+            with db:
+                for card, path in remaining:
+                    mark_unavailable(db, path, card.card_id,
+                                     "no safe artwork match for this ID", image_url(card))
 
 
 def run_altarts(user_input):
@@ -207,8 +230,10 @@ def run_altarts(user_input):
         print("Use /altarts or /altarts <card or artwork ID> [more IDs].")
         return
     requested = {int(value) for value in args} if args else None
-    yield find_alternates(requested)
+    cards, unmatched, aliases = find_alternates(requested)
+    yield cards
     download_extended_art(requested)
+    finish_unmatched(unmatched, aliases)
 
 
 COMMAND_ALTARTS = DownloaderCommand(

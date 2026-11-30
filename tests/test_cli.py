@@ -37,7 +37,7 @@ class CliTest(unittest.TestCase):
 
         def altarts(requested):
             events.append('/altarts' if requested is None else requested)
-            return [DownloadCard(11, False)]
+            return [DownloadCard(11, False)], set(), {}
 
         def prerelease(command):
             events.append(command)

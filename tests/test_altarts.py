@@ -40,7 +40,8 @@ class AlternateArtTest(unittest.TestCase):
                     ]) as lookup:
                         installed = picture_ids()
                         for _ in range(2):
-                            downloads = missing_alternates(db, installed, installed, aliases)
+                            downloads, unmatched = missing_alternates(db, installed, installed, aliases)
+                            self.assertEqual(unmatched, {103})
                             self.assertEqual([card.card_id for card in downloads], [100, 102, 501])
                         lookup.assert_called_once_with({"id": "103,500"})
             finally:

@@ -2,6 +2,12 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.5.3
+
+- Kept YGOPRODeck artwork first regardless of language. Yugipedia can use Japanese prints when suitable English artwork is unavailable.
+- Added prerelease gallery lookup by Japanese set number when local and published card names differ. Confirmed extended printings stay separate from base artwork.
+- `/altarts` checks for known missing extended variants before reporting misses and leaves historical IDs to `/errata`.
+
 ## 3.5.2
 
 - Raised the experimental YGOPRODeck image rate to 20 starts per rolling second with up to 32 overlapping transfer jobs. Card data and other image hosts retain separate pacing and cooldowns.

@@ -13,7 +13,7 @@ from PIL import Image
 
 from edopro_hd_downloader.commands.cmd_prerelease import download_prerelease
 from edopro_hd_downloader.commands.typing import DownloadCard
-from edopro_hd_downloader.prerelease import index_catalogue, match_record, match_source, read_prerelease_cards, resolve_prerelease_batch
+from edopro_hd_downloader.prerelease import PrereleaseCard, prerelease_gallery, index_catalogue, match_record, match_source, read_prerelease_cards, resolve_prerelease_batch
 from edopro_hd_downloader.sync import normalize
 from edopro_hd_downloader.tracker import open_manifest
 from edopro_hd_downloader.web_access.downloader import Outcome, download_batch
@@ -43,6 +43,9 @@ class PrereleaseTest(unittest.TestCase):
     def setUp(self):
         fallback = patch("edopro_hd_downloader.prerelease.install_yugipedia_fallback", return_value=None)
         fallback.start()
+        resolver = patch("edopro_hd_downloader.prerelease.resolve_wiki_title", return_value=None)
+        resolver.start()
+        self.addCleanup(resolver.stop)
         self.addCleanup(fallback.stop)
         temporary = TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
@@ -92,6 +95,20 @@ class PrereleaseTest(unittest.TestCase):
         self.assertEqual(download_prerelease(f"/prerelease {BETA + 1}"), [
             DownloadCard(BETA + 1, False), DownloadCard(BETA + 1, True),
         ])
+
+    def test_prerelease_gallery_uses_set_number_and_keeps_extended_art_distinct(self):
+        old_name = "Temporary name"
+        entries = {PrereleaseCard(old_name, False, 0, "IMPH")}
+        cards = {101403048: entries, 101403148: entries}
+        with closing(open_manifest()) as db, patch(
+            "edopro_hd_downloader.prerelease.resolve_wiki_title", return_value="Localized name",
+        ) as resolve:
+            name, original = prerelease_gallery(db, DownloadCard(101403048, False), entries, cards, None)
+            self.assertEqual(name, "Localized name")
+            name, extended = prerelease_gallery(db, DownloadCard(101403148, False), entries, cards, None)
+            self.assertEqual(name, "Localized name")
+            self.assertEqual(extended["required_file"], original["excluded_file"])
+            self.assertEqual([call.args[1] for call in resolve.call_args_list], ["IMPH-JP048"] * 2)
 
     def test_mapping_downloads_under_local_passcode_and_records_missing_ids(self):
         matched = DownloadCard(BETA + 2, False)

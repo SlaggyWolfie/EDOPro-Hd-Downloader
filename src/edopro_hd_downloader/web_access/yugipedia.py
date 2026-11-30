@@ -112,7 +112,29 @@ def resolve_file_info(files):
     return urls
 
 
-def card_scan(data, *, field=False):
+def resolve_wiki_title(db, title):
+    key = f"yugipedia-title:{title}"
+    row = db.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
+    now = int(time())
+    if row:
+        checked, resolved = json.loads(row["value"])
+        if now - checked < GALLERY_CACHE_SECONDS:
+            return resolved
+    data = make_request(
+        YUGIPEDIA_API, headers=YUGIPEDIA_HEADERS, image=True,
+        params={"action": "query", "titles": title, "redirects": 1,
+                "maxlag": 5, "format": "json", "formatversion": 2},
+    ).json()
+    if "error" in data:
+        raise ValueError(data["error"]["info"])
+    pages = data["query"]["pages"]
+    resolved = next((page["title"] for page in pages if not page.get("missing") and not page.get("invalid")), None)
+    with db:
+        db.execute("INSERT OR REPLACE INTO settings VALUES (?, ?)", (key, json.dumps((now, resolved))))
+    return resolved
+
+
+def card_scan(data, *, field=False, allow_small=False):
     if is_card_back(data):
         raise ValueError("Card-back placeholder")
     with Image.open(BytesIO(data)) as image:
@@ -122,7 +144,8 @@ def card_scan(data, *, field=False):
         if field:
             suitable = min(width, height) >= 480 and 0.8 <= width / height <= 1.25
         else:
-            suitable = width >= 480 and height >= 680 and 0.57 <= width / height <= 0.76
+            minimum = 240 if allow_small else 480
+            suitable = width >= minimum and height >= minimum * 17 / 12 and 0.57 <= width / height <= 0.76
         if not suitable:
             raise ValueError("Scan is too small or has the wrong proportions")
         image.load()
@@ -133,7 +156,8 @@ def card_scan(data, *, field=False):
         return output.getvalue()
 
 
-def find_card_scan(db, name, *, field=False, expected=None):
+def find_card_scan(db, name, *, field=False, expected=None, allow_small=False,
+                   preferred_set=None, required_file=None, excluded_file=None):
     if not name or name == "name unavailable" or "|" in name or not any(char.isalnum() for char in name):
         return None
     title = "Card Gallery:" + name
@@ -149,23 +173,31 @@ def find_card_scan(db, name, *, field=False, expected=None):
         if not normalized.startswith(stem):
             continue
         art_only = filename.lower().endswith("-artwork")
-        foreign = re.search(r"-(?:JP|KR|SC|TC|FR|DE|IT|SP|PT|CN)(?:-|$)", filename)
-        if art_only == field and (field or not foreign):
+        if art_only == field and (required_file is None or file == required_file) and file != excluded_file:
             matching.append(file)
     info = resolve_file_info(matching)
-    eligible = [
-        (file, url, width, height) for file, (url, width, height) in info.items()
-        if (min(width, height) >= 480 and 0.8 <= width / height <= 1.25 if field and height
-            else width >= 480 and height >= 680 and 0.57 <= width / height <= 0.76)
-    ]
+    eligible = []
+    for file, (url, width, height) in info.items():
+        small = allow_small or bool(re.search(r"-JP(?:-|[.])", file))
+        minimum = 240 if small else 480
+        if not height:
+            continue
+        if field:
+            suitable = min(width, height) >= 480 and 0.8 <= width / height <= 1.25
+        else:
+            suitable = width >= minimum and height >= minimum * 17 / 12 and 0.57 <= width / height <= 0.76
+        if suitable:
+            eligible.append((file, url, width, height, small))
     eligible.sort(key=lambda scan: (
-        not bool(re.search(r"-(?:EN|NA|EU|AU|AE)(?:-|[.])", scan[0])),
+        0 if re.search(r"-(?:EN|NA|EU|AU|AE)(?:-|[.])", scan[0])
+        else 1 if re.search(r"-JP(?:-|[.])", scan[0]) else 2,
+        not (preferred_set and f"-{preferred_set}-" in scan[0]),
         -(scan[2] * scan[3]), scan[0],
     ))
-    for _, url, _, _ in progress_iter(eligible, "Checking Yugipedia scans"):
+    for _, url, _, _, small in progress_iter(eligible, "Checking Yugipedia scans"):
         try:
             response = make_request(url, headers=YUGIPEDIA_HEADERS, image=True)
-            data = card_scan(response.content, field=field)
+            data = card_scan(response.content, field=field, allow_small=small)
             if expected is None or expected in (response.content, data):
                 return url, data
         except (OSError, ValueError, requests.RequestException, Image.DecompressionBombError):

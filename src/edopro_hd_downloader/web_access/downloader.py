@@ -203,15 +203,23 @@ def card_request(db, card, *, source=None, refresh=False):
     return prepare_image(db, path, source, card.card_id, refresh=refresh, force=card.force)
 
 
-def install_yugipedia_fallback(db, card, job, *, name=None):
+def install_yugipedia_fallback(db, card, job, *, name=None, scan_options=None):
     if urlsplit(job.source).hostname != "images.ygoprodeck.com":
         return None
     identity = api_identity(db, card.card_id)
     # An alternate image ID must not silently get the base card's artwork.
     if name is None and identity and identity[1] != card.card_id:
-        return None
+        explicitly_mapped = db.execute(
+            "SELECT 1 FROM catalogue WHERE id = ? AND json_extract(record, '$.beta_id') = ?",
+            (identity[1], card.card_id),
+        ).fetchone()
+        if not explicitly_mapped:
+            return None
     try:
-        scan = find_card_scan(db, name or (identity[0] if identity else card_name(db, card.card_id)), field=card.artwork)
+        scan = find_card_scan(
+            db, name or (identity[0] if identity else card_name(db, card.card_id)),
+            field=card.artwork, **(scan_options or {}),
+        )
         if scan:
             source, data = scan
             if card.artwork:
