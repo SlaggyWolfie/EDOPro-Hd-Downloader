@@ -16,6 +16,7 @@ from requests import HTTPError, Response
 from edopro_hd_downloader.card_identity import is_tbr_id, refresh_tbr_ids
 from edopro_hd_downloader.commands.cmd_auditpics import audit_pictures
 from edopro_hd_downloader.commands.cmd_cleanexif import clean_crops
+from edopro_hd_downloader.commands.cmd_overframe import extended_files, extended_sets, marked_set_files, name_key
 from edopro_hd_downloader.commands.cmd_pre_errata import ranked_printings, read_errata_cards, run_pre_errata
 from edopro_hd_downloader.commands.typing import DownloadCard
 from edopro_hd_downloader.sync import normalize
@@ -69,6 +70,23 @@ class ImagePolicyTest(unittest.TestCase):
             self.assertTrue(Path("pics/77.jpg").is_file())
             self.assertEqual(db.execute("SELECT COUNT(*) FROM images").fetchone()[0], 1)
             self.assertEqual(db.execute("SELECT COUNT(*) FROM unavailable_images").fetchone()[0], 0)
+
+    def test_overframe_uses_marked_printing_and_prefers_english_tcg(self):
+        title = "The Great Gallant Bandit"
+        index = extended_sets("""
+|-
+* "[[The Great Gallant Bandit]]"
+| ''[[Beyond the Brave]]''
+""")
+        self.assertEqual(index[name_key(title)], {"Beyond the Brave"})
+        prefix = "File:TheGreatGallantBandit-BETB-"
+        normal = prefix + "EN-ScR-1E.png"
+        english = prefix + "EN-UR-1E.png"
+        asian = prefix + "AE-UE-OP-EA.png"
+        gallery = f'<h2>Base set</h2><a href="/wiki/{normal}"></a>'
+        gallery += f'<h2 id="Extended_art">Extended art</h2><a href="/wiki/{english}"></a>'
+        marked = marked_set_files(gallery, "Beyond the Brave")
+        self.assertEqual(extended_files([normal, asian, english], marked), [english, asian])
 
     def test_errata_ranks_english_printings_and_filters_goat_sets(self):
         files = [

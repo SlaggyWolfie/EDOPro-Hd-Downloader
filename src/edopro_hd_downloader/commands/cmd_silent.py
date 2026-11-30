@@ -7,7 +7,7 @@ from edopro_hd_downloader.input_handler import handle_input
 
 DOWNLOAD_COMMANDS = {
     "all", "allbase", "allcards", "allfields", "allnoprerelease", "alltokens",
-    "altarts", "prerelease", "sync",
+    "altarts", "extendedart", "overframe", "prerelease", "sync",
 }
 
 

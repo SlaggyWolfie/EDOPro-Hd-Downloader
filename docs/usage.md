@@ -19,7 +19,7 @@ Set `edopro_directory` if the launcher is stored elsewhere. You can use a relati
 | --- | --- |
 | Deck name without `.ydk` | Download images for card IDs in `deck/<name>.ydk`. |
 | `/allcards`, `/allfields`, `/alltokens` | Download card images, cropped Field Spell art, or token images. |
-| `/all` | Initialize sync on first use, download card images and Field Spell art, process local prerelease entries using `/prerelease`, then run the alternate-art scan. |
+| `/all` | Initialize sync on first use, download card images and Field Spell art, process local prerelease entries using `/prerelease`, then scan for alternate and extended artwork. |
 | `/allnoprerelease` | Run the previous `/all` workflow with sync initialization, bulk downloads, and the alternate-art scan. The dedicated prerelease stage is omitted. |
 | `/allbase` | Download only card images and Field Spell art. |
 | `/silent <input>` | Show a live counter and activity for a deck or download command. Redirected output uses plain text. Can be combined with `/force`. |
@@ -28,6 +28,7 @@ Set `edopro_directory` if the launcher is stored elsewhere. You can use a relati
 | `/sync card <ID>` | Refresh a catalogue card by card or image ID. |
 | `/sync set <name or code>` | Refresh cards in an exact set name or printing code. |
 | `/altarts [ID ...]` | Download missing artwork for cards in `pics` or for the specified card and image IDs. |
+| `/overframe [ID ...]`, `/extendedart [ID ...]` | Refresh existing compatible EDOPro variant files with confirmed Yugipedia extended artwork. |
 | `/art list`, `/art use <set-code> <region>`, `/art reset <passcode>` | List, install, or reset a printing-specific override. |
 | `/prerelease [ID ...]` | Download artwork mapped from EDOPro's local prerelease card databases. |
 | `/errata [ID ...]` | Install verified historical images for local pre-errata and GOAT cards. |

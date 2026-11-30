@@ -8,6 +8,9 @@ The downloader reads nearby alias relationships from local EDOPro `.cdb` files i
 
 ## Over Frame and Extended Art
 
+Run `/overframe` (alias `/extendedart`) to check existing variant files in `pics/`, or pass variant IDs such as `/overframe 24203750`. The command looks for a same-name EDOPro alias at the base passcode plus one and verifies the extended printing against Yugipedia’s card and set galleries. It prefers an English scan and preserves explicit artwork overrides. It writes the extended image under the variant’s passcode and refreshes an existing PNG in place. The standard bulk workflow checks this after alternate artwork. [Yugipedia extended art index](https://yugipedia.com/wiki/Extended_art)
+
+
 YGOPRODeck exposes alternate image IDs when it has them. Its API can list a printing without supplying that printing’s image or a set-code-to-image mapping. The downloader supports a local list of verified variant images. Copy `art_variants.example.json` to `art_variants.json` inside the configured downloader state directory and add entries shaped like this illustrative example:
 
 ```json

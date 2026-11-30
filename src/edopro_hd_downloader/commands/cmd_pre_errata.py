@@ -19,7 +19,7 @@ from edopro_hd_downloader.card_identity import card_page, install_databases, is_
 from edopro_hd_downloader.commands.typing import DownloaderCommand
 from edopro_hd_downloader.commands.utils import get_args
 from edopro_hd_downloader.tracker import image_record, open_manifest
-from edopro_hd_downloader.web_access.downloader import ImageRequest, UnavailableImage, check_jpeg, save_image
+from edopro_hd_downloader.web_access.downloader import ImageRequest, UnavailableImage, save_image
 from edopro_hd_downloader.web_access.placeholders import is_card_back
 from edopro_hd_downloader.web_access.request_helper import DownloadPaused, make_request
 from edopro_hd_downloader.web_access.yugipedia import YUGIPEDIA_HEADERS, look_up_galleries, resolve_file_info
@@ -69,11 +69,17 @@ def fetch_scan(db, path, source, expected_digest=None):
     with Image.open(BytesIO(data)) as image:
         if expected_digest is not None and sha256(data).hexdigest() != expected_digest:
             raise UnavailableImage("The Yugipedia scan changed since verification. Skipped.")
-        if image.format in {"PNG", "WEBP"}:
+        if image.format not in {"JPEG", "PNG", "WEBP"}:
+            raise UnidentifiedImageError("Unsupported scan format.")
+        target = "PNG" if path.suffix.lower() == ".png" else "JPEG"
+        image.load()
+        if image.format != target:
             output = BytesIO()
-            image.convert("RGB").save(output, format="JPEG", quality=95, subsampling=0)
+            if target == "JPEG":
+                image.convert("RGB").save(output, format="JPEG", quality=95, subsampling=0)
+            else:
+                image.save(output, format="PNG")
             data = output.getvalue()
-    check_jpeg(data)
     with db:
         save_image(db, ImageRequest(path, source, local_digest, {}), (data, None, None))
     return True
