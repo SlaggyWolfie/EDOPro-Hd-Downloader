@@ -8,6 +8,7 @@ from time import time
 
 import requests
 
+from edopro_hd_downloader.alias_art import alias_artwork_matcher
 from edopro_hd_downloader.console import progress_iter
 from edopro_hd_downloader.card_identity import is_rush_id, is_rush_record, is_tbr_id, local_card_name
 from edopro_hd_downloader.commands.cmd_pre_errata import read_errata_cards
@@ -17,7 +18,7 @@ from edopro_hd_downloader.constants import ID_CONVERSION, YGOPRODECK_CARDS_URL
 from edopro_hd_downloader.extended_art import download_extended_art
 from edopro_hd_downloader.sync import read_catalogue, update_catalogue
 from edopro_hd_downloader.tracker import image_path, image_url, mark_unavailable, open_manifest
-from edopro_hd_downloader.web_access.downloader import ImageRequest, card_request, install_yugipedia_fallback
+from edopro_hd_downloader.web_access.downloader import ImageRequest, Outcome, card_request, install_yugipedia_fallback
 from edopro_hd_downloader.web_access.request_helper import make_request
 
 LOOKUP_WORKERS = 8
@@ -208,20 +209,30 @@ def finish_unmatched(unmatched, aliases):
             path = image_path(card)
             if int(path.stem) in installed or path.exists():
                 continue
-            # A gallery for the parent card alone does not identify a printing
-            # for a distinct EDOPro artwork alias.
-            name = local_card_name(code) if code not in aliases else None
+            parent = aliases.get(code)
+            name = local_card_name(parent if parent is not None else code)
             if name and name != "name unavailable":
-                job = card_request(db, card)
-                if isinstance(job, ImageRequest) and install_yugipedia_fallback(db, card, job, name=name) is not None:
+                previous = db.execute(
+                    "SELECT reason FROM unavailable_images WHERE path = ?", (path.as_posix(),)
+                ).fetchone()
+                retry = parent is not None and previous and previous["reason"] == "no safe artwork match for this ID"
+                job = card_request(db, card, refresh=bool(retry))
+                if job is Outcome.RECENTLY_UNAVAILABLE or job is Outcome.RETIRED:
                     continue
+                if isinstance(job, ImageRequest):
+                    matcher = alias_artwork_matcher(code, parent) if parent is not None else None
+                    if parent is None or matcher is not None:
+                        if install_yugipedia_fallback(
+                            db, card, job, name=name, scan_options={"matches_artwork": matcher}
+                        ) is not None:
+                            continue
             remaining.append((card, path))
         if remaining:
             print(f"{len(remaining)} missing image IDs have no safe artwork match.")
             with db:
                 for card, path in remaining:
                     mark_unavailable(db, path, card.card_id,
-                                     "no safe artwork match for this ID", image_url(card))
+                                     "no verified alternate artwork for this ID", image_url(card))
 
 
 def run_altarts(user_input):

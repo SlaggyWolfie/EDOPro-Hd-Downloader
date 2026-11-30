@@ -141,6 +141,24 @@ class ImagePolicyTest(unittest.TestCase):
             self.assertEqual(find_card_scan(db, "Example"), (japanese_url, artwork))
             self.assertEqual([call.args[0] for call in request.call_args_list], [english_url, japanese_url])
 
+    def test_alias_matcher_accepts_same_illustration_and_rejects_base(self):
+        from edopro_hd_downloader.alias_art import alias_artwork_matcher
+
+        alias = jpeg(Image.new("RGB", (240, 350), "orange"))
+        base = jpeg(Image.new("RGB", (240, 350), "blue"))
+        scan = jpeg(Image.new("RGB", (480, 700), "orange"))
+        module = "edopro_hd_downloader.alias_art"
+        with patch(f"{module}.make_request", side_effect=[
+            SimpleNamespace(content=alias), SimpleNamespace(content=base),
+        ]):
+            matches = alias_artwork_matcher(2, 1)
+        self.assertIsNotNone(matches)
+        self.assertTrue(matches(scan))
+        self.assertFalse(matches(base))
+
+        with patch(f"{module}.make_request", return_value=SimpleNamespace(content=base)):
+            self.assertIsNone(alias_artwork_matcher(2, 1))
+
     def test_yugipedia_card_page_supplies_extended_scan_separately(self):
         base = "File:Example-PASO-JP-OP.png"
         extended = "File:Example-PASO-JP-OP-EA.png"

@@ -1,0 +1,43 @@
+from io import BytesIO
+
+from PIL import Image, ImageChops, ImageStat
+import requests
+
+from edopro_hd_downloader.constants import EDOPRO_PICS
+from edopro_hd_downloader.web_access.placeholders import is_card_back
+from edopro_hd_downloader.web_access.request_helper import DownloadPaused, make_request
+
+
+def artwork_sample(data):
+    with Image.open(BytesIO(data)) as image:
+        width, height = image.size
+        # Sample the illustration, away from printing text, frame and foil borders.
+        return image.convert("RGB").crop((
+            round(width * 0.19), round(height * 0.24),
+            round(width * 0.81), round(height * 0.59),
+        )).resize((32, 32), Image.Resampling.LANCZOS)
+
+
+def artwork_distance(first, second):
+    return sum(ImageStat.Stat(ImageChops.difference(first, second)).mean) / 3
+
+
+def alias_artwork_matcher(code, parent):
+    try:
+        reference, base = (
+            make_request(EDOPRO_PICS.format(card_id), image=True).content for card_id in (code, parent)
+        )
+        if is_card_back(reference) or is_card_back(base):
+            return None
+        reference, base = artwork_sample(reference), artwork_sample(base)
+    except (DownloadPaused, OSError, ValueError, requests.RequestException, Image.DecompressionBombError):
+        return None
+    if artwork_distance(reference, base) < 18:
+        return None
+
+    def matches(data):
+        candidate = artwork_sample(data)
+        distance = artwork_distance(reference, candidate)
+        return distance <= 10 and artwork_distance(base, candidate) >= distance + 12
+
+    return matches

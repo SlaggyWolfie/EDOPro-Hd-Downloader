@@ -15,6 +15,7 @@ from edopro_hd_downloader.card_identity import card_name, is_rush_id, is_tbr_id
 from edopro_hd_downloader.commands.typing import DownloadCard, DownloaderCommand
 from edopro_hd_downloader.commands.utils import get_args
 from edopro_hd_downloader.console import spinner
+from edopro_hd_downloader.constants import EDOPRO_PICS
 from edopro_hd_downloader.prerelease_retirement import picture_index, released_image, retirement_mappings
 from edopro_hd_downloader.sync import read_catalogue, update_catalogue
 from edopro_hd_downloader.tracker import RETIRED_REASON, image_record, image_url, mark_unavailable, open_manifest
@@ -25,7 +26,6 @@ from edopro_hd_downloader.web_access.request_helper import DownloadPaused, make_
 
 # Defaults compiled into Project Ignis's EDOPro build. Custom configured mirrors
 # are deliberately excluded because they may serve user artwork.
-EDOPRO_PICS = "https://pics.projectignis.org:2096/pics/{}.jpg"
 EDOPRO_FIELDS = "https://pics.projectignis.org:2096/field/{}.png"
 PROVIDERS = {
     "images.ygoprodeck.com": "YGOPRODeck",

@@ -158,7 +158,7 @@ def card_scan(data, *, field=False, allow_small=False):
 
 
 def find_card_scan(db, name, *, field=False, expected=None, allow_small=False,
-                   preferred_set=None, required_file=None, excluded_file=None, extended=False):
+                   preferred_set=None, required_file=None, excluded_file=None, extended=False, matches_artwork=None):
     if not name or name == "name unavailable" or "|" in name or not any(char.isalnum() for char in name):
         return None
     gallery_title = "Card Gallery:" + name
@@ -179,7 +179,7 @@ def find_card_scan(db, name, *, field=False, expected=None, allow_small=False,
         if required_file:
             if file != required_file:
                 continue
-        elif bool(EXTENDED_FILE.search(file)) != extended:
+        elif matches_artwork is None and bool(EXTENDED_FILE.search(file)) != extended:
             continue
         if extended and preferred_set and f"-{preferred_set}-" not in file:
             continue
@@ -208,6 +208,8 @@ def find_card_scan(db, name, *, field=False, expected=None, allow_small=False,
         try:
             response = make_request(url, headers=YUGIPEDIA_HEADERS, image=True)
             data = card_scan(response.content, field=field, allow_small=small)
+            if matches_artwork is not None and not matches_artwork(data):
+                continue
             if expected is None or expected in (response.content, data):
                 return url, data
         except (OSError, ValueError, requests.RequestException, Image.DecompressionBombError):

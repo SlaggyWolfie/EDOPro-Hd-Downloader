@@ -1,5 +1,7 @@
-DOWNLOADER_VERSION = "3.5.4"
+DOWNLOADER_VERSION = "3.5.5"
 """Program version"""
+
+EDOPRO_PICS = "https://pics.projectignis.org:2096/pics/{}.jpg"
 
 REQUEST_HEADERS    = {
 	"User-Agent": f"EDOPro-HD-Downloader-Silly/{DOWNLOADER_VERSION}"
