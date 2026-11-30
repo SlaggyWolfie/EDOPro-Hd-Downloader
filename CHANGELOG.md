@@ -2,6 +2,10 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.4.13
+
+- `/purge` shows live counters and caches stock EDOPro hashes before checking removal candidates. Comparison images stay in memory. Other providers use existing download records or on-demand comparison for obsolete prereleases.
+
 ## 3.4.12
 
 - Purge removes confirmed stock EDOPro images and obsolete provider-sourced prerelease copies with usable replacements. It preserves custom or unverified images and caches confirmed Project Ignis file hashes.

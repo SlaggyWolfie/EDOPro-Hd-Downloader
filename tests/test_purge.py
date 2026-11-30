@@ -68,8 +68,8 @@ class PurgeTest(unittest.TestCase):
             patch("edopro_hd_downloader.commands.cmd_purge.update_catalogue"),
             patch("edopro_hd_downloader.commands.cmd_purge.find_card_scan", return_value=None),
             patch("edopro_hd_downloader.commands.cmd_purge.make_request", side_effect=lambda url, **_: SimpleNamespace(
-                content=self.picture if url.endswith((f"/{stock}.jpg", "/99.jpg")) else b"unrelated",
-            )),
+                content=self.picture if url.endswith((f"/{stock}.jpg", f"/{custom}.jpg", "/99.jpg")) else b"unrelated",
+            )) as request,
             redirect_stdout(StringIO()) as log,
         ):
             purge("/purge preview")
@@ -78,9 +78,14 @@ class PurgeTest(unittest.TestCase):
             self.assertIn("YGOPRODeck image, replaced by pics/13.jpg", log.getvalue())
             self.assertIn("Yugipedia image, replaced by pics/14.jpg", log.getvalue())
             self.assertIn("Would remove 1 other stock EDOPro image files.", log.getvalue())
+            self.assertIn("Checking local image hashes", log.getvalue())
+            self.assertIn("Caching stock EDOPro hashes", log.getvalue())
+            self.assertIn("Checking artwork sources", log.getvalue())
             self.assertTrue(ordinary_stock.is_file())
             self.assertTrue(Path(f"pics/{stock}.jpg").exists())
             purge("/purge")
+            custom_url = f"https://pics.projectignis.org:2096/pics/{custom}.jpg"
+            self.assertEqual(sum(call.args[0] == custom_url for call in request.call_args_list), 1)
         self.assertFalse(Path(f"pics/{stock}.jpg").exists())
         self.assertTrue(Path(f"pics/{custom}.jpg").exists())
         self.assertFalse(any(Path(f"pics/{code}.jpg").exists() for code in (99, ygo, wiki)))
@@ -88,7 +93,7 @@ class PurgeTest(unittest.TestCase):
             self.assertIsNone(db.execute(
                 "SELECT 1 FROM unavailable_images WHERE path = 'pics/99.jpg'"
             ).fetchone())
-            self.assertEqual(db.execute("SELECT COUNT(*) FROM purge_stock_hashes").fetchone()[0], 2)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM purge_stock_hashes").fetchone()[0], 3)
 
     def test_preview_and_purge_preserve_protected_or_unresolved_files(self):
         first = 100101001

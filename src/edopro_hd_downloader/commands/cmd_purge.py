@@ -1,9 +1,11 @@
 from contextlib import closing
 from datetime import date
 from hashlib import sha256
+from io import BytesIO
 from pathlib import Path
 import sqlite3
-from time import time
+import sys
+from time import monotonic, time
 from urllib.parse import urlsplit
 
 from PIL import Image
@@ -12,6 +14,7 @@ import requests
 from edopro_hd_downloader.card_identity import card_name, is_rush_id
 from edopro_hd_downloader.commands.typing import DownloadCard, DownloaderCommand
 from edopro_hd_downloader.commands.utils import get_args
+from edopro_hd_downloader.console import spinner
 from edopro_hd_downloader.prerelease_retirement import picture_index, released_image, retirement_mappings
 from edopro_hd_downloader.sync import read_catalogue, update_catalogue
 from edopro_hd_downloader.tracker import RETIRED_REASON, image_record, image_url, mark_unavailable, open_manifest
@@ -40,32 +43,61 @@ def recorded_provider(db, path, digest):
     return None
 
 
-def image_origin(db, old, replacement, card_id, artwork, data):
-    digest = sha256(data).hexdigest()
-    known = recorded_provider(db, old, digest)
-    if known:
-        return known
-    if replacement is not None and replacement.read_bytes() == data:
-        known = recorded_provider(db, replacement, digest)
-        if known:
-            return known
+def stock_image_url(card_id, artwork):
+    return (EDOPRO_FIELDS if artwork else EDOPRO_PICS).format(card_id)
 
-    official = (EDOPRO_FIELDS if artwork else EDOPRO_PICS).format(card_id)
-    row = db.execute("SELECT digest FROM purge_stock_hashes WHERE url = ?", (official,)).fetchone()
-    if row and row["digest"] == digest:
-        return "EDOPro"
+
+def counted(items, label):
+    total = len(items)
+    if not total:
+        return
+    completed = 0
+    last_update = monotonic()
+
+    def status():
+        return f"{label} {completed:,}/{total:,}"
+
+    print(status(), flush=True)
     try:
-        if make_request(official, image=True).content == data:
-            with db:
-                db.execute("INSERT OR REPLACE INTO purge_stock_hashes VALUES (?, ?)", (official, digest))
-            return "EDOPro"
-    except DownloadPaused:
-        return None
-    except (OSError, ValueError, requests.RequestException):
-        pass
-    if replacement is None:
-        return None
+        with spinner(status):
+            for item in items:
+                yield item
+                completed += 1
+                if not sys.stdout.isatty() and monotonic() - last_update >= 10:
+                    print(status(), flush=True)
+                    last_update = monotonic()
+    finally:
+        print(status(), flush=True)
 
+
+def cache_stock_hashes(db, urls, hashes):
+    pending = sorted(urls - hashes.keys())
+    if not pending:
+        return
+    with closing(counted(pending, "Caching stock EDOPro hashes")) as checks:
+        for url in checks:
+            try:
+                data = make_request(url, image=True).content
+                with Image.open(BytesIO(data)) as image:
+                    if image.format not in {"JPEG", "PNG", "WEBP"}:
+                        continue
+                    image.verify()
+                digest = sha256(data).hexdigest()
+            except DownloadPaused:
+                break
+            except requests.HTTPError as error:
+                if error.response is None or error.response.status_code not in (404, 410):
+                    continue
+                digest = ""
+            except (OSError, ValueError, requests.RequestException, Image.DecompressionBombError):
+                continue
+            with db:
+                db.execute("INSERT OR REPLACE INTO purge_stock_hashes VALUES (?, ?, ?)",
+                           (url, digest, int(time())))
+            hashes[url] = digest
+
+
+def other_provider(db, card_id, artwork, data):
     try:
         remote = make_request(image_url(DownloadCard(card_id, artwork)), image=True).content
         if remote == data or (artwork and strip_exif(remote) == data):
@@ -108,7 +140,18 @@ def purge(user_input):
         with closing(open_manifest()) as db:
             update_catalogue(db, int(time()), check_now=True)
             with db:
-                db.execute("CREATE TABLE IF NOT EXISTS purge_stock_hashes (url TEXT PRIMARY KEY, digest TEXT NOT NULL)")
+                db.execute("""CREATE TABLE IF NOT EXISTS purge_stock_hashes (
+                    url TEXT PRIMARY KEY, digest TEXT NOT NULL, checked_at INTEGER NOT NULL DEFAULT 0
+                )""")
+                columns = {row["name"] for row in db.execute("PRAGMA table_info(purge_stock_hashes)")}
+                if "checked_at" not in columns:
+                    db.execute("ALTER TABLE purge_stock_hashes ADD COLUMN checked_at INTEGER NOT NULL DEFAULT 0")
+            hashes = {
+                row["url"]: row["digest"] for row in db.execute(
+                    "SELECT url, digest FROM purge_stock_hashes WHERE digest <> '' OR checked_at > ?",
+                    (int(time()) - 30 * 86400,),
+                )
+            }
             selected = {row["passcode"] for row in db.execute("SELECT passcode FROM overrides")}
             obsolete = {
                 old: (replacement, name)
@@ -116,28 +159,54 @@ def purge(user_input):
                     read_catalogue(db), date.today().isoformat(), selected=selected,
                 )
             }
-            candidates = []
-            print("Checking card and Field Spell images for stock EDOPro artwork...")
-            for artwork, root in ((False, Path("pics")), (True, Path("pics/field"))):
-                for card_id, files in sorted(picture_index(root).items()):
-                    if card_id in selected or is_rush_id(card_id):
+            files = [
+                (path, card_id, artwork)
+                for artwork, root in ((False, Path("pics")), (True, Path("pics/field")))
+                for card_id, paths in sorted(picture_index(root).items())
+                if card_id not in selected and not is_rush_id(card_id)
+                for path in sorted(paths)
+            ]
+            classified = []
+            stock_urls = set()
+            messages = []
+            with closing(counted(files, "Checking local image hashes")) as checks:
+                for path, card_id, artwork in checks:
+                    replacement, name = obsolete.get(path, (None, None))
+                    try:
+                        digest = sha256(path.read_bytes()).hexdigest()
+                        origin = recorded_provider(db, path, digest)
+                        if not origin and replacement is not None:
+                            origin = recorded_provider(db, replacement, digest)
+                    except OSError as error:
+                        messages.append(f"{path.as_posix()} (ID {card_id}) - could not read image. Kept. {error}")
                         continue
-                    for path in sorted(files):
-                        replacement, name = obsolete.get(path, (None, None))
+                    url = stock_image_url(card_id, artwork)
+                    if origin is None:
+                        stock_urls.add(url)
+                    classified.append((path, replacement, card_id, artwork, name, origin, digest, url))
+
+            cache_stock_hashes(db, stock_urls, hashes)
+            candidates = []
+            with closing(counted(classified, "Checking artwork sources")) as checks:
+                for path, replacement, card_id, artwork, name, origin, digest, url in checks:
+                    if hashes.get(url) == digest:
+                        origin = "EDOPro"
+                    if origin is None and replacement is not None:
                         try:
                             data = path.read_bytes()
-                            origin = image_origin(db, path, replacement, card_id, artwork, data)
-                        except OSError as error:
-                            print(f"{path.as_posix()} (ID {card_id}) - could not verify source. Kept. {error}")
-                            continue
-                        if not origin:
-                            skipped += 1
-                            if replacement is not None:
-                                print(f"{path.as_posix()} - {name} (ID {card_id}) - custom or unverified source. Skipped.")
-                            continue
-                        if replacement is not None or origin == "EDOPro":
-                            candidates.append((path, replacement, card_id, artwork, name, origin, sha256(data).digest()))
+                            if sha256(data).hexdigest() == digest:
+                                origin = other_provider(db, card_id, artwork, data)
+                        except OSError:
+                            pass
+                    if origin is None:
+                        skipped += 1
+                        if replacement is not None:
+                            messages.append(f"{path.as_posix()} - {name} (ID {card_id}) - custom or unverified source. Skipped.")
+                    elif replacement is not None or origin == "EDOPro":
+                        candidates.append((path, replacement, card_id, artwork, name, origin, digest))
 
+            for message in messages:
+                print(message)
             for path, replacement, card_id, artwork, name, origin, digest in candidates:
                 label = f"{path.as_posix()} - {name or card_name(db, card_id)} (ID {card_id})"
                 reason = f"{origin} image, replaced by {replacement.as_posix()}" if replacement else "stock EDOPro image"
@@ -145,7 +214,7 @@ def purge(user_input):
                     print(f"{label} - {reason}.")
                 else:
                     try:
-                        if sha256(path.read_bytes()).digest() != digest:
+                        if sha256(path.read_bytes()).hexdigest() != digest:
                             print(f"{label} - file changed during source check. Skipped.")
                             continue
                         with db:
