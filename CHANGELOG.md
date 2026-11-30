@@ -5,7 +5,7 @@ This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiM
 ## 3.4.4
 
 - Added `/silent` for compact download progress with a spinner, counter, and current activity. The modifier can be combined with `/force`.
-- Added blank lines between download stages, image details, progress updates, and batch summaries.
+- Added blank lines between download stages, image details, progress updates, batch summaries, and the next command prompt.
 
 ## 3.4.3
 

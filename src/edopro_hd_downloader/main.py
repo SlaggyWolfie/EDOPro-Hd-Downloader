@@ -23,8 +23,8 @@ def main():
     try:
         with closing(open_manifest()) as db:
             while True:
+                user_input = input(INPUT_STRING)
                 try:
-                    user_input = input(INPUT_STRING)
                     with command_console():
                         result = handle_input(user_input)
                         if result is None:
@@ -38,6 +38,8 @@ def main():
                                     detail(f"{image_path(item.card).as_posix()} (ID {item.card.card_id}) - {item.error}")
                 except DownloadPaused as error:
                     print(f"Download paused. {error}")
+                finally:
+                    print()
     except (EOFError, KeyboardInterrupt):
         print()
     except Exception:
