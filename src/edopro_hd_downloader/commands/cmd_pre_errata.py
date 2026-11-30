@@ -174,7 +174,7 @@ def install_printings(db, selections):
                     set_code = printing_set(file)
                     if fetch_scan(db, path, source):
                         saved += 1
-                        print(f"\n{label} - installed {kind} from set {set_code}. {source}")
+                        print(f"{label} - installed {kind} from set {set_code}. {source}")
                     else:
                         current += 1
                         print(f"{label} - {kind} from set {set_code} already present.")
@@ -230,40 +230,51 @@ def run_pre_errata(user_input):
         return []
 
     saved = current = unverified = failed = 0
-    unmatched = []
+    groups = {False: [], True: []}
+    for code in sorted(requested & cards.keys()):
+        entries = cards[code]
+        goat = all(name.casefold().endswith(" (goat)") for _, name in entries)
+        groups[goat].append((code, entries))
+
     with closing(open_manifest()) as db:
-        for code in sorted(requested & cards.keys()):
-            entries = cards[code]
-            if len(entries) != 1:
-                unverified += 1
-                print(f"ID {code} has conflicting local historical entries. Image kept.")
+        for goat, group in groups.items():
+            if not group:
                 continue
-            alias, name = next(iter(entries))
-            path = Path("pics") / f"{code}.jpg"
-            label = f"{path.as_posix()} - {name} (ID {code})"
-            verified = VERIFIED_IMAGES.get((code, alias))
-            if verified is None:
-                unverified += 1
-                title = "Card Gallery:" + name.rsplit(" (", 1)[0]
-                unmatched.append((path, label, alias, title, name.lower().endswith(' (goat)')))
-                continue
-            try:
-                source, digest = verified
-                if fetch_scan(db, path, source, digest):
-                    saved += 1
-                    set_code = printing_set(urlsplit(source).path)
-                    print(f"\n{label} - installed verified Yugipedia scan from set {set_code}. {source}")
-                else:
-                    current += 1
-                    print(f"{label} - verified Yugipedia scan already present.")
-            except (OSError, ValueError, requests.RequestException) as error:
-                failed += 1
-                print(f"{label} - {error}")
-        goat_saved, goat_current, goat_failed = report_galleries(db, unmatched, targeted=bool(args))
-        saved += goat_saved
-        current += goat_current
-        failed += goat_failed
-        unverified -= goat_saved + goat_current + goat_failed
+            if goat and groups[False]:
+                print()
+            print("GOAT artwork" if goat else "Pre-Errata artwork")
+            unmatched = []
+            for code, entries in group:
+                if len(entries) != 1:
+                    unverified += 1
+                    print(f"ID {code} has conflicting local historical entries. Image kept.")
+                    continue
+                alias, name = next(iter(entries))
+                path = Path("pics") / f"{code}.jpg"
+                label = f"{path.as_posix()} - {name} (ID {code})"
+                verified = VERIFIED_IMAGES.get((code, alias))
+                if verified is None:
+                    unverified += 1
+                    title = "Card Gallery:" + name.rsplit(" (", 1)[0]
+                    unmatched.append((path, label, alias, title, goat))
+                    continue
+                try:
+                    source, digest = verified
+                    if fetch_scan(db, path, source, digest):
+                        saved += 1
+                        set_code = printing_set(urlsplit(source).path)
+                        print(f"{label} - installed verified Yugipedia scan from set {set_code}. {source}")
+                    else:
+                        current += 1
+                        print(f"{label} - verified Yugipedia scan already present.")
+                except (OSError, ValueError, requests.RequestException) as error:
+                    failed += 1
+                    print(f"{label} - {error}")
+            ranked_saved, ranked_current, ranked_failed = report_galleries(db, unmatched, targeted=bool(args))
+            saved += ranked_saved
+            current += ranked_current
+            failed += ranked_failed
+            unverified -= ranked_saved + ranked_current + ranked_failed
     print(f"Errata artwork: {saved} installed, {current} already present, "
           f"{unverified} unverified, {failed} failed.")
     return []

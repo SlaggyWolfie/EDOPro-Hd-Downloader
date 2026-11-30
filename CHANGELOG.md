@@ -4,7 +4,7 @@ This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiM
 
 ## 3.4.11
 
-- `/errata` installs ranked English scans for pre-errata entries. Common and Rare tie, and recent sets rank first within a rarity tier. Installation messages show the set code and start on a separate line.
+- `/errata` installs ranked English scans for pre-errata entries. Common and Rare tie, and recent sets rank first within a rarity tier. Installation messages show the set code, with separate Pre-Errata and GOAT groups.
 - Added a Yugipedia fallback for unavailable YGOPRODeck images with matching gallery files and suitable dimensions.
 
 ## 3.4.10
