@@ -4,6 +4,7 @@ from io import BytesIO, StringIO
 import json
 import os
 from pathlib import Path
+import sqlite3
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
@@ -13,7 +14,7 @@ from PIL import Image
 
 from edopro_hd_downloader.commands.cmd_auditpics import audit_pictures
 from edopro_hd_downloader.commands.cmd_cleanexif import clean_crops
-from edopro_hd_downloader.commands.cmd_pre_errata import run_pre_errata
+from edopro_hd_downloader.commands.cmd_pre_errata import read_errata_cards, run_pre_errata
 from edopro_hd_downloader.commands.typing import DownloadCard
 from edopro_hd_downloader.sync import normalize
 from edopro_hd_downloader.tracker import open_manifest
@@ -65,13 +66,28 @@ class ImagePolicyTest(unittest.TestCase):
             self.assertEqual(db.execute("SELECT COUNT(*) FROM images").fetchone()[0], 1)
             self.assertEqual(db.execute("SELECT COUNT(*) FROM unavailable_images").fetchone()[0], 0)
 
+    def test_errata_discovers_aliased_goat_and_pre_errata_entries(self):
+        path = Path("expansions/cards.cdb")
+        path.parent.mkdir()
+        with closing(sqlite3.connect(path)) as db, db:
+            db.executescript('''
+                CREATE TABLE datas (id INTEGER, alias INTEGER);
+                CREATE TABLE texts (id INTEGER, name TEXT);
+                INSERT INTO datas VALUES (10, 1), (20, 2), (30, 3), (40, 0);
+                INSERT INTO texts VALUES (10, 'First (GOAT)'), (20, 'Second (Pre-Errata)'),
+                                         (30, 'Third (Anime)'), (40, 'Fourth (GOAT)');
+            ''')
+        self.assertEqual(read_errata_cards(), {
+            10: {(1, "First (GOAT)")}, 20: {(2, "Second (Pre-Errata)")},
+        })
+
     def test_pre_errata_rejects_a_changed_render_without_overwriting(self):
         path = Path("pics/77.jpg")
         old = jpeg(Image.new("RGB", (120, 180), "green"))
         response = SimpleNamespace(status_code=200, headers={}, content=self.front)
         command_module = "edopro_hd_downloader.commands.cmd_pre_errata"
         with (
-            patch(f"{command_module}.read_pre_errata_cards", return_value={77: {(76, "Test (Pre-Errata)")}}),
+            patch(f"{command_module}.read_errata_cards", return_value={77: {(76, "Test (Pre-Errata)")}}),
             patch(f"{command_module}.VERIFIED_IMAGES", {(77, 76): ("https://img.yugipedia.com/test.jpg", sha256(old).hexdigest())}),
             patch(f"{command_module}.make_request", return_value=response) as request,
             redirect_stdout(StringIO()) as log,

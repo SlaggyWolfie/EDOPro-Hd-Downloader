@@ -25,6 +25,10 @@ YUGIPEDIA_HEADERS = {
 # Verified against the historical effects in EDOPro. Pin the original file
 # bytes in case Yugipedia replaces a scan under the same filename.
 VERIFIED_IMAGES = {
+    (504700184, 14644902): (
+        "https://img.yugipedia.com/2/26/SummonerofIllusions-LON-NA-C-1E.jpg",
+        "a762d9f8c33d08ab3bb5c5245ab2665cb55163b2602cdd7768747eac7d400b7c",
+    ),
     (17412731, 17412721): (
         "https://img.yugipedia.com/f/f1/ElderEntityNorden-CT12-EN-SR-LE.png",
         "ab5a403ca9c85f63ce13d67a7d035a84c5c0edaf6f31eb46b881b794f43e2a7f",
@@ -60,7 +64,7 @@ def fetch_verified_scan(db, path, source, expected_digest):
     return True
 
 
-def read_pre_errata_cards():
+def read_errata_cards():
     cards = {}
     for path in install_databases():
         try:
@@ -69,7 +73,8 @@ def read_pre_errata_cards():
                     SELECT datas.id, datas.alias, texts.name
                     FROM datas JOIN texts USING (id)
                     WHERE datas.alias > 0 AND datas.alias <> datas.id
-                      AND lower(rtrim(texts.name)) LIKE '% (pre-errata)'
+                      AND (lower(rtrim(texts.name)) LIKE '% (pre-errata)'
+                           OR lower(rtrim(texts.name)) LIKE '% (goat)')
                 """):
                     cards.setdefault(code, set()).add((alias, name.strip()))
         except sqlite3.Error as error:
@@ -80,15 +85,15 @@ def read_pre_errata_cards():
 def run_pre_errata(user_input):
     args = get_args(user_input).split()
     if any(not code.isascii() or not code.isdecimal() or len(code) > 9 for code in args):
-        print("Use /errata [ID ...] with EDOPro pre-errata passcodes.")
+        print("Use /errata [ID ...] with EDOPro pre-errata or GOAT passcodes.")
         return []
 
-    cards = read_pre_errata_cards()
+    cards = read_errata_cards()
     requested = {int(code) for code in args} if args else cards.keys()
     for code in sorted(requested - cards.keys()):
-        print(f"ID {code} is absent from the local pre-errata entries.")
+        print(f"ID {code} is absent from the local pre-errata and GOAT entries.")
     if not cards:
-        print("No aliased pre-errata entries found in the local EDOPro databases.")
+        print("No aliased pre-errata or GOAT entries found in the local EDOPro databases.")
         return []
 
     saved = current = unverified = failed = 0
@@ -97,7 +102,7 @@ def run_pre_errata(user_input):
             entries = cards[code]
             if len(entries) != 1:
                 unverified += 1
-                print(f"ID {code} has conflicting local pre-errata entries. Image kept.")
+                print(f"ID {code} has conflicting local historical entries. Image kept.")
                 continue
             alias, name = next(iter(entries))
             path = Path("pics") / f"{code}.jpg"
@@ -106,7 +111,7 @@ def run_pre_errata(user_input):
             if verified is None:
                 unverified += 1
                 if args:
-                    print(f"{label} - no verified pre-errata image.")
+                    print(f"{label} - no verified historical image.")
                 continue
             try:
                 source, digest = verified
@@ -119,12 +124,12 @@ def run_pre_errata(user_input):
             except (OSError, ValueError, requests.RequestException) as error:
                 failed += 1
                 print(f"{label} - {error}")
-    print(f"Pre-errata artwork: {saved} installed, {current} already present, "
+    print(f"Errata artwork: {saved} installed, {current} already present, "
           f"{unverified} unverified, {failed} failed.")
     return []
 
 
 COMMAND_PRE_ERRATA = DownloaderCommand(
-    "errata", "installs verified pre-errata images for local EDOPro entries",
+    "errata", "installs verified historical images for local pre-errata and GOAT entries",
     run_pre_errata, "errata [ID ...]",
 )
