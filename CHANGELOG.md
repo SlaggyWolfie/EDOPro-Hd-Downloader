@@ -2,6 +2,10 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.4.10
+
+- `/errata` prioritizes Common, Rare, Super Rare, then Ultra Rare English printing scans. It can install a scan from a GOAT-era North American set automatically. Pre-errata downloads without documented matching text still require review.
+
 ## 3.4.9
 
 - `/errata` now searches Yugipedia galleries in batches and caches results for 30 days. It reports candidate scans or a base-card link when a gallery is unavailable.

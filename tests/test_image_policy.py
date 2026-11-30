@@ -14,7 +14,7 @@ from PIL import Image
 
 from edopro_hd_downloader.commands.cmd_auditpics import audit_pictures
 from edopro_hd_downloader.commands.cmd_cleanexif import clean_crops
-from edopro_hd_downloader.commands.cmd_pre_errata import read_errata_cards, run_pre_errata
+from edopro_hd_downloader.commands.cmd_pre_errata import ranked_printings, read_errata_cards, run_pre_errata
 from edopro_hd_downloader.commands.typing import DownloadCard
 from edopro_hd_downloader.sync import normalize
 from edopro_hd_downloader.tracker import open_manifest
@@ -65,6 +65,15 @@ class ImagePolicyTest(unittest.TestCase):
             self.assertTrue(Path("pics/77.jpg").is_file())
             self.assertEqual(db.execute("SELECT COUNT(*) FROM images").fetchone()[0], 1)
             self.assertEqual(db.execute("SELECT COUNT(*) FROM unavailable_images").fetchone()[0], 0)
+
+    def test_errata_ranks_english_printings_and_filters_goat_sets(self):
+        files = [
+            "File:Example-LON-NA-R-1E.jpg", "File:Example-DB2-EN-C-UE.png",
+            "File:Example-LON-JP-C.jpg", "File:Example-LON-NA-ScR.jpg",
+            "File:Example-CRV-EN-C-1E.jpg", "File:Example-RA03-EN-C-1E.jpg",
+        ]
+        self.assertEqual(ranked_printings(files, goat=True), [files[1], files[0]])
+        self.assertEqual(set(ranked_printings(files, goat=False)), {files[i] for i in (0, 1, 4, 5)})
 
     def test_errata_discovers_aliased_goat_and_pre_errata_entries(self):
         path = Path("expansions/cards.cdb")
