@@ -16,6 +16,7 @@ from edopro_hd_downloader.web_access.request_helper import DownloadPaused, make_
 
 YUGIPEDIA_API = "https://yugipedia.com/api.php"
 GALLERY_CACHE_SECONDS = 30 * 86400
+EXTENDED_FILE = re.compile(r"-EA(?:-|[.])", re.IGNORECASE)
 YUGIPEDIA_HEADERS = {
     "User-Agent": f"EDOPro-HD-Downloader-Silly/{DOWNLOADER_VERSION} "
                   "(https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/issues)",
@@ -157,23 +158,32 @@ def card_scan(data, *, field=False, allow_small=False):
 
 
 def find_card_scan(db, name, *, field=False, expected=None, allow_small=False,
-                   preferred_set=None, required_file=None, excluded_file=None):
+                   preferred_set=None, required_file=None, excluded_file=None, extended=False):
     if not name or name == "name unavailable" or "|" in name or not any(char.isalnum() for char in name):
         return None
-    title = "Card Gallery:" + name
-    result = look_up_galleries(db, {title}, announce=False).get(title)
-    if not result:
+    gallery_title = "Card Gallery:" + name
+    pages = look_up_galleries(db, {gallery_title, name}, announce=False)
+    gallery = pages.get(gallery_title)
+    article = pages.get(name)
+    if not (gallery or article):
         return None
-    canonical, files = result
-    stem = "".join(char for char in canonical.split(":", 1)[1].casefold() if char.isalnum())
+    canonical = (gallery or article)[0].removeprefix("Card Gallery:")
+    stem = "".join(char for char in canonical.casefold() if char.isalnum())
+    files = set(gallery[1] if gallery else ()) | set(article[1] if article else ())
     matching = []
     for file in files:
         filename = file.removeprefix("File:").rsplit(".", 1)[0]
         normalized = "".join(char for char in filename.casefold() if char.isalnum())
-        if not normalized.startswith(stem):
+        if not normalized.startswith(stem) or file == excluded_file:
             continue
-        art_only = filename.lower().endswith("-artwork")
-        if art_only == field and (required_file is None or file == required_file) and file != excluded_file:
+        if required_file:
+            if file != required_file:
+                continue
+        elif bool(EXTENDED_FILE.search(file)) != extended:
+            continue
+        if extended and preferred_set and f"-{preferred_set}-" not in file:
+            continue
+        if filename.lower().endswith("-artwork") == field:
             matching.append(file)
     info = resolve_file_info(matching)
     eligible = []

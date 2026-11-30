@@ -2,6 +2,10 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.5.4
+
+- Search Yugipedia card pages alongside galleries. Use confirmed extended scans under their variant IDs and keep Field Spell crops separate from full-card scans.
+
 ## 3.5.3
 
 - Kept YGOPRODeck artwork first regardless of language. Yugipedia can use Japanese prints when suitable English artwork is unavailable.

@@ -137,9 +137,9 @@ def prerelease_gallery(db, card, entries, prerelease, matched_card):
     printing = f"{prefix}-JP{number % 100:03}"
     confirmed = CONFIRMED_EXTENDED.get(printing)
     if variant:
-        if not confirmed:
-            return None, options
-        options["required_file"] = confirmed
+        options["extended"] = True
+        if confirmed:
+            options["required_file"] = confirmed
     elif confirmed:
         options["excluded_file"] = confirmed
     options["preferred_set"] = prefix

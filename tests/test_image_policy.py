@@ -141,6 +141,30 @@ class ImagePolicyTest(unittest.TestCase):
             self.assertEqual(find_card_scan(db, "Example"), (japanese_url, artwork))
             self.assertEqual([call.args[0] for call in request.call_args_list], [english_url, japanese_url])
 
+    def test_yugipedia_card_page_supplies_extended_scan_separately(self):
+        base = "File:Example-PASO-JP-OP.png"
+        extended = "File:Example-PASO-JP-OP-EA.png"
+        base_url = "https://img.yugipedia.com/base.png"
+        extended_url = "https://img.yugipedia.com/extended.png"
+        files = {base: (base_url, 480, 700), extended: (extended_url, 480, 700)}
+        pages = {
+            "Card Gallery:Example": ("Card Gallery:Example", [base]),
+            "Example": ("Example", [base, extended, "File:DARK.svg"]),
+        }
+        artwork = jpeg(Image.new("RGB", (480, 700), "blue"))
+        module = "edopro_hd_downloader.web_access.yugipedia"
+        with (
+            closing(open_manifest()) as db,
+            patch(f"{module}.look_up_galleries", return_value=pages),
+            patch(f"{module}.resolve_file_info", side_effect=lambda names: {name: files[name] for name in names}),
+            patch(f"{module}.make_request", return_value=SimpleNamespace(content=artwork)),
+        ):
+            self.assertEqual(find_card_scan(db, "Example"), (base_url, artwork))
+            self.assertEqual(
+                find_card_scan(db, "Example", extended=True, preferred_set="PASO"), (extended_url, artwork)
+            )
+            self.assertIsNone(find_card_scan(db, "Example", field=True))
+
     def test_usable_ygoprodeck_image_takes_priority_over_yugipedia(self):
         with (
             closing(open_manifest()) as db,

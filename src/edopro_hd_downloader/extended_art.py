@@ -18,12 +18,11 @@ from edopro_hd_downloader.prerelease_retirement import picture_index
 from edopro_hd_downloader.tracker import image_record, open_manifest
 from edopro_hd_downloader.web_access.request_helper import make_request
 from edopro_hd_downloader.web_access.yugipedia import (
-    GALLERY_CACHE_SECONDS, YUGIPEDIA_API, YUGIPEDIA_HEADERS, look_up_galleries, resolve_file_info,
+    EXTENDED_FILE, GALLERY_CACHE_SECONDS, YUGIPEDIA_API, YUGIPEDIA_HEADERS, look_up_galleries, resolve_file_info,
 )
 
 
 EXTENDED = re.compile(r"extended[ _-]*art|over[ _-]*frame", re.IGNORECASE)
-MARKED_FILE = re.compile(r"-EA(?:-|[.])")
 FILE_LINK = re.compile(r'href="/wiki/(File:[^"]+)"')
 
 
@@ -106,7 +105,7 @@ def marked_set_files(html, set_name):
 
 
 def extended_files(files, marked):
-    candidates = [file for file in files if file.replace("_", " ") in marked or MARKED_FILE.search(file)]
+    candidates = [file for file in files if file.replace("_", " ") in marked or EXTENDED_FILE.search(file)]
     return sorted(candidates, key=lambda file: (
         not bool(re.search(r"-(?:EN|NA|EU|AU)-", file)),
         "-AE-" not in file,
@@ -141,7 +140,7 @@ def download_extended_art(requested):
                         and path.is_file() and sha256(path.read_bytes()).hexdigest() == record["digest"]):
                     current += 1
                     del variants[code]
-            titles = {f"Card Gallery:{name}" for name in variants.values()}
+            titles = set(variants.values()) | {f"Card Gallery:{name}" for name in variants.values()}
             galleries = look_up_galleries(db, titles, announce=False)
             needed = set().union(*(index[name_key(name)] for name in variants.values()))
             marked = set()
@@ -153,7 +152,9 @@ def download_extended_art(requested):
             urls = {}
             for code, name in variants.items():
                 gallery = galleries.get(f"Card Gallery:{name}")
-                files = extended_files(gallery[1], marked) if gallery else []
+                article = galleries.get(name)
+                combined = set(gallery[1] if gallery else ()) | set(article[1] if article else ())
+                files = extended_files(combined, marked)
                 candidates[code] = files
                 previous = image_record(db, paths[code])
                 if previous:
