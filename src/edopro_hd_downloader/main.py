@@ -24,8 +24,9 @@ def main():
         with closing(open_manifest()) as db:
             while True:
                 user_input = input(INPUT_STRING)
+                command = user_input.partition(' ')[0] if user_input.startswith('/') else 'deck lookup'
                 try:
-                    with command_console():
+                    with command_console(command):
                         result = handle_input(user_input)
                         if result is None:
                             print("Deck or command not found.")

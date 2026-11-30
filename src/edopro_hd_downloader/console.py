@@ -1,9 +1,10 @@
-from contextlib import contextmanager
+from contextlib import contextmanager, redirect_stdout
 from contextvars import ContextVar
 from itertools import cycle
 from shutil import get_terminal_size
 import sys
-from threading import Event, Thread
+from threading import Event, Lock, Thread
+from time import monotonic
 
 
 class Console:
@@ -23,10 +24,21 @@ _current = ContextVar("command_console", default=None)
 
 
 @contextmanager
-def command_console():
-    token = _current.set(Console())
+def command_console(command=None):
+    console = Console()
+    token = _current.set(console)
+    start = monotonic()
+
+    def status():
+        label = console.activity or f"Running {command}"
+        return f"{label}  {monotonic() - start:.1f}s elapsed"
+
     try:
-        yield
+        if command:
+            with spinner(status):
+                yield
+        else:
+            yield
     finally:
         _current.reset(token)
 
@@ -69,33 +81,86 @@ def activity_label(default):
     return (console.activity or default) if console is not None else default
 
 
+class StatusLine:
+    def __init__(self, stream, status):
+        self.stream = stream
+        self.status = status
+        self.lock = Lock()
+        self.width = 0
+        self.at_line_start = True
+        self.last_output = monotonic()
+        self.stop = Event()
+        self.worker = Thread(target=self.animate, daemon=True)
+
+    def isatty(self):
+        return True
+
+    def clear(self):
+        if self.width:
+            self.stream.write("\r" + " " * self.width + "\r")
+            self.width = 0
+
+    def write(self, text):
+        with self.lock:
+            if text:
+                self.clear()
+                self.at_line_start = text.endswith("\n")
+                self.last_output = monotonic()
+            return self.stream.write(text)
+
+    def flush(self):
+        with self.lock:
+            self.stream.flush()
+
+    def animate(self):
+        for frame in cycle("|/-\\"):
+            if self.stop.wait(0.12):
+                break
+            with self.lock:
+                if not self.at_line_start or monotonic() - self.last_output < 0.3:
+                    continue
+                limit = max(1, get_terminal_size().columns - 1)
+                line = f"{frame} {self.status()}"[:limit]
+                self.stream.write("\r" + line.ljust(min(self.width, limit)))
+                self.stream.flush()
+                self.width = len(line)
+
+    def close(self):
+        self.stop.set()
+        self.worker.join()
+        with self.lock:
+            self.clear()
+            self.stream.flush()
+
+
 @contextmanager
 def spinner(status):
     stream = sys.stdout
-    if not stream.isatty():
+    if isinstance(stream, StatusLine):
+        with stream.lock:
+            previous = stream.status
+            stream.status = status
+        try:
+            yield
+        finally:
+            with stream.lock:
+                stream.status = previous
+    elif stream.isatty():
+        line = StatusLine(stream, status)
+        with redirect_stdout(line):
+            line.worker.start()
+            try:
+                yield
+            finally:
+                line.close()
+    else:
         yield
-        return
 
-    stop = Event()
-    width = 0
 
-    def animate():
-        nonlocal width
-        for frame in cycle("|/-\\"):
-            limit = max(1, get_terminal_size().columns - 1)
-            line = f"{frame} {status()}"[:limit]
-            stream.write("\r" + line.ljust(min(width, limit)))
-            stream.flush()
-            width = len(line)
-            if stop.wait(0.12):
-                break
-
-    worker = Thread(target=animate, daemon=True)
-    worker.start()
-    try:
-        yield
-    finally:
-        stop.set()
-        worker.join()
-        stream.write("\r" + " " * width + "\r")
-        stream.flush()
+def progress_iter(items, label):
+    total = len(items)
+    completed = 0
+    with spinner(lambda: f"{label}  {completed:,}/{total:,}"):
+        for item in items:
+            yield item
+            completed += 1

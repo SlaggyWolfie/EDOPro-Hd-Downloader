@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 from PIL import Image
 import requests
 
+from edopro_hd_downloader.console import progress_iter
 from edopro_hd_downloader.constants import DOWNLOADER_VERSION
 from edopro_hd_downloader.web_access.placeholders import is_card_back
 from edopro_hd_downloader.web_access.request_helper import DownloadPaused, make_request
@@ -75,7 +76,7 @@ def look_up_galleries(db, titles, *, announce=True):
     pending = sorted(titles - cached.keys())
     if pending and announce:
         print(f"Searching Yugipedia for {len(pending):,} card galleries...")
-    for batch in batched(pending, 25):
+    for batch in progress_iter(list(batched(pending, 25)), "Looking up Yugipedia gallery batches"):
         try:
             found = request_galleries(batch)
         except (DownloadPaused, ValueError, KeyError, requests.RequestException) as error:
@@ -161,7 +162,7 @@ def find_card_scan(db, name, *, field=False, expected=None):
         not bool(re.search(r"-(?:EN|NA|EU|AU|AE)(?:-|[.])", scan[0])),
         -(scan[2] * scan[3]), scan[0],
     ))
-    for _, url, _, _ in eligible:
+    for _, url, _, _ in progress_iter(eligible, "Checking Yugipedia scans"):
         try:
             response = make_request(url, headers=YUGIPEDIA_HEADERS, image=True)
             data = card_scan(response.content, field=field)

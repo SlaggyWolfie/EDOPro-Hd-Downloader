@@ -2,6 +2,7 @@ from contextlib import closing
 from hashlib import sha256
 from pathlib import Path
 
+from edopro_hd_downloader.console import progress_iter
 from edopro_hd_downloader.commands.typing import DownloaderCommand
 from edopro_hd_downloader.tracker import image_record, open_manifest
 from edopro_hd_downloader.web_access.downloader import check_jpeg, replace_image
@@ -12,7 +13,7 @@ from edopro_hd_downloader.web_access.placeholders import is_html_response
 def clean_crops(_):
     count = saved = skipped = html_files = 0
     with closing(open_manifest()) as db:
-        for path in Path("pics/field").iterdir():
+        for path in progress_iter(list(Path("pics/field").iterdir()), "Checking Field Spell crops"):
             if path.suffix.lower() not in (".jpg", ".jpeg") or path.is_symlink() or not path.is_file():
                 continue
             try:

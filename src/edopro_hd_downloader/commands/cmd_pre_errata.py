@@ -14,6 +14,7 @@ from urllib.parse import quote, unquote, urlsplit
 from PIL import Image, UnidentifiedImageError
 import requests
 
+from edopro_hd_downloader.console import progress_iter
 from edopro_hd_downloader.card_identity import card_page, install_databases
 from edopro_hd_downloader.commands.typing import DownloaderCommand
 from edopro_hd_downloader.commands.utils import get_args
@@ -165,7 +166,7 @@ def install_printings(db, selections):
         except (ValueError, KeyError, requests.RequestException):
             # Retry individual filenames when a batched lookup fails.
             pass
-        for path, label, files, goat in selections:
+        for path, label, files, goat in progress_iter(selections, "Installing Yugipedia scans"):
             kind = "GOAT-era printing" if goat else "ranked printing (historical text unverified)"
             last_error = None
             for file in files:
@@ -252,7 +253,7 @@ def run_pre_errata(user_input):
             print("GOAT artwork" if goat else "Pre-Errata artwork")
             unmatched = []
             rejected_files = {}
-            for code, entries in group:
+            for code, entries in progress_iter(group, "Checking GOAT artwork" if goat else "Checking Pre-Errata artwork"):
                 if len(entries) != 1:
                     unverified += 1
                     print(f"ID {code} has conflicting local historical entries. Image kept.")

@@ -3,11 +3,12 @@ from io import StringIO
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from threading import Event
 import unittest
 from unittest.mock import patch
 
 from edopro_hd_downloader.commands.typing import DownloadCard
-from edopro_hd_downloader.console import detail
+from edopro_hd_downloader.console import command_console, detail, spinner
 from edopro_hd_downloader.main import main
 from edopro_hd_downloader.tracker import open_manifest
 from edopro_hd_downloader.web_access.downloader import DownloadResult, Outcome
@@ -100,6 +101,31 @@ class CliTest(unittest.TestCase):
         self.assertIn("test batch.\n\nDownload batch: 1/2 handled", output)
         self.assertIn("0 failed.\n\nDownload batch finished", output)
         self.assertIn("0 failed\n\nProcessing prerelease artwork...", output)
+
+    def test_live_counter_does_not_replace_regular_terminal_messages(self):
+        class Terminal(StringIO):
+            saw_counter = Event()
+
+            def isatty(self):
+                return True
+
+            def write(self, text):
+                result = super().write(text)
+                if "0/2  Downloading artwork" in text:
+                    self.saw_counter.set()
+                return result
+
+        terminal = Terminal()
+        with redirect_stdout(terminal), command_console("/all"):
+            print("Download batch started.")
+            with spinner(lambda: "0/2  Downloading artwork"):
+                self.assertTrue(terminal.saw_counter.wait(3))
+                print("Missing image: test.jpg")
+            print("Download batch finished.")
+        output = terminal.getvalue()
+        self.assertIn("Download batch started.\n", output)
+        self.assertIn("Missing image: test.jpg\n", output)
+        self.assertTrue(output.endswith("Download batch finished.\n"))
 
     def test_help_aliases_print_the_same_manual(self):
         _, help_output = self.run_cli("/help")

@@ -7,6 +7,7 @@ from time import time
 
 import requests
 
+from edopro_hd_downloader.console import progress_iter
 from edopro_hd_downloader.card_identity import is_rush_id, is_rush_record
 from edopro_hd_downloader.commands.typing import DownloadCard, DownloaderCommand
 from edopro_hd_downloader.commands.utils import get_args
@@ -70,7 +71,7 @@ def lookup_unknown(db, ids, catalogue_names):
         db.execute("DELETE FROM art_lookups WHERE version != ?", (version,))
     cached = {row["id"]: json.loads(row["record"]) for row in db.execute("SELECT * FROM art_lookups")}
     deferred = set()
-    for group in batched(sorted(ids - cached.keys()), 50):
+    for group in progress_iter(list(batched(sorted(ids - cached.keys()), 50)), "Looking up alternate artwork batches"):
         try:
             records = fetch_cards({"id": ",".join(map(str, group))})
         except (ValueError, KeyError, requests.RequestException) as error:

@@ -1,5 +1,4 @@
 from collections import Counter
-from contextlib import nullcontext
 from time import monotonic
 
 from edopro_hd_downloader.console import activity_label, is_silent, spinner, write
@@ -32,7 +31,7 @@ def report_downloads(results, total, label):
     counts = Counter()
     completed = 0
     action = activity_label("Checking queued images" if label == "Sync image checks" else "Downloading artwork")
-    animation = spinner(lambda: f"{completed:,}/{total:,}  {action}") if compact else nullcontext()
+    animation = spinner(lambda: f"{completed:,}/{total:,}  {action}")
     try:
         with animation:
             for result in results:

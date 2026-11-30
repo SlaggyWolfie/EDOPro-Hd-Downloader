@@ -54,6 +54,8 @@ For an existing image, the downloader uses its ETag or Last-Modified header when
 
 ## Download progress
 
+Interactive terminals show a live counter for known batches and elapsed time while a command waits for work with no known total. Regular logs stay visible. Redirected output contains the regular plain-text messages.
+
 Download and sync batches report the number of image entries handled and print a final breakdown with elapsed time. Saved and replaced images received new file contents. Cached images already matched the local manifest. Checked and unchanged images were revalidated without changing the file. The summary separates unavailable images, recently unavailable URLs, Rush Duel entries, duplicate destinations, and other failures. A paused batch reports a partial total.
 
 ## Download pacing

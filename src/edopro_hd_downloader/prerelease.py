@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 
 import requests
 
+from edopro_hd_downloader.console import progress_iter
 from edopro_hd_downloader.card_identity import is_rush_id
 from edopro_hd_downloader.commands.typing import DownloadCard
 from edopro_hd_downloader.console import detail
@@ -131,7 +132,7 @@ def resolve_prerelease_batch(db, cards):
     sources = {}
     missing = superseded = refreshed = unchanged = failed = 0
     with db:
-        for card in cards:
+        for card in progress_iter(cards, "Resolving prerelease artwork"):
             entries = prerelease.get(card.card_id)
             if entries is None:
                 candidates.append(card)
