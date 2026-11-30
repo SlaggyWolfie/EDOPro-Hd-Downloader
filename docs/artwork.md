@@ -35,7 +35,7 @@ Where `/purge preview` identifies usable released artwork, `/prerelease` refresh
 
 Use `/errata` to scan local EDOPro databases for entries marked `(Pre-Errata)` or `(GOAT)`, or `/errata 17412731 96782896` to target Elder Entity Norden and Mind Master. The verified scans are from `CT12-EN003` and `TDGS-EN016` respectively. For Summoner of Illusions (GOAT), `/errata 504700184` installs the verified `LON-063` scan. Images are saved as JPEGs under the EDOPro pre-errata IDs in `pics/`.
 
-The downloader uses a list of reviewed scans and checks each file's checksum before installing it. Existing verified copies are reused. Other entries are skipped until a scan is verified. Normal runs fetch the scan URLs directly, with one image request per second at most and a contact link in the user agent. [Yugipedia API policy](https://yugipedia.com/wiki/Yugipedia:API)
+The downloader uses a list of reviewed scans and checks each file's checksum before installing it. Existing verified copies are reused. For unverified entries, the downloader searches Yugipedia galleries and lists candidate files when you specify an ID. It gives a YGOPRODeck link using the official base passcode when it cannot find gallery images. Gallery results are cached for 30 days. Gallery and image requests share a one-request-per-second limit and send a contact link in the user agent. [Yugipedia API policy](https://yugipedia.com/wiki/Yugipedia:API)
 
 ## Obsolete prerelease images
 
