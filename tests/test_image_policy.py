@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 from threading import Barrier
 from types import SimpleNamespace
 import unittest
+import warnings
 from unittest.mock import patch
 
 from PIL import Image
@@ -24,7 +25,7 @@ from edopro_hd_downloader.sync import normalize
 from edopro_hd_downloader.tracker import open_manifest
 from edopro_hd_downloader.web_access.downloader import DownloadResult, Outcome, UnavailableImage, download_batch
 from edopro_hd_downloader.web_access.placeholders import CARD_BACKS, is_card_back
-from edopro_hd_downloader.web_access.yugipedia import find_card_scan
+from edopro_hd_downloader.web_access.yugipedia import card_scan, find_card_scan
 from edopro_hd_downloader.web_access.ygoprodeck_api import _get_ids_from_response
 
 
@@ -140,6 +141,18 @@ class ImagePolicyTest(unittest.TestCase):
         ):
             self.assertEqual(find_card_scan(db, "Example"), (japanese_url, artwork))
             self.assertEqual([call.args[0] for call in request.call_args_list], [english_url, japanese_url])
+
+    def test_transparent_palette_scan_converts_without_warnings(self):
+        image = Image.new("P", (480, 700), 1)
+        image.putpalette([255, 0, 0, 0, 0, 255] + [0] * 762)
+        output = BytesIO()
+        image.save(output, format="PNG", transparency=bytes((0, 128)))
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", UserWarning)
+            data = card_scan(output.getvalue())
+        with Image.open(BytesIO(data)) as scan:
+            self.assertEqual(scan.format, "JPEG")
+            self.assertEqual(scan.size, (480, 700))
 
     def test_alias_matcher_accepts_same_illustration_and_rejects_base(self):
         from edopro_hd_downloader.alias_art import alias_artwork_matcher

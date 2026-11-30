@@ -2,6 +2,10 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.5.6
+
+- Handle palette transparency explicitly when converting artwork for matching or JPEG output.
+
 ## 3.5.5
 
 - Use existing EDOPro alias mappings and stock illustrations to verify Yugipedia scans from the parent card page or gallery when YGOPRODeck has no exact artwork match.

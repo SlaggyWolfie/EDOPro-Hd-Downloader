@@ -3,6 +3,8 @@ from io import BytesIO
 
 from PIL import Image
 
+from edopro_hd_downloader.web_access.image_colors import to_rgb
+
 # Coarse color signatures derived from the three YGOPRODeck card-back variants.
 # These recognize resized or recompressed copies without relying on byte hashes.
 CARD_BACKS = tuple(bytes.fromhex(value) for value in (
@@ -18,7 +20,7 @@ def is_card_back(data):
             if image.height <= image.width or not 0.62 < image.width / image.height < 0.78:
                 return False
             image.draft("RGB", (48, 72))
-            thumbnail = image.convert("RGB").resize((6, 9), Image.Resampling.BOX).tobytes()
+            thumbnail = to_rgb(image).resize((6, 9), Image.Resampling.BOX).tobytes()
     except (OSError, ValueError, Image.DecompressionBombError):
         return False
     return any(

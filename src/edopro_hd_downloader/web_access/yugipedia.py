@@ -8,6 +8,8 @@ from urllib.parse import urlsplit
 from PIL import Image
 import requests
 
+from edopro_hd_downloader.web_access.image_colors import to_rgb
+
 from edopro_hd_downloader.console import progress_iter
 from edopro_hd_downloader.constants import DOWNLOADER_VERSION
 from edopro_hd_downloader.web_access.placeholders import is_card_back
@@ -153,7 +155,7 @@ def card_scan(data, *, field=False, allow_small=False):
         if image.format == "JPEG":
             return data
         output = BytesIO()
-        image.convert("RGB").save(output, format="JPEG", quality=95, subsampling=0)
+        to_rgb(image).save(output, format="JPEG", quality=95, subsampling=0)
         return output.getvalue()
 
 

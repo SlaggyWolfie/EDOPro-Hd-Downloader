@@ -3,6 +3,7 @@ from io import BytesIO
 from PIL import Image, ImageChops, ImageStat
 import requests
 
+from edopro_hd_downloader.web_access.image_colors import to_rgb
 from edopro_hd_downloader.constants import EDOPRO_PICS
 from edopro_hd_downloader.web_access.placeholders import is_card_back
 from edopro_hd_downloader.web_access.request_helper import DownloadPaused, make_request
@@ -12,7 +13,7 @@ def artwork_sample(data):
     with Image.open(BytesIO(data)) as image:
         width, height = image.size
         # Sample the illustration, away from printing text, frame and foil borders.
-        return image.convert("RGB").crop((
+        return to_rgb(image).crop((
             round(width * 0.19), round(height * 0.24),
             round(width * 0.81), round(height * 0.59),
         )).resize((32, 32), Image.Resampling.LANCZOS)

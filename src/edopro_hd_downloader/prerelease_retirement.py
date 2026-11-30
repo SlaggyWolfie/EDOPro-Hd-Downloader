@@ -7,6 +7,7 @@ import sqlite3
 
 from PIL import Image
 
+from edopro_hd_downloader.web_access.image_colors import to_rgb
 from edopro_hd_downloader.card_identity import install_databases, is_tbr_id
 from edopro_hd_downloader.commands.typing import DownloadCard
 from edopro_hd_downloader.tracker import image_path
@@ -129,7 +130,7 @@ def refresh_prerelease_image(db, old, released):
             encoded = BytesIO()
             options = {}
             if output_format == "JPEG":
-                image = image.convert("RGB")
+                image = to_rgb(image)
                 options = {"quality": 95, "subsampling": 0}
             elif output_format == "WEBP":
                 options = {"lossless": True}

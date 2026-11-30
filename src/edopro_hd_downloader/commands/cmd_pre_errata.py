@@ -14,6 +14,7 @@ from urllib.parse import quote, unquote, urlsplit
 from PIL import Image, UnidentifiedImageError
 import requests
 
+from edopro_hd_downloader.web_access.image_colors import to_rgb
 from edopro_hd_downloader.console import progress_iter
 from edopro_hd_downloader.card_identity import card_page, install_databases, is_tbr_id
 from edopro_hd_downloader.commands.typing import DownloaderCommand
@@ -76,7 +77,7 @@ def fetch_scan(db, path, source, expected_digest=None):
         if image.format != target:
             output = BytesIO()
             if target == "JPEG":
-                image.convert("RGB").save(output, format="JPEG", quality=95, subsampling=0)
+                to_rgb(image).save(output, format="JPEG", quality=95, subsampling=0)
             else:
                 image.save(output, format="PNG")
             data = output.getvalue()
