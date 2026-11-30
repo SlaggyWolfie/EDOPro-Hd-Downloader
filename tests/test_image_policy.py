@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import sqlite3
 from tempfile import TemporaryDirectory
+from threading import Barrier
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -104,6 +105,22 @@ class ImagePolicyTest(unittest.TestCase):
         self.assertEqual(ranked_printings([old, latest, foil], goat=False,
                                         dates={"LON": 10, "DB2": 20, "RA03": 30}),
                          [latest, old, foil])
+
+    def test_twenty_image_transfers_can_overlap(self):
+        started = Barrier(20)
+
+        def transfer(_job):
+            started.wait(timeout=3)
+            return self.front, None, None
+
+        cards = [DownloadCard(code, False) for code in range(1000, 1020)]
+        with (
+            closing(open_manifest()) as db,
+            patch("edopro_hd_downloader.web_access.downloader.transfer_image", side_effect=transfer),
+        ):
+            results = list(download_batch(db, cards))
+        self.assertEqual(len(results), 20)
+        self.assertTrue(all(result.outcome is Outcome.SAVED for result in results))
 
     def test_missing_primary_image_is_saved_from_yugipedia_and_cached(self):
         card = DownloadCard(77, False)

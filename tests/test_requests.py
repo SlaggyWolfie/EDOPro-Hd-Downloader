@@ -56,7 +56,7 @@ class CardLookupResponseTest(unittest.TestCase):
             self.assertEqual(deferred, set(range(1, 51)))
             self.assertEqual([row["id"] for row in db.execute("SELECT id FROM art_lookups")], [51])
 
-    def test_api_gate_limits_rolling_starts_separately_from_images(self):
+    def test_ygoprodeck_gates_limit_rolling_starts_separately(self):
         now = 0.0
 
         def sleep(delay):
@@ -65,6 +65,7 @@ class CardLookupResponseTest(unittest.TestCase):
 
         with (
             patch.object(request_helper, "API_STARTS", deque(maxlen=20)),
+            patch.object(request_helper, "YGOPRODECK_IMAGE_STARTS", deque(maxlen=20)),
             patch.object(request_helper, "LAST_REQUEST", {}),
             patch.object(request_helper, "PAUSED_UNTIL", {}),
             patch.object(request_helper, "monotonic", side_effect=lambda: now),
@@ -76,7 +77,41 @@ class CardLookupResponseTest(unittest.TestCase):
                 starts.append(now)
             self.assertAlmostEqual(starts[1] - starts[0], 0.05)
             self.assertTrue(all(b - a >= 1 - 1e-12 for a, b in zip(starts, starts[20:])))
-            request_helper.wait_for_request_slot(image=True)
             first_image = now
-            request_helper.wait_for_request_slot(image=True)
-            self.assertAlmostEqual(now - first_image, 1)
+            image_starts = []
+            for _ in range(41):
+                request_helper.wait_for_request_slot(image=True, url="https://images.ygoprodeck.com/images/cards/1.jpg")
+                image_starts.append(now)
+            self.assertEqual(image_starts[0], first_image)
+            self.assertAlmostEqual(image_starts[1] - image_starts[0], 0.05)
+            self.assertTrue(all(b - a >= 1 - 1e-12 for a, b in zip(image_starts, image_starts[20:])))
+
+            first_other = now
+            request_helper.wait_for_request_slot(image=True, url="https://img.yugipedia.com/test.jpg")
+            self.assertEqual(now, first_other)
+            request_helper.wait_for_request_slot(image=True, url="https://pics.projectignis.org:2096/pics/test.jpg")
+            self.assertAlmostEqual(now - first_other, 1)
+
+
+    def test_ygoprodeck_image_cooldown_does_not_pause_other_gates(self):
+        image_url = "https://images.ygoprodeck.com/images/cards/1.jpg"
+        response = requests.Response()
+        response.status_code = 429
+        response.raw = BytesIO()
+        response.headers["Retry-After"] = "15"
+        session = Mock()
+        session.get.return_value = response
+        with (
+            patch.object(request_helper, "session", return_value=session),
+            patch.object(request_helper, "YGOPRODECK_IMAGE_STARTS", deque(maxlen=20)),
+            patch.object(request_helper, "LAST_REQUEST", {}),
+            patch.object(request_helper, "PAUSED_UNTIL", {}),
+        ):
+            with self.assertRaisesRegex(request_helper.DownloadPaused, "Retry in 15 seconds"):
+                request_helper.make_request(image_url, image=True)
+            with self.assertRaises(request_helper.DownloadPaused):
+                request_helper.wait_for_request_slot(image=True, url=image_url)
+            self.assertEqual(request_helper.wait_for_request_slot(image=False), "api")
+            self.assertEqual(request_helper.wait_for_request_slot(
+                image=True, url="https://img.yugipedia.com/test.jpg",
+            ), "image")

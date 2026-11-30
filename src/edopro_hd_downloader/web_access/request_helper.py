@@ -3,15 +3,17 @@ from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from threading import Lock, local
 from time import monotonic, sleep
+from urllib.parse import urlsplit
 
 import requests
 
 from edopro_hd_downloader.constants import REQUEST_HEADERS
 
 THREAD = local()
-GATES = {"image": Lock(), "api": Lock()}
+GATES = {bucket: Lock() for bucket in ("image", "ygoprodeck_image", "api")}
 LAST_REQUEST = {}
 API_STARTS = deque(maxlen=20)
+YGOPRODECK_IMAGE_STARTS = deque(maxlen=20)
 PAUSED_UNTIL = {}
 
 
@@ -39,9 +41,14 @@ def retry_delay(value):
     return 3600
 
 
-def wait_for_request_slot(image):
-    bucket = "image" if image else "api"
-    interval = 1 if image else 1 / API_STARTS.maxlen
+def wait_for_request_slot(image, url=""):
+    if not image:
+        bucket, starts = "api", API_STARTS
+    elif urlsplit(url).hostname == "images.ygoprodeck.com":
+        bucket, starts = "ygoprodeck_image", YGOPRODECK_IMAGE_STARTS
+    else:
+        bucket, starts = "image", None
+    interval = 1 / starts.maxlen if starts is not None else 1
     while True:
         with GATES[bucket]:
             now = monotonic()
@@ -49,19 +56,19 @@ def wait_for_request_slot(image):
             if remaining > 0:
                 raise DownloadPaused(f"Try again in {int(remaining) + 1} seconds.")
             wait = LAST_REQUEST.get(bucket, float("-inf")) + interval - now
-            if not image and len(API_STARTS) == API_STARTS.maxlen:
-                wait = max(wait, API_STARTS[0] + 1 - now)
+            if starts is not None and len(starts) == starts.maxlen:
+                wait = max(wait, starts[0] + 1 - now)
             if wait <= 0:
                 LAST_REQUEST[bucket] = now
-                if not image:
-                    API_STARTS.append(now)
+                if starts is not None:
+                    starts.append(now)
                 return bucket
         sleep(wait)
 
 
 def make_request(url, params=None, *, headers=None, image=False):
     client = session()
-    bucket = wait_for_request_slot(image)
+    bucket = wait_for_request_slot(image, url)
     # Check the status as soon as headers arrive, even if a body is slow.
     with client.get(
         url, params=params, headers=headers, timeout=(5, 30), allow_redirects=False, stream=True

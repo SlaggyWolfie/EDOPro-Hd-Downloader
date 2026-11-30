@@ -2,6 +2,10 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.5.2
+
+- Raised the experimental YGOPRODeck image rate to 20 starts per rolling second with up to 32 overlapping transfer jobs. Card data and other image hosts retain separate pacing and cooldowns.
+
 ## 3.5.1
 
 - Parallelized independent YGOPRODeck alternate-art lookups with up to eight workers under a shared 20-request-per-second card-data limit.

@@ -21,7 +21,7 @@ from edopro_hd_downloader.web_access.placeholders import is_card_back
 from edopro_hd_downloader.web_access.request_helper import DownloadPaused, make_request
 from edopro_hd_downloader.web_access.yugipedia import find_card_scan
 
-IMAGE_WORKERS = 4
+IMAGE_WORKERS = 32
 IMAGE_ERRORS = (OSError, ValueError, requests.RequestException)
 
 
