@@ -72,18 +72,21 @@ class PurgeTest(unittest.TestCase):
             )) as request,
             redirect_stdout(StringIO()) as log,
         ):
-            purge("/purge preview")
-            self.assertIn("EDOPro image, replaced by pics/11.jpg", log.getvalue())
+            purge("/purge")
+            self.assertTrue(ordinary_stock.is_file())
+            self.assertNotIn("other stock EDOPro image files", log.getvalue())
+            self.assertFalse(any(call.args[0].endswith("/99.jpg") for call in request.call_args_list))
+            purge("/purgeheavy preview", heavy=True)
+            self.assertIn("EDOPro source, replacement pics/11.jpg", log.getvalue())
             self.assertIn("custom or unverified source. Skipped.", log.getvalue())
-            self.assertIn("YGOPRODeck image, replaced by pics/13.jpg", log.getvalue())
-            self.assertIn("Yugipedia image, replaced by pics/14.jpg", log.getvalue())
+            self.assertIn("YGOPRODeck source, replacement pics/13.jpg", log.getvalue())
+            self.assertIn("Yugipedia source, replacement pics/14.jpg", log.getvalue())
             self.assertIn("Would remove 1 other stock EDOPro image files.", log.getvalue())
             self.assertIn("Checking local image hashes", log.getvalue())
             self.assertIn("Caching stock EDOPro hashes", log.getvalue())
             self.assertIn("Checking artwork sources", log.getvalue())
             self.assertTrue(ordinary_stock.is_file())
-            self.assertTrue(Path(f"pics/{stock}.jpg").exists())
-            purge("/purge")
+            purge("/purgeheavy", heavy=True)
             custom_url = f"https://pics.projectignis.org:2096/pics/{custom}.jpg"
             self.assertEqual(sum(call.args[0] == custom_url for call in request.call_args_list), 1)
         self.assertFalse(Path(f"pics/{stock}.jpg").exists())

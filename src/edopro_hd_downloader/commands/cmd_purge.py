@@ -129,10 +129,11 @@ def purge_candidates(catalogue, today, *, selected=()):
                     yield old, replacement, old_id, artwork, card["name"]
 
 
-def purge(user_input):
+def purge(user_input, *, heavy=False):
     args = get_args(user_input)
     if args not in ("", "preview"):
-        print("Use /purge to remove stock EDOPro images and obsolete prerelease images, or /purge preview.")
+        command = "/purgeheavy" if heavy else "/purge"
+        print(f"Use {command} or {command} preview.")
         return []
     preview = args == "preview"
     retired = stock = skipped = 0
@@ -153,25 +154,24 @@ def purge(user_input):
                 )
             }
             selected = {row["passcode"] for row in db.execute("SELECT passcode FROM overrides")}
-            obsolete = {
-                old: (replacement, name)
-                for old, replacement, _, _, name in purge_candidates(
-                    read_catalogue(db), date.today().isoformat(), selected=selected,
-                )
-            }
-            files = [
-                (path, card_id, artwork)
-                for artwork, root in ((False, Path("pics")), (True, Path("pics/field")))
-                for card_id, paths in sorted(picture_index(root).items())
-                if card_id not in selected and not is_rush_id(card_id)
-                for path in sorted(paths)
-            ]
+            obsolete = list(purge_candidates(read_catalogue(db), date.today().isoformat(), selected=selected))
+            replacements = {old: (replacement, name) for old, replacement, _, _, name in obsolete}
+            if heavy:
+                files = [
+                    (path, card_id, artwork)
+                    for artwork, root in ((False, Path("pics")), (True, Path("pics/field")))
+                    for card_id, paths in sorted(picture_index(root).items())
+                    if card_id not in selected and not is_rush_id(card_id)
+                    for path in sorted(paths)
+                ]
+            else:
+                files = [(old, card_id, artwork) for old, _, card_id, artwork, _ in obsolete]
             classified = []
             stock_urls = set()
             messages = []
             with closing(counted(files, "Checking local image hashes")) as checks:
                 for path, card_id, artwork in checks:
-                    replacement, name = obsolete.get(path, (None, None))
+                    replacement, name = replacements.get(path, (None, None))
                     try:
                         digest = sha256(path.read_bytes()).hexdigest()
                         origin = recorded_provider(db, path, digest)
@@ -240,13 +240,18 @@ def purge(user_input):
         print(f"Purge could not finish: {error}")
     action = "Would remove" if preview else "Removed"
     print(f"{action} {retired} obsolete prerelease image files.")
-    print(f"{action} {stock} other stock EDOPro image files.")
+    if heavy:
+        print(f"{action} {stock} other stock EDOPro image files.")
     if skipped:
         print(f"Skipped {skipped} custom or unverified image files.")
     return []
 
 
 COMMAND_PURGE = DownloaderCommand(
-    "purge", "deletes stock EDOPro images and obsolete prerelease images, or lists them in preview mode",
+    "purge", "deletes obsolete prerelease images with usable replacements, or previews them",
     purge, "purge [preview]",
+)
+COMMAND_PURGEHEAVY = DownloaderCommand(
+    "purgeheavy", "also scans for and removes stock EDOPro images, or previews them",
+    lambda user_input: purge(user_input, heavy=True), "purgeheavy [preview]",
 )
