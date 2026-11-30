@@ -1,24 +1,63 @@
 from contextlib import closing
 from hashlib import sha256
+from io import BytesIO
 from pathlib import Path
 import sqlite3
 
+from PIL import Image
 import requests
 
 from edopro_hd_downloader.card_identity import install_databases
 from edopro_hd_downloader.commands.typing import DownloaderCommand
 from edopro_hd_downloader.commands.utils import get_args
-from edopro_hd_downloader.constants import IMAGES_BASE_URL
-from edopro_hd_downloader.tracker import open_manifest
-from edopro_hd_downloader.web_access.downloader import fetch_image
+from edopro_hd_downloader.constants import DOWNLOADER_VERSION
+from edopro_hd_downloader.tracker import image_record, open_manifest
+from edopro_hd_downloader.web_access.downloader import ImageRequest, UnavailableImage, check_jpeg, save_image
+from edopro_hd_downloader.web_access.placeholders import is_card_back
+from edopro_hd_downloader.web_access.request_helper import make_request
 
 
-# These YGOPRODeck renders were checked against the EDOPro pre-errata text.
-# The image provider can update a render in place, so pin the reviewed bytes.
-VERIFIED_IMAGES = {
-    (17412731, 17412721): "902ef8c07f82125569238d1ad1ad605f1be987a4af864965cd29935152b829d1",
-    (96782896, 96782886): "fe392eb43f6380edef49c870ab02c73a717af697e4ef457132f5c0844b416c9b",
+YUGIPEDIA_HEADERS = {
+    "User-Agent": f"EDOPro-HD-Downloader-Silly/{DOWNLOADER_VERSION} "
+                  "(https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/issues)",
 }
+
+# Verified against the historical effects in EDOPro. Pin the original file
+# bytes in case Yugipedia replaces a scan under the same filename.
+VERIFIED_IMAGES = {
+    (17412731, 17412721): (
+        "https://img.yugipedia.com/f/f1/ElderEntityNorden-CT12-EN-SR-LE.png",
+        "ab5a403ca9c85f63ce13d67a7d035a84c5c0edaf6f31eb46b881b794f43e2a7f",
+    ),
+    (96782896, 96782886): (
+        "https://img.yugipedia.com/e/ef/MindMaster-TDGS-EN-R-1E.jpg",
+        "5e57ae0c125eff62643f927916ea0b16076b4e2c9848e354d27be3ff21084dec",
+    ),
+}
+
+
+def fetch_verified_scan(db, path, source, expected_digest):
+    previous = image_record(db, path)
+    local_digest = sha256(path.read_bytes()).hexdigest() if path.is_file() else None
+    if previous and previous["url"] == source and local_digest and previous["digest"] == local_digest:
+        return False
+
+    # Image requests use the shared one-per-second gate and server backoff.
+    response = make_request(source, headers=YUGIPEDIA_HEADERS, image=True)
+    data = response.content
+    if sha256(data).hexdigest() != expected_digest:
+        raise UnavailableImage("The Yugipedia scan changed since verification. Skipped.")
+    if is_card_back(data):
+        raise UnavailableImage("Card-back placeholder. Skipped.")
+    with Image.open(BytesIO(data)) as image:
+        if image.format == "PNG":
+            output = BytesIO()
+            image.convert("RGB").save(output, format="JPEG", quality=95, subsampling=0)
+            data = output.getvalue()
+    check_jpeg(data)
+    with db:
+        save_image(db, ImageRequest(path, source, local_digest, {}), (data, None, None))
+    return True
 
 
 def read_pre_errata_cards():
@@ -63,24 +102,20 @@ def run_pre_errata(user_input):
             alias, name = next(iter(entries))
             path = Path("pics") / f"{code}.jpg"
             label = f"{path.as_posix()} - {name} (ID {code})"
-            digest = VERIFIED_IMAGES.get((code, alias))
-            if digest is None:
+            verified = VERIFIED_IMAGES.get((code, alias))
+            if verified is None:
                 unverified += 1
                 if args:
                     print(f"{label} - no verified pre-errata image.")
                 continue
             try:
-                if path.is_file() and sha256(path.read_bytes()).hexdigest() == digest:
+                source, digest = verified
+                if fetch_verified_scan(db, path, source, digest):
+                    saved += 1
+                    print(f"{label} - installed verified Yugipedia scan. {source}")
+                else:
                     current += 1
-                    print(f"{label} - verified image already present.")
-                    continue
-                with db:
-                    fetch_image(
-                        db, path, f"{IMAGES_BASE_URL}/{alias}.jpg",
-                        force=True, expected_sha256=digest,
-                    )
-                saved += 1
-                print(f"{label} - installed verified pre-errata image.")
+                    print(f"{label} - verified Yugipedia scan already present.")
             except (OSError, ValueError, requests.RequestException) as error:
                 failed += 1
                 print(f"{label} - {error}")

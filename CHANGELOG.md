@@ -2,6 +2,10 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.4.7
+
+- Switched `/errata` to verified Yugipedia printing scans, using the shared image pacing, a descriptive user agent, and the local image cache.
+
 ## 3.4.6
 
 - Renamed `/pre-errata` to `/errata`.

@@ -164,18 +164,12 @@ def save_image(db, job, result):
     return digest != job.digest
 
 
-def fetch_image(db, path, source, *, refresh=False, force=False, expected_sha256=None):
+def fetch_image(db, path, source, *, refresh=False, force=False):
     card_id = int(path.stem)
     if is_rush_id(card_id):
         raise ValueError(f"{path.as_posix()} - {card_name(db, card_id)} (ID {card_id}) - Rush Duel skipped.")
     job = prepare_image(db, path, source, card_id, refresh=refresh, force=force)
-    if not isinstance(job, ImageRequest):
-        return False
-    result = transfer_image(job)
-    if expected_sha256 is not None and result is not None:
-        if sha256(result[0]).hexdigest() != expected_sha256:
-            raise UnavailableImage("The source image changed since verification. Skipped.")
-    return save_image(db, job, result)
+    return isinstance(job, ImageRequest) and save_image(db, job, transfer_image(job))
 
 
 def card_request(db, card, *, source=None, refresh=False):

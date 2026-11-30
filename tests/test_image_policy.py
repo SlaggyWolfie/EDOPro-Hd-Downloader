@@ -72,8 +72,8 @@ class ImagePolicyTest(unittest.TestCase):
         command_module = "edopro_hd_downloader.commands.cmd_pre_errata"
         with (
             patch(f"{command_module}.read_pre_errata_cards", return_value={77: {(76, "Test (Pre-Errata)")}}),
-            patch(f"{command_module}.VERIFIED_IMAGES", {(77, 76): sha256(old).hexdigest()}),
-            patch("edopro_hd_downloader.web_access.downloader.make_request", return_value=response) as request,
+            patch(f"{command_module}.VERIFIED_IMAGES", {(77, 76): ("https://img.yugipedia.com/test.jpg", sha256(old).hexdigest())}),
+            patch(f"{command_module}.make_request", return_value=response) as request,
             redirect_stdout(StringIO()) as log,
         ):
             # Start with a valid local image other than the reviewed render.
@@ -87,6 +87,8 @@ class ImagePolicyTest(unittest.TestCase):
             self.assertEqual(path.read_bytes(), old)
             run_pre_errata("/errata 77")
             self.assertEqual(request.call_count, 2)
+            self.assertTrue(request.call_args.kwargs["image"])
+            self.assertIn("github.com/SlaggyWolfie", request.call_args.kwargs["headers"]["User-Agent"])
 
     def test_audit_removes_only_placeholders_and_records_them_as_missing(self):
         Path("pics/77.jpg").write_bytes(self.placeholder)
