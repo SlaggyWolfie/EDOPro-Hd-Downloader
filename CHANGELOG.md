@@ -2,6 +2,10 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.4.15
+
+- Added semicolon chaining for commands and deck names entered at the CLI prompt.
+
 ## 3.4.14
 
 - Added a live terminal status line to commands. Download and artwork batches show their counters, and commands without a known total show elapsed time. Regular logs stay visible.

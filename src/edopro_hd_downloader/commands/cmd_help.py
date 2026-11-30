@@ -12,6 +12,7 @@ def show_help(_: str) -> CommandReturn:
 
     print("""
 Examples
+  /sync; /errata                  run commands in sequence
   /silent /all                    show compact progress for bulk setup
   /altarts 1861629                 find missing Decode Talker artwork
   /sync card 1861629                revalidate Decode Talker images

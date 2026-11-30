@@ -38,6 +38,8 @@ Set `edopro_directory` if the launcher is stored elsewhere. You can use a relati
 | `/help`, `/man`, `/manual` | Show commands and examples. |
 | `/exit` | Exit. |
 
+Chain commands or deck names with `;`, for example `/sync; /silent /allbase`. Commands run left to right with their own modifiers. A command or deck that the CLI cannot find, a download pause reported by the CLI, or `/exit` stops the remaining chain. Use `\;` for a literal semicolon in a name.
+
 ## Card formats and unavailable images
 
 Regular commands exclude Rush Duel by YGOPRODeck format metadata and Project Ignis passcodes. Existing Rush Duel images stay in place. [YGOPRODeck API guide](https://ygoprodeck.com/api-guide/) · [Project Ignis passcode conventions](https://github.com/ProjectIgnis/BabelCDB#guidelines-for-passcodes)

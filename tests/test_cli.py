@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from edopro_hd_downloader.commands.typing import DownloadCard
 from edopro_hd_downloader.console import command_console, detail, spinner
-from edopro_hd_downloader.main import main
+from edopro_hd_downloader.main import command_chain, main
 from edopro_hd_downloader.tracker import open_manifest
 from edopro_hd_downloader.web_access.downloader import DownloadResult, Outcome
 from edopro_hd_downloader.web_access.request_helper import DownloadPaused
@@ -74,6 +74,21 @@ class CliTest(unittest.TestCase):
         ])
         self.assertIn("Download batch finished: 2/2 handled", output)
         self.assertIn("2 new images saved", output)
+
+    def test_chained_commands_run_in_order_with_independent_modifiers(self):
+        forced = (DownloadCard(10, False, True), DownloadCard(20, True, True))
+        normal = (DownloadCard(10, False), DownloadCard(20, True))
+        events, output = self.run_cli("/silent /force /allbase; /allbase; /exit; /allbase")
+        self.assertEqual(events, [forced, normal])
+        self.assertEqual(output.count("Image detail from test batch."), 1)
+        self.assertEqual(command_chain(r" Deck\; Variant ; ; /help "), ["Deck; Variant", "/help"])
+
+    def test_chain_stops_on_unknown_command_or_download_pause(self):
+        self.assertEqual(self.run_cli("/unknown; /allbase")[0], [])
+        base = (DownloadCard(10, False), DownloadCard(20, True))
+        events, output = self.run_cli("/allbase; /allbase", paused=True)
+        self.assertEqual(events, [base])
+        self.assertIn("Download paused.", output)
 
     def test_force_all_and_pause(self):
         base = (DownloadCard(10, False, True), DownloadCard(20, True, True))

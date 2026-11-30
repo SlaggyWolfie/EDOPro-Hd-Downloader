@@ -1,4 +1,5 @@
 from contextlib import closing
+import re
 import sys
 from traceback import print_exc
 
@@ -15,6 +16,32 @@ from edopro_hd_downloader.web_access.downloader import Outcome, download_batch
 from edopro_hd_downloader.web_access.request_helper import DownloadPaused
 
 
+def command_chain(user_input):
+    # A backslash before a semicolon keeps it in a deck name or argument.
+    return [
+        part.strip().replace(r"\;", ";")
+        for part in re.split(r"(?<!\\);", user_input)
+        if part.strip()
+    ] or [""]
+
+
+def run_command(db, user_input):
+    command = user_input.partition(" ")[0] if user_input.startswith("/") else "deck lookup"
+    with command_console(command):
+        result = handle_input(user_input)
+        if result is None:
+            print("Deck or command not found.")
+            return False
+        for cards in download_stages(result):
+            cards, sources = resolve_prerelease_batch(db, cards)
+            results = download_batch(db, cards, sources=sources)
+            for item in report_downloads(results, len(cards), "Download batch"):
+                if item.outcome is Outcome.FAILED:
+                    print_path = image_path(item.card).as_posix()
+                    detail(f"{print_path} (ID {item.card.card_id}) - {item.error}")
+    return True
+
+
 def main():
     setup_folders()
     setup_commands()
@@ -23,24 +50,15 @@ def main():
     try:
         with closing(open_manifest()) as db:
             while True:
-                user_input = input(INPUT_STRING)
-                command = user_input.partition(' ')[0] if user_input.startswith('/') else 'deck lookup'
-                try:
-                    with command_console(command):
-                        result = handle_input(user_input)
-                        if result is None:
-                            print("Deck or command not found.")
-                            continue
-                        for cards in download_stages(result):
-                            cards, sources = resolve_prerelease_batch(db, cards)
-                            results = download_batch(db, cards, sources=sources)
-                            for item in report_downloads(results, len(cards), "Download batch"):
-                                if item.outcome is Outcome.FAILED:
-                                    detail(f"{image_path(item.card).as_posix()} (ID {item.card.card_id}) - {item.error}")
-                except DownloadPaused as error:
-                    print(f"Download paused. {error}")
-                finally:
-                    print()
+                for command in command_chain(input(INPUT_STRING)):
+                    try:
+                        if not run_command(db, command):
+                            break
+                    except DownloadPaused as error:
+                        print(f"Download paused. {error}")
+                        break
+                    finally:
+                        print()
     except (EOFError, KeyboardInterrupt):
         print()
     except Exception:
