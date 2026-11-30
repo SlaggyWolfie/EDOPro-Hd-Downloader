@@ -1,15 +1,38 @@
 # Card artwork
 
+## How a download finds an image
+
+| Situation | Lookup order |
+| --- | --- |
+| Ordinary cards and Field Spells | Selected `/art` override where applicable, then YGOPRODeck, then a suitable Yugipedia scan if the primary image is unavailable. |
+| Alternate and extended art | Exact YGOPRODeck image IDs, then confirmed extended printings, then Yugipedia scans verified against stock artwork for unresolved aliases. |
+| Prerelease IDs | Usable released artwork already on disk where there is a retirement match, then YGOPRODeck ID or name matching, then Yugipedia name or Japanese set-number lookup. |
+| Historical text | Reviewed Yugipedia scans first, then ranked English printing candidates for `/errata`. |
+
+A usable YGOPRODeck image wins regardless of its language, including over an English Yugipedia scan. For ordinary Yugipedia fallback, English and Asian-English scans rank ahead of Japanese scans, then other candidates. The downloader searches both the card gallery and the main article, follows redirects, deduplicates file titles, and checks file metadata before fetching candidates. The main article can expose scans omitted from the gallery API. A missing URL or invalid scan advances the search to the next candidate.
+
+Full-card fallback screens filenames, dimensions and aspect ratio. It accepts JPEG, PNG and WebP scans and converts suitable non-JPEG scans to JPEG. Japanese scans and prerelease searches permit smaller scans than the ordinary default. Field Spell fallback instead requires a separate artwork-only file meeting the crop size and shape checks. A full-card scan for Endless Darkness can serve the card slot while its separate Field Spell crop remains unavailable.
+
+Known card backs are recognized with a coarse color signature that also works for resized or recompressed copies. A missing URL, placeholder or unusable file can be recorded as unavailable in SQLite. The CLI reports the path, name and ID where available, and includes the YGOPRODeck card-page link when the catalogue identifies the card. Ordinary runs avoid retrying the same unavailable image URL for a day; a forced refresh can retry sooner. Rush Duel and TBR IDs are excluded.
+
 ## Alternate images
 
 `/altarts` reads numeric JPEG and PNG filenames directly under `pics` and finds the corresponding cards in the cached YGOPRODeck catalogue. `/altarts 1861629` does the same for a specific card. A single card record can contain several `card_images` entries. For example, Decode Talker has images `1861629` and `1861630`. The downloader saves missing entries using their own image IDs, so the base image and its alternate can coexist.
 
 The downloader reads nearby alias relationships from local EDOPro `.cdb` files in read-only mode. For IDs it cannot resolve from the catalogue, it sends numeric passcodes in small batches to YGOPRODeck. It caches matches and misses until the catalogue version changes. Existing numeric files, including PNGs, are preserved by this command. EDOPro can offer alternate art when its own database recognizes the corresponding passcode. [YGOPRODeck API guide](https://ygoprodeck.com/api-guide/) · [Project Ignis alias conventions](https://github.com/ProjectIgnis/BabelCDB)
 
+### Matching EDOPro artwork aliases visually
+
+When a distinct alias has no exact YGOPRODeck artwork ID and no confirmed extended scan was installed, the downloader queries the parent card's Yugipedia article and gallery. It fetches the official Project Ignis images for the alias and its parent as temporary references. It compares a downsampled central illustration region so printing text and borders have less effect. A candidate must closely match the alias and be sufficiently different from the parent. Missing references, card backs and inconclusive comparisons leave the alias unresolved. Only the matching Yugipedia scan is installed in this fallback. The reference downloads stay in memory.
+
+For example, Hiita the Fire Charmer `759394` and `759395` both point to `759393` in EDOPro. The shared name alone gives no way to assign the scans. The Japanese `CH02` scan was verified for `759395`, and Decode Talker's Japanese `CCC2` scan was verified for `1861631`. The console reports an unresolved ID when it cannot verify a scan, even if the card has other images online. [Hiita scan](https://yugipedia.com/wiki/File:HiitatheFireCharmer-CH02-JP-OP.png) · [Decode Talker scan](https://yugipedia.com/wiki/File:DecodeTalker-CCC2-JP-OP.png)
+
 ## Over Frame and Extended Art
 
-`/altarts` also checks existing extended-art variant files and can install a confirmed missing variant when its base image is in `pics/` or its variant ID is requested. Pass a base or variant ID to target a card, for example `/altarts 24203749` or `/altarts 24203750`. The command looks for a same-name EDOPro alias at the base passcode plus one and verifies the extended printing against Yugipedia’s card pages and card and set galleries. It preserves a usable YGOPRODeck image already tracked for that exact variant and explicit artwork overrides. For Yugipedia scans it tries English TCG prints first, then Japanese prints. When an EDOPro alias has no exact YGOPRODeck match, Yugipedia scans can also be verified by comparing their illustrations against the stock alias and base images. Only a higher-quality Yugipedia scan that matches the alias is installed. It writes the extended image under the variant’s passcode and refreshes an existing PNG in place. The standard bulk workflow checks this after alternate artwork. [Yugipedia extended art index](https://yugipedia.com/wiki/Extended_art)
+`/altarts` also checks existing extended-art variant files and can install a confirmed missing variant when its base image is in `pics/` or its variant ID is requested. Pass a base or variant ID to target a card, for example `/altarts 24203749` or `/altarts 24203750`. The command looks for a same-name EDOPro alias at the base passcode plus one and verifies the extended printing against Yugipedia’s card pages and card and set galleries. It preserves a usable YGOPRODeck image already tracked for that exact variant and explicit artwork overrides. For Yugipedia scans it tries English TCG prints first, then Japanese prints. It writes the extended image under the variant’s passcode and refreshes an existing PNG in place. The standard bulk workflow checks this after alternate artwork. [Yugipedia extended art index](https://yugipedia.com/wiki/Extended_art)
 
+
+An `-EA` filename marker is direct evidence of extended art. The extended-art lookup can also recognize labelled printings in set galleries when the filename has no such marker. For Blue-Eyes Chaos MAXIMUM Dragon, the main article exposes both Japanese scans. The ordinary passcode is `101404027`, and the `-EA` scan belongs under the paired prerelease ID `101404127`. [Blue-Eyes Chaos MAXIMUM Dragon card page](https://yugipedia.com/wiki/Blue-Eyes_Chaos_MAXIMUM_Dragon)
 
 YGOPRODeck exposes alternate image IDs when it has them. Its API can list a printing without supplying that printing’s image or a set-code-to-image mapping. The downloader supports a local list of verified variant images. Copy `art_variants.example.json` to `art_variants.json` inside the configured downloader state directory and add entries shaped like this illustrative example:
 
@@ -32,6 +55,10 @@ Run `/prerelease` to scan local regular prerelease cards or `/prerelease <ID ...
 
 A matching YGOPRODeck card or image passcode takes priority, followed by its explicit prerelease passcode and then a unique exact match on a current or former card name. It saves the image under the local prerelease passcode so EDOPro can find it. Field Spell crops are included in `/prerelease` when available. If YGOPRODeck cannot provide a usable image, the downloader can use the Japanese set number from compatible EDOPro prerelease IDs to find the current Yugipedia card page and gallery. It tries English scans first within Yugipedia, then Japanese scans. Unmatched IDs, card backs, and other invalid responses are reported without saving a placeholder.
 
+The name lookup compares Unicode-normalized, case-insensitive names with collapsed whitespace. It uses both the current name and the beta name when YGOPRODeck supplies one. A name match must identify a single record, and a distinct alias cannot inherit its parent's scan solely through that match. An exact artwork ID takes priority over the record's primary image.
+
+When a database filename supplies a pack prefix, such as `prerelease-paso.cdb`, the downloader can derive a Japanese printing code from the local prerelease ID and resolve the Yugipedia redirect. This helps when EDOPro's temporary translation differs from the published name. A same-name entry 100 IDs below the variant in the same pack identifies the prerelease pairing. The variant lookup restricts the scan to that pack and looks for the extended marker. Two explicitly confirmed `IMPH` scans use filenames without the usual marker, so the variant lookup allows those exact files and the base lookup excludes them.
+
 Where `/purge preview` identifies usable released artwork, `/prerelease` refreshes any existing obsolete copies from that local file. When the old file is absent, the released copy is used as the reason to skip the prerelease download. The old ID stays absent. `/purge` remains the command that removes obsolete images. [YGOPRODeck API guide](https://ygoprodeck.com/api-guide/) · [Project Ignis passcode conventions](https://github.com/ProjectIgnis/BabelCDB#guidelines-for-passcodes)
 
 ## Pre-errata images
@@ -41,6 +68,12 @@ Use `/errata` to scan local EDOPro databases for entries marked `(Pre-Errata)` o
 The downloader uses a list of reviewed scans and checks each file's checksum before installing it. Existing verified copies are reused. For unverified entries, the downloader searches Yugipedia galleries and lists candidate files when you specify an ID. It gives a YGOPRODeck link using the official base passcode when it cannot find gallery images. English printing candidates are ranked Common, Rare, Super Rare, then Ultra Rare. GOAT entries can install a scan automatically from a North American set available at SJC Indianapolis in August 2005. Set eligibility alone does not verify the printed effect. Pre-errata entries use a confirmed scan when available. Otherwise, the downloader tries English candidates ranked by rarity tier and then newest known TCG set date. Common and Rare share the first tier. An automatic selection without confirmed historical text is labeled as such. Install messages show the set code. [GOAT card pool](https://www.goatformat.com/cardpool.html)
 
 Gallery results are cached for 30 days. Gallery and image requests share a one-request-per-second limit and send a contact link in the user agent. [Yugipedia API policy](https://yugipedia.com/wiki/Yugipedia:API)
+
+## Keeping artwork current
+
+`/sync` refreshes the catalogue and queues image checks for cards whose tracked data or release timing changed. Image checks can reuse HTTP validators and compare the resulting bytes before writing. A targeted `/sync card <ID>` or `/sync set <name or code>` lets you refresh a card or printing when its localization or art changes. A server-side image replacement without a corresponding catalogue change may require that targeted check. SQLite also records successful image sources and digests, so a valid cached Yugipedia fallback can be reused.
+
+The YGOPRODeck card-data API and image CDN have separate limits. Image transfers can overlap up to 32 jobs, with at most 20 YGOPRODeck image starts in a rolling second. Yugipedia and stock reference fetches use the slower shared request gate. The downloader honors server cooldowns and caches Yugipedia page lookups to limit repeat requests.
 
 ## Obsolete prerelease images
 
