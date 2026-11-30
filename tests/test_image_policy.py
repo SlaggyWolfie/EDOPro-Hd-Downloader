@@ -124,6 +124,37 @@ class ImagePolicyTest(unittest.TestCase):
         self.assertEqual(len(results), 20)
         self.assertTrue(all(result.outcome is Outcome.SAVED for result in results))
 
+    def test_yugipedia_file_cache_refreshes_only_changed_entries(self):
+        from edopro_hd_downloader.web_access import yugipedia
+
+        changed = "File:Changed.png"
+        stable = "File:Stable.png"
+        now = 1_800_000_000
+
+        def response(*titles):
+            return {"query": {"pages": [
+                {"title": title, "imageinfo": [{
+                    "url": f"https://img.yugipedia.com/{title[5:]}", "width": 480, "height": 700,
+                }]} for title in titles
+            ]}}
+
+        with (
+            closing(open_manifest()) as db,
+            patch.object(yugipedia, "time", return_value=now),
+            patch.object(yugipedia, "make_request") as request,
+        ):
+            yugipedia.refresh_wiki_cache(db, now)
+            request.return_value.json.return_value = response(changed, stable)
+            self.assertEqual(len(yugipedia.resolve_file_info(db, {changed, stable})), 2)
+            self.assertEqual(len(yugipedia.resolve_file_info(db, {changed, stable})), 2)
+            self.assertEqual(request.call_count, 1)
+            request.return_value.json.return_value = {"query": {"recentchanges": [{"title": changed}]}}
+            yugipedia.refresh_wiki_cache(db, now + 86400)
+            self.assertEqual(request.call_args.kwargs["params"]["list"], "recentchanges")
+            request.return_value.json.return_value = response(changed)
+            self.assertEqual(len(yugipedia.resolve_file_info(db, {changed, stable})), 2)
+            self.assertEqual(request.call_args.kwargs["params"]["titles"], changed)
+
     def test_yugipedia_tries_japanese_after_unavailable_english(self):
         en, jp = "File:Example-SET-EN-R.jpg", "File:Example-SET-JP-R.jpg"
         english_url, japanese_url = "https://img.yugipedia.com/en.jpg", "https://img.yugipedia.com/jp.jpg"
@@ -187,7 +218,7 @@ class ImagePolicyTest(unittest.TestCase):
         with (
             closing(open_manifest()) as db,
             patch(f"{module}.look_up_galleries", return_value=pages),
-            patch(f"{module}.resolve_file_info", side_effect=lambda names: {name: files[name] for name in names}),
+            patch(f"{module}.resolve_file_info", side_effect=lambda db, names: {name: files[name] for name in names}),
             patch(f"{module}.make_request", return_value=SimpleNamespace(content=artwork)),
         ):
             self.assertEqual(find_card_scan(db, "Example"), (base_url, artwork))
@@ -243,7 +274,7 @@ class ImagePolicyTest(unittest.TestCase):
             redirect_stdout(StringIO()) as log,
         ):
             run_pre_errata("/errata 77")
-            lookup.assert_called_once_with({candidate})
+            self.assertEqual(lookup.call_args.args[1], {candidate})
             self.assertEqual([call.args[0] for call in request.call_args_list], [old, source])
             self.assertEqual(Path("pics/77.jpg").read_bytes(), self.front)
             self.assertIn("1 installed, 0 already present, 0 unverified, 0 failed", log.getvalue())

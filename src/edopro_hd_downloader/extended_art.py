@@ -18,7 +18,8 @@ from edopro_hd_downloader.prerelease_retirement import picture_index
 from edopro_hd_downloader.tracker import image_record, open_manifest
 from edopro_hd_downloader.web_access.request_helper import make_request
 from edopro_hd_downloader.web_access.yugipedia import (
-    EXTENDED_FILE, GALLERY_CACHE_SECONDS, YUGIPEDIA_API, YUGIPEDIA_HEADERS, look_up_galleries, resolve_file_info,
+    EXTENDED_FILE, GALLERY_CACHE_SECONDS, YUGIPEDIA_API, YUGIPEDIA_HEADERS, look_up_galleries, refresh_wiki_cache,
+    resolve_file_info,
 )
 
 
@@ -59,9 +60,10 @@ def local_variants(installed, selected, requested):
 
 
 def wiki_content(db, title, *, prop):
+    now = int(time())
+    refresh_wiki_cache(db, now)
     key = f"overframe:{prop}:{title}"
     row = db.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
-    now = int(time())
     if row:
         checked, content = json.loads(row["value"])
         if now - checked < GALLERY_CACHE_SECONDS:
@@ -163,7 +165,7 @@ def download_extended_art(requested):
                     if source.startswith("https://img.yugipedia.com/") and filename in files:
                         urls[filename] = source
                 pending.update(files)
-            urls.update({file: info[0] for file, info in resolve_file_info(pending - urls.keys()).items()})
+            urls.update({file: info[0] for file, info in resolve_file_info(db, pending - urls.keys()).items()})
             for code, name in progress_iter(sorted(variants.items()), "Installing extended artwork"):
                 path = paths[code]
                 for file in candidates[code]:

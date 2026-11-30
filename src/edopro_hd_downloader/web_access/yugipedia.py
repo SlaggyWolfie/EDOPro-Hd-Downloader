@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from io import BytesIO
 from itertools import batched
 import json
@@ -64,12 +65,82 @@ def request_galleries(titles):
     return result
 
 
-def look_up_galleries(db, titles, *, announce=True):
+def prepare_wiki_cache(db):
     with db:
         db.execute("""CREATE TABLE IF NOT EXISTS errata_galleries (
             title TEXT PRIMARY KEY, checked_at INTEGER NOT NULL, result TEXT NOT NULL
         )""")
+        db.execute("""CREATE TABLE IF NOT EXISTS yugipedia_files (
+            title TEXT PRIMARY KEY, checked_at INTEGER NOT NULL, result TEXT NOT NULL
+        )""")
+
+
+def refresh_wiki_cache(db, now):
+    key = "yugipedia:recentchanges"
+    row = db.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
+    since, until, continuation, last_attempt = json.loads(row[0]) if row else (now, now, {}, 0)
+    if now - last_attempt < 86400:
+        return
+    prepare_wiki_cache(db)
+    if not row or now - since >= GALLERY_CACHE_SECONDS:
+        since, until, continuation = now, now, {}
+    elif not continuation:
+        until = now
+
+    def timestamp(value):
+        return datetime.fromtimestamp(value, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    # Commit the attempt first so an outage does not trigger a retry for every card.
+    with db:
+        db.execute("INSERT OR REPLACE INTO settings VALUES (?, ?)",
+                   (key, json.dumps((since, until, continuation, now))))
+    if since >= until:
+        return
+
+    params = {
+        "action": "query", "list": "recentchanges", "rcnamespace": "0|6|3004|3024",
+        "rcstart": timestamp(since), "rcend": timestamp(until), "rcdir": "newer",
+        "rclimit": "max", "rcprop": "title|loginfo", "maxlag": 5,
+        "format": "json", "formatversion": 2,
+    }
+    for _ in range(4):
+        try:
+            response = make_request(
+                YUGIPEDIA_API, params={**params, **continuation}, headers=YUGIPEDIA_HEADERS, image=True,
+            ).json()
+            changes = response["query"]["recentchanges"]
+        except (DownloadPaused, KeyError, ValueError, requests.RequestException):
+            return
+        titles = {change["title"] for change in changes}
+        titles.update(
+            target for change in changes
+            if (target := change.get("logparams", {}).get("target_title"))
+        )
+        continuation = response.get("continue", {})
+        if not continuation:
+            since = until
+        with db:
+            db.executemany("DELETE FROM yugipedia_files WHERE title = ?", ((title,) for title in titles))
+            changed_pages = json.dumps(sorted(title for title in titles if not title.startswith("File:")))
+            db.execute(
+                """WITH changed AS (SELECT value FROM json_each(?))
+                   DELETE FROM errata_galleries
+                   WHERE title IN changed OR json_extract(result, '$[0]') IN changed""",
+                (changed_pages,),
+            )
+            db.executemany("DELETE FROM settings WHERE key = ?", (
+                (prefix + title,) for title in titles if not title.startswith("File:")
+                for prefix in ("yugipedia-title:", "overframe:text:", "overframe:wikitext:")
+            ))
+            db.execute("UPDATE settings SET value = ? WHERE key = ?",
+                       (json.dumps((since, until, continuation, now)), key))
+        if not continuation:
+            break
+
+
+def look_up_galleries(db, titles, *, announce=True):
     now = int(time())
+    refresh_wiki_cache(db, now)
     cached = {
         title: json.loads(result) for title, result in db.execute(
             "SELECT title, result FROM errata_galleries WHERE checked_at > ?",
@@ -95,9 +166,22 @@ def look_up_galleries(db, titles, *, announce=True):
     return cached
 
 
-def resolve_file_info(files):
-    urls = {}
+def resolve_file_info(db, files):
+    files = set(files)
+    if not files:
+        return {}
+    prepare_wiki_cache(db)
+    now = int(time())
+    cached = {}
     for batch in batched(sorted(files), 25):
+        placeholders = ",".join("?" for _ in batch)
+        rows = db.execute(
+            f"SELECT title, result FROM yugipedia_files WHERE checked_at > ? AND title IN ({placeholders})",
+            (now - GALLERY_CACHE_SECONDS, *batch),
+        )
+        cached.update((title, json.loads(result)) for title, result in rows)
+    urls = {title: tuple(info) for title, info in cached.items() if info is not None}
+    for batch in batched(sorted(files - cached.keys()), 25):
         response = make_request(
             YUGIPEDIA_API, headers=YUGIPEDIA_HEADERS, image=True,
             params={
@@ -107,18 +191,26 @@ def resolve_file_info(files):
         ).json()
         if "error" in response:
             raise ValueError(response["error"]["info"])
+        found = {}
         for page in response["query"]["pages"]:
             if page.get("imageinfo"):
                 url = page["imageinfo"][0]["url"]
                 if urlsplit(url).scheme == "https" and urlsplit(url).netloc == "img.yugipedia.com":
-                    urls[page["title"]] = (url, page["imageinfo"][0].get("width", 0), page["imageinfo"][0].get("height", 0))
+                    found[page["title"]] = (url, page["imageinfo"][0].get("width", 0), page["imageinfo"][0].get("height", 0))
+        with db:
+            db.executemany(
+                "INSERT OR REPLACE INTO yugipedia_files VALUES (?, ?, ?)",
+                ((title, now, json.dumps(found.get(title))) for title in batch),
+            )
+        urls.update(found)
     return urls
 
 
 def resolve_wiki_title(db, title):
+    now = int(time())
+    refresh_wiki_cache(db, now)
     key = f"yugipedia-title:{title}"
     row = db.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
-    now = int(time())
     if row:
         checked, resolved = json.loads(row["value"])
         if now - checked < GALLERY_CACHE_SECONDS:
@@ -187,7 +279,7 @@ def find_card_scan(db, name, *, field=False, expected=None, allow_small=False,
             continue
         if filename.lower().endswith("-artwork") == field:
             matching.append(file)
-    info = resolve_file_info(matching)
+    info = resolve_file_info(db, matching)
     eligible = []
     for file, (url, width, height) in info.items():
         small = allow_small or bool(re.search(r"-JP(?:-|[.])", file))

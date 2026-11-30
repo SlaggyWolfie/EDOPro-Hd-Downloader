@@ -2,6 +2,10 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.6.1
+
+- Cache Yugipedia file metadata and use RecentChanges to expire changed artwork lookup entries ahead of their 30-day expiry.
+
 ## 3.6.0
 
 Adds verified Yugipedia artwork fallbacks for EDOPro aliases, broader prerelease matching, and concurrent YGOPRODeck downloads. The artwork guide documents the lookup order and verification checks. [Release and downloads](https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/releases/tag/3.6) · [Changes since 3.5.0](https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/compare/3.5.0...3.6)

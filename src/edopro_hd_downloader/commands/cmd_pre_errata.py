@@ -169,7 +169,7 @@ def install_printings(db, selections):
     try:
         first_files = {files[0] for _, _, files, _ in selections} - urls.keys()
         try:
-            found = resolve_file_info(first_files)
+            found = resolve_file_info(db, first_files)
             urls.update({file: found.get(file, (None,))[0] for file in first_files})
         except (ValueError, KeyError, requests.RequestException):
             # Retry individual filenames when a batched lookup fails.
@@ -180,7 +180,7 @@ def install_printings(db, selections):
             for file in files:
                 try:
                     if file not in urls:
-                        urls[file] = resolve_file_info({file}).get(file, (None,))[0]
+                        urls[file] = resolve_file_info(db, {file}).get(file, (None,))[0]
                     source = urls.get(file)
                     if not source:
                         raise UnavailableImage(f"No Yugipedia image URL for {file}.")
