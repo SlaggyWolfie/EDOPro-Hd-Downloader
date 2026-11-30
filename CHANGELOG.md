@@ -4,6 +4,8 @@ This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiM
 
 ## 3.4.11
 
+- Purge verifies artwork provenance with YGOPRODeck, Yugipedia, or EDOPro and skips custom or unverified images.
+
 - Yugipedia downloads continue through ranked candidates when an image is missing.
 
 - `/errata` installs ranked English scans for pre-errata entries. Common and Rare tie, and recent sets rank first within a rarity tier. Installation messages show the set code, with separate Pre-Errata and GOAT groups.

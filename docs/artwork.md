@@ -43,6 +43,8 @@ Gallery results are cached for 30 days. Gallery and image requests share a one-r
 
 Run `/purge preview` to list the files `/purge` would delete. The command uses YGOPRODeck's prerelease-to-release mappings for regular TCG and OCG cards. It requires a usable local image for the released passcode and checks card images and Field Spell crops separately.
 
+Before deleting a file, the downloader verifies that it matches a recorded or upstream YGOPRODeck, Yugipedia, or stock EDOPro image. Project Ignis's default image service is checked separately from user-configured mirrors. Files with custom or unverified provenance are listed and kept. [EDOPro image downloader](https://github.com/edo9300/edopro/blob/master/gframe/image_downloader.cpp)
+
 It preserves IDs used in your decks, IDs still referenced by catalogue cards or images, and local alternate or special-format IDs. Files with incomplete or ambiguous mappings stay in place. Retired files are removed from the download manifest and skipped by ordinary downloads. [Project Ignis passcode conventions](https://github.com/ProjectIgnis/BabelCDB#guidelines-for-passcodes)
 
 ## EXIF in Field Spell crops

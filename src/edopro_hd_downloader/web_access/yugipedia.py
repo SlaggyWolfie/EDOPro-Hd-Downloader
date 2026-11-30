@@ -132,7 +132,7 @@ def card_scan(data, *, field=False):
         return output.getvalue()
 
 
-def find_card_scan(db, name, *, field=False):
+def find_card_scan(db, name, *, field=False, expected=None):
     if not name or name == "name unavailable" or "|" in name or not any(char.isalnum() for char in name):
         return None
     title = "Card Gallery:" + name
@@ -164,7 +164,9 @@ def find_card_scan(db, name, *, field=False):
     for _, url, _, _ in eligible:
         try:
             response = make_request(url, headers=YUGIPEDIA_HEADERS, image=True)
-            return url, card_scan(response.content, field=field)
+            data = card_scan(response.content, field=field)
+            if expected is None or expected in (response.content, data):
+                return url, data
         except (OSError, ValueError, requests.RequestException, Image.DecompressionBombError):
             continue
     return None

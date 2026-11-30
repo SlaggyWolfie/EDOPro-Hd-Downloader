@@ -1,10 +1,12 @@
 from contextlib import closing, redirect_stdout
 from io import BytesIO, StringIO
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
 import sqlite3
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -41,6 +43,30 @@ class PurgeTest(unittest.TestCase):
         Image.new("RGB", (12, 18), "green").save(data, "JPEG")
         self.picture = data.getvalue()
 
+    def test_ignis_download_is_removed_but_unknown_art_is_kept(self):
+        stock, custom = 100101001, 100101002
+        Path(f"pics/{stock}.jpg").write_bytes(self.picture)
+        Path(f"pics/{custom}.jpg").write_bytes(self.picture + b"custom")
+        for official in (11, 12):
+            Path(f"pics/{official}.jpg").write_bytes(self.picture)
+        with closing(open_manifest()) as db, db:
+            for card in (card_record(11, stock), card_record(12, custom)):
+                db.execute("INSERT INTO catalogue VALUES (?, ?)", (card["id"], json.dumps(card)))
+        with (
+            patch("edopro_hd_downloader.commands.cmd_purge.update_catalogue"),
+            patch("edopro_hd_downloader.commands.cmd_purge.make_request",
+                  return_value=SimpleNamespace(content=self.picture)),
+            patch("edopro_hd_downloader.commands.cmd_purge.find_card_scan", return_value=None),
+            redirect_stdout(StringIO()) as log,
+        ):
+            purge("/purge preview")
+            self.assertIn("EDOPro image, replaced by pics/11.jpg", log.getvalue())
+            self.assertIn("custom or unverified source. Skipped.", log.getvalue())
+            self.assertTrue(Path(f"pics/{stock}.jpg").exists())
+            purge("/purge")
+        self.assertFalse(Path(f"pics/{stock}.jpg").exists())
+        self.assertTrue(Path(f"pics/{custom}.jpg").exists())
+
     def test_preview_and_purge_preserve_protected_or_unresolved_files(self):
         first = 100101001
         cards = [
@@ -68,8 +94,18 @@ class PurgeTest(unittest.TestCase):
                 "INSERT INTO catalogue VALUES (?, ?)",
                 ((card["id"], json.dumps(card)) for card in cards),
             )
-            db.execute("INSERT INTO images (path, url) VALUES (?, ?)", (f"pics/{first}.jpg", "example"))
-        with patch("edopro_hd_downloader.commands.cmd_purge.update_catalogue"), redirect_stdout(StringIO()) as log:
+            db.execute(
+                "INSERT INTO images (path, url, digest) VALUES (?, ?, ?)",
+                (f"pics/{first}.jpg", "https://images.ygoprodeck.com/example.jpg",
+                 sha256(self.picture).hexdigest()),
+            )
+        with (
+            patch("edopro_hd_downloader.commands.cmd_purge.update_catalogue"),
+            patch("edopro_hd_downloader.commands.cmd_purge.make_request",
+                  return_value=SimpleNamespace(content=b"unrelated")),
+            patch("edopro_hd_downloader.commands.cmd_purge.find_card_scan", return_value=None),
+            redirect_stdout(StringIO()) as log,
+        ):
             purge("/purge preview")
             self.assertIn("Would remove 1 obsolete prerelease image files.", log.getvalue())
             self.assertTrue(Path(f"pics/{first}.jpg").is_file())
