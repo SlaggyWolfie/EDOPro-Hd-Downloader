@@ -1,4 +1,5 @@
 from contextlib import closing, redirect_stdout
+from hashlib import sha256
 from io import BytesIO, StringIO
 import json
 import os
@@ -12,6 +13,7 @@ from PIL import Image
 
 from edopro_hd_downloader.commands.cmd_auditpics import audit_pictures
 from edopro_hd_downloader.commands.cmd_cleanexif import clean_crops
+from edopro_hd_downloader.commands.cmd_pre_errata import run_pre_errata
 from edopro_hd_downloader.commands.typing import DownloadCard
 from edopro_hd_downloader.sync import normalize
 from edopro_hd_downloader.tracker import open_manifest
@@ -61,6 +63,29 @@ class ImagePolicyTest(unittest.TestCase):
             self.assertTrue(Path("pics/77.jpg").is_file())
             self.assertEqual(db.execute("SELECT COUNT(*) FROM images").fetchone()[0], 1)
             self.assertEqual(db.execute("SELECT COUNT(*) FROM unavailable_images").fetchone()[0], 0)
+
+    def test_pre_errata_rejects_a_changed_render_without_overwriting(self):
+        path = Path("pics/77.jpg")
+        old = jpeg(Image.new("RGB", (120, 180), "green"))
+        response = SimpleNamespace(status_code=200, headers={}, content=self.front)
+        command_module = "edopro_hd_downloader.commands.cmd_pre_errata"
+        with (
+            patch(f"{command_module}.read_pre_errata_cards", return_value={77: {(76, "Test (Pre-Errata)")}}),
+            patch(f"{command_module}.VERIFIED_IMAGES", {(77, 76): sha256(old).hexdigest()}),
+            patch("edopro_hd_downloader.web_access.downloader.make_request", return_value=response) as request,
+            redirect_stdout(StringIO()) as log,
+        ):
+            # Start with a valid local image other than the reviewed render.
+            path.write_bytes(jpeg(Image.new("RGB", (120, 180), "red")))
+            previous = path.read_bytes()
+            run_pre_errata("/pre-errata 77")
+            self.assertEqual(path.read_bytes(), previous)
+            self.assertIn("changed since verification", log.getvalue())
+            response.content = old
+            run_pre_errata("/pre-errata 77")
+            self.assertEqual(path.read_bytes(), old)
+            run_pre_errata("/pre-errata 77")
+            self.assertEqual(request.call_count, 2)
 
     def test_audit_removes_only_placeholders_and_records_them_as_missing(self):
         Path("pics/77.jpg").write_bytes(self.placeholder)

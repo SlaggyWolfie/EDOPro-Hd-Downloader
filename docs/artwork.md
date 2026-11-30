@@ -31,6 +31,12 @@ A matching YGOPRODeck card or image passcode takes priority, followed by its exp
 
 Where `/purge preview` identifies usable released artwork, `/prerelease` refreshes any existing obsolete copies from that local file. When the old file is absent, the released copy is used as the reason to skip the prerelease download. The old ID stays absent. `/purge` remains the command that removes obsolete images. [YGOPRODeck API guide](https://ygoprodeck.com/api-guide/) · [Project Ignis passcode conventions](https://github.com/ProjectIgnis/BabelCDB#guidelines-for-passcodes)
 
+## Pre-errata images
+
+Use `/pre-errata` to scan local EDOPro databases for entries marked `(Pre-Errata)`, or `/pre-errata 17412731 96782896` to target Elder Entity Norden and Mind Master. These are the first two verified matches. Their YGOPRODeck renders show the old effects and are saved under the EDOPro pre-errata IDs in `pics/`.
+
+YGOPRODeck's public API lists alternate images and printings separately. It does not label images by erratum. The downloader checks the local alias and a known image checksum before installing each verified render. It skips other entries and any download whose bytes have changed. [YGOPRODeck API guide](https://ygoprodeck.com/api-guide/)
+
 ## Obsolete prerelease images
 
 Run `/purge preview` to list the files `/purge` would delete. The command uses YGOPRODeck's prerelease-to-release mappings for regular TCG and OCG cards. It requires a usable local image for the released passcode and checks card images and Field Spell crops separately.
