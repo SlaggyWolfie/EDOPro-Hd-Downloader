@@ -7,6 +7,7 @@ from threading import Event
 import unittest
 from unittest.mock import patch
 
+from edopro_hd_downloader.commands.cmd_clear import clear
 from edopro_hd_downloader.commands.typing import DownloadCard
 from edopro_hd_downloader.console import command_console, detail, spinner
 from edopro_hd_downloader.main import command_chain, main
@@ -97,6 +98,36 @@ class CliTest(unittest.TestCase):
         _, output = self.run_cli("/overframe", "/extendedart")
         self.assertEqual(output.count("Deck or command not found."), 2)
 
+    def test_clear_allows_all_to_initialize_sync_again(self):
+        events, output = self.run_cli("/all; /clear; /all")
+        self.assertEqual(events.count("/sync"), 2)
+        self.assertIn("Downloader database reset.", output)
+
+    def test_clear_keeps_images_and_does_not_reimport_legacy_history(self):
+        previous = Path.cwd()
+        with TemporaryDirectory() as directory:
+            os.chdir(directory)
+            try:
+                Path("pics").mkdir()
+                image = Path("pics/77.jpg")
+                image.write_bytes(b"existing image")
+                Path("hd_cards_downloader_tracker").write_text("77", encoding="utf-8")
+                with closing(open_manifest()) as already_open, already_open:
+                    already_open.execute("INSERT INTO settings VALUES ('catalogue_version', '4')")
+                    already_open.execute("INSERT INTO overrides VALUES (77, 'Example', 'sample.jpg')")
+                    already_open.execute("CREATE TABLE example_cache (value TEXT)")
+                    already_open.execute("INSERT INTO example_cache VALUES ('cached')")
+                with redirect_stdout(StringIO()):
+                    clear("/clear")
+                with closing(open_manifest()) as db:
+                    for table in ("images", "catalogue", "pending", "overrides", "example_cache"):
+                        self.assertEqual(db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0], 0)
+                    self.assertIsNone(db.execute("SELECT 1 FROM settings WHERE key = 'catalogue_version'").fetchone())
+                self.assertEqual(image.read_bytes(), b"existing image")
+                self.assertTrue(Path("hd_cards_downloader_tracker").is_file())
+            finally:
+                os.chdir(previous)
+
     def test_force_all_and_pause(self):
         base = (DownloadCard(10, False, True), DownloadCard(20, True, True))
         alternate = (DownloadCard(11, False, True),)
@@ -153,5 +184,5 @@ class CliTest(unittest.TestCase):
         _, help_output = self.run_cli("/help")
         for alias in ("/man", "/manual"):
             self.assertEqual(self.run_cli(alias)[1], help_output)
-        for command in ("/silent", "/purgeheavy [preview]", "/errata [ID ...]", "/allbase", "/allnoprerelease", "/prerelease", "/sync", "/altarts", "/art use", "/cleanexif", "/checkupdate"):
+        for command in ("/silent", "/clear", "/purgeheavy [preview]", "/errata [ID ...]", "/allbase", "/allnoprerelease", "/prerelease", "/sync", "/altarts", "/art use", "/cleanexif", "/checkupdate"):
             self.assertIn(command, help_output)

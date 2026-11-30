@@ -34,12 +34,15 @@ Set `edopro_directory` if the launcher is stored elsewhere. You can use a relati
 | `/purge`, `/purge preview` | Remove obsolete provider-sourced prerelease images with usable replacements, or list the candidates. |
 | `/purgeheavy`, `/purgeheavy preview` | Also scan card and Field Spell folders for confirmed stock EDOPro artwork. |
 | `/auditpics` | Scan local card and Field Spell images and remove recognized card backs and HTML pages saved as images. |
+| `/clear` | Reset all downloader database state. Keep image and configuration files. |
 | `/cleanexif` | Remove EXIF from existing Field Spell JPEGs. |
 | `/checkupdate` | Compare the running version with the latest published GitHub release and show its link if newer. |
 | `/help`, `/man`, `/manual` | Show commands and examples. |
 | `/exit` | Exit. |
 
 Chain commands or deck names with `;`, for example `/sync; /silent /allbase`. Commands run left to right with their own modifiers. A command or deck that the CLI cannot find, a download pause reported by the CLI, or `/exit` stops the remaining chain. Use `\;` for a literal semicolon in a name.
+
+Run `/clear` to discard catalogue and sync history, download records, cached lookups, and selected artwork overrides. The next `/sync` or `/all` initializes a new baseline. Existing files in `pics/` and `art_variants.json` stay on disk. A later download command may recheck or replace the images because their saved tracking records are gone.
 
 ## Card formats and unavailable images
 

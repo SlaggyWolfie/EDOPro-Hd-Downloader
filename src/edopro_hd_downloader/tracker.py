@@ -61,6 +61,20 @@ def open_manifest():
     return db
 
 
+def clear_manifest(db):
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        tables = db.execute(
+            "SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT GLOB 'sqlite_*'"
+        ).fetchall()
+        for row in tables:
+            name = row["name"].replace('"', '""')
+            db.execute(f'DELETE FROM "{name}"')
+        # A reset also discards imported history. Leave the legacy files alone
+        # and prevent them from repopulating the empty manifest on next open.
+        db.execute("INSERT INTO settings VALUES ('legacy_imported', '1')")
+
+
 def image_path(card):
     directory = Path("pics/field" if card.artwork else "pics")
     return directory / f"{convert_id(card.card_id)}.jpg"
