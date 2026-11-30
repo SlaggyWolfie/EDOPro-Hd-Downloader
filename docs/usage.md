@@ -27,8 +27,7 @@ Set `edopro_directory` if the launcher is stored elsewhere. You can use a relati
 | `/sync`, `/sync now` | Process due refreshes. Add `now` to check the catalogue version immediately. |
 | `/sync card <ID>` | Refresh a catalogue card by card or image ID. |
 | `/sync set <name or code>` | Refresh cards in an exact set name or printing code. |
-| `/altarts [ID ...]` | Download missing artwork for cards in `pics` or for the specified card and image IDs. |
-| `/overframe [ID ...]`, `/extendedart [ID ...]` | Refresh existing compatible EDOPro variant files with confirmed Yugipedia extended artwork. |
+| `/altarts [ID ...]` | Download missing alternate art and refresh confirmed extended art for cards in `pics` or for the specified card and image IDs. |
 | `/art list`, `/art use <set-code> <region>`, `/art reset <passcode>` | List, install, or reset a printing-specific override. |
 | `/prerelease [ID ...]` | Download artwork mapped from EDOPro's local prerelease card databases. |
 | `/errata [ID ...]` | Install verified historical images for local pre-errata and GOAT cards. |

@@ -12,8 +12,6 @@ import requests
 
 from edopro_hd_downloader.card_identity import install_databases, is_rush_id, is_tbr_id
 from edopro_hd_downloader.commands.cmd_pre_errata import fetch_scan
-from edopro_hd_downloader.commands.typing import DownloaderCommand
-from edopro_hd_downloader.commands.utils import get_args
 from edopro_hd_downloader.console import detail, progress_iter
 from edopro_hd_downloader.prerelease_retirement import picture_index
 from edopro_hd_downloader.tracker import image_record, open_manifest
@@ -32,7 +30,7 @@ def name_key(name):
     return "".join(char for char in unicodedata.normalize("NFKC", name).casefold() if char.isalnum())
 
 
-def local_variants(installed, selected):
+def local_variants(installed, selected, requested):
     variants = {}
     for path in install_databases():
         try:
@@ -49,6 +47,7 @@ def local_variants(installed, selected):
                 for code, base, name, alternate in rows:
                     if (
                         code in installed and code not in selected
+                        and (requested is None or code in requested or base in requested)
                         and not any(is_rush_id(value) or is_tbr_id(value) for value in (code, base))
                         and name_key(name) == name_key(alternate)
                     ):
@@ -114,26 +113,19 @@ def extended_files(files, marked):
     ))
 
 
-def run_overframe(user_input):
-    args = get_args(user_input).split()
-    if any(not arg.isascii() or not arg.isdecimal() or len(arg) > 9 for arg in args):
-        print("Use /overframe [ID ...] with existing EDOPro artwork passcodes.")
-        return []
+def download_extended_art(requested):
     installed = picture_index(Path("pics"))
-    requested = installed.keys() if not args else installed.keys() & {int(arg) for arg in args}
     saved = current = missing = 0
     try:
         with closing(open_manifest()) as db:
             selected = {row["passcode"] for row in db.execute("SELECT passcode FROM overrides")}
-            variants = local_variants(requested, selected)
+            variants = local_variants(installed, selected, requested)
             if not variants:
-                print("No matching installed EDOPro alternate artwork IDs.")
-                return []
+                return
             index = extended_sets(wiki_content(db, "Extended art", prop="wikitext"))
             variants = {code: name for code, name in variants.items() if name_key(name) in index}
             if not variants:
-                print("No confirmed extended artwork entries for the installed variants.")
-                return []
+                return
             paths = {
                 code: next((path for path in installed[code]
                             if path.stem == str(code) and path.suffix.lower() == ".png"),
@@ -183,12 +175,3 @@ def run_overframe(user_input):
     except (OSError, ValueError, KeyError, TypeError, sqlite3.Error, requests.RequestException) as error:
         print(f"Extended art lookup could not finish. {error}")
     print(f"Extended artwork: {saved} installed, {current} already present, {missing} unavailable.")
-    return []
-
-
-COMMAND_OVERFRAME = DownloaderCommand(
-    "overframe", "downloads extended artwork for existing EDOPro alternate IDs", run_overframe, "overframe [ID ...]",
-)
-COMMAND_EXTENDEDART = COMMAND_OVERFRAME._replace(
-    name="extendedart", shown_name="extendedart [ID ...]", help_text="same as /overframe",
-)

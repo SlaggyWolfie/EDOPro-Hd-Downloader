@@ -12,6 +12,7 @@ from edopro_hd_downloader.card_identity import is_rush_id, is_rush_record, is_tb
 from edopro_hd_downloader.commands.typing import DownloadCard, DownloaderCommand
 from edopro_hd_downloader.commands.utils import get_args
 from edopro_hd_downloader.constants import ID_CONVERSION, YGOPRODECK_CARDS_URL
+from edopro_hd_downloader.extended_art import download_extended_art
 from edopro_hd_downloader.sync import read_catalogue, update_catalogue
 from edopro_hd_downloader.tracker import image_path, image_url, mark_unavailable, open_manifest
 from edopro_hd_downloader.web_access.request_helper import make_request
@@ -159,16 +160,13 @@ def missing_alternates(db, requested, installed, aliases):
     ]
 
 
-def run_altarts(user_input):
-    args = get_args(user_input)
-    if args and any(not is_passcode(value) for value in args.split()):
-        print("Use /altarts or /altarts <card or artwork ID> [more IDs].")
-        return []
+def find_alternates(requested):
     try:
         with closing(open_manifest()) as db:
             installed = picture_ids()
-            requested = {int(value) for value in args.split()} if args else installed
-            if args:
+            if requested is None:
+                requested = installed
+            else:
                 for card_id in sorted(code for code in requested if is_rush_id(code)):
                     print(f"Skipped Rush Duel card {card_id}.")
             requested = {code for code in requested if not is_tbr_id(code)}
@@ -184,7 +182,17 @@ def run_altarts(user_input):
     return []
 
 
+def run_altarts(user_input):
+    args = get_args(user_input).split()
+    if any(not is_passcode(value) for value in args):
+        print("Use /altarts or /altarts <card or artwork ID> [more IDs].")
+        return
+    requested = {int(value) for value in args} if args else None
+    yield find_alternates(requested)
+    download_extended_art(requested)
+
+
 COMMAND_ALTARTS = DownloaderCommand(
-    "altarts", "downloads missing artwork for cards in pics or for specified passcodes", run_altarts,
+    "altarts", "downloads alternate and extended artwork for cards in pics or specified passcodes", run_altarts,
     shown_name="altarts [ID ...]",
 )

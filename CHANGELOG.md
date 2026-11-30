@@ -2,6 +2,10 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.4.19
+
+- Moved Over Frame and Extended Art downloads into `/altarts` and retired `/overframe` and `/extendedart`.
+
 ## 3.4.18
 
 - Added `/overframe` and `/extendedart` for confirmed Yugipedia extended artwork under existing EDOPro alternate passcodes. The bulk setup also runs this check after alternate artwork.

@@ -33,8 +33,8 @@ class CliTest(unittest.TestCase):
             for card in cards:
                 yield DownloadResult(card, Outcome.SAVED)
 
-        def altarts(command):
-            events.append(command)
+        def altarts(requested):
+            events.append('/altarts' if requested is None else requested)
             return [DownloadCard(11, False)]
 
         def prerelease(command):
@@ -51,8 +51,8 @@ class CliTest(unittest.TestCase):
                     patch("edopro_hd_downloader.commands.cmd_all.run_sync", side_effect=sync),
                     patch("edopro_hd_downloader.commands.cmd_all.get_all_cards", return_value=[10]),
                     patch("edopro_hd_downloader.commands.cmd_all.get_all_fields", return_value=[20]),
-                    patch("edopro_hd_downloader.commands.cmd_all.run_altarts", side_effect=altarts),
-                    patch("edopro_hd_downloader.commands.cmd_all.run_overframe", side_effect=lambda command: events.append(command)),
+                    patch("edopro_hd_downloader.commands.cmd_altarts.find_alternates", side_effect=altarts),
+                    patch("edopro_hd_downloader.commands.cmd_altarts.download_extended_art", side_effect=lambda ids: events.append(("extended", ids))),
                     patch("edopro_hd_downloader.commands.cmd_all.download_prerelease", side_effect=prerelease),
                     patch("edopro_hd_downloader.main.download_batch", side_effect=download),
                     redirect_stdout(output),
@@ -70,8 +70,8 @@ class CliTest(unittest.TestCase):
         prerelease = (DownloadCard(12, False),)
         events, output = self.run_cli("/allbase", "/all", "/allnoprerelease")
         self.assertEqual(events, [
-            base, "/sync", base, "/prerelease", prerelease, "/altarts", alternate, "/overframe",
-            base, "/altarts", alternate, "/overframe",
+            base, "/sync", base, "/prerelease", prerelease, "/altarts", alternate, ("extended", None),
+            base, "/altarts", alternate, ("extended", None),
         ])
         self.assertIn("Download batch finished: 2/2 handled", output)
         self.assertIn("2 new images saved", output)
@@ -91,11 +91,17 @@ class CliTest(unittest.TestCase):
         self.assertEqual(events, [base])
         self.assertIn("Download paused.", output)
 
+    def test_altarts_runs_extended_art_after_normal_downloads(self):
+        events, output = self.run_cli("/altarts 501")
+        self.assertEqual(events, [{501}, (DownloadCard(11, False),), ("extended", {501})])
+        _, output = self.run_cli("/overframe", "/extendedart")
+        self.assertEqual(output.count("Deck or command not found."), 2)
+
     def test_force_all_and_pause(self):
         base = (DownloadCard(10, False, True), DownloadCard(20, True, True))
         alternate = (DownloadCard(11, False, True),)
         events, _ = self.run_cli("/force /all")
-        self.assertEqual(events, ["/sync", base, "/prerelease", (DownloadCard(12, False, True),), "/altarts", alternate, "/overframe"])
+        self.assertEqual(events, ["/sync", base, "/prerelease", (DownloadCard(12, False, True),), "/altarts", alternate, ("extended", None)])
         events, output = self.run_cli("/all", paused=True)
         self.assertEqual(events, ["/sync", (DownloadCard(10, False), DownloadCard(20, True))])
         self.assertIn("Download paused.", output)
@@ -147,5 +153,5 @@ class CliTest(unittest.TestCase):
         _, help_output = self.run_cli("/help")
         for alias in ("/man", "/manual"):
             self.assertEqual(self.run_cli(alias)[1], help_output)
-        for command in ("/silent", "/overframe [ID ...]", "/extendedart [ID ...]", "/purgeheavy [preview]", "/errata [ID ...]", "/allbase", "/allnoprerelease", "/prerelease", "/sync", "/altarts", "/art use", "/cleanexif", "/checkupdate"):
+        for command in ("/silent", "/purgeheavy [preview]", "/errata [ID ...]", "/allbase", "/allnoprerelease", "/prerelease", "/sync", "/altarts", "/art use", "/cleanexif", "/checkupdate"):
             self.assertIn(command, help_output)

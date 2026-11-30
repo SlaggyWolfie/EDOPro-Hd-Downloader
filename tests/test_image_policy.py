@@ -16,7 +16,7 @@ from requests import HTTPError, Response
 from edopro_hd_downloader.card_identity import is_tbr_id, refresh_tbr_ids
 from edopro_hd_downloader.commands.cmd_auditpics import audit_pictures
 from edopro_hd_downloader.commands.cmd_cleanexif import clean_crops
-from edopro_hd_downloader.commands.cmd_overframe import extended_files, extended_sets, marked_set_files, name_key
+from edopro_hd_downloader.extended_art import extended_files, extended_sets, marked_set_files, name_key
 from edopro_hd_downloader.commands.cmd_pre_errata import ranked_printings, read_errata_cards, run_pre_errata
 from edopro_hd_downloader.commands.typing import DownloadCard
 from edopro_hd_downloader.sync import normalize
