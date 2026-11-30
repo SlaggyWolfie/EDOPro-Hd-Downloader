@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import closing
 from itertools import batched
 import json
@@ -17,6 +18,7 @@ from edopro_hd_downloader.sync import read_catalogue, update_catalogue
 from edopro_hd_downloader.tracker import image_path, image_url, mark_unavailable, open_manifest
 from edopro_hd_downloader.web_access.request_helper import make_request
 
+LOOKUP_WORKERS = 8
 NO_MATCH = "No card matching your query was found"
 
 
@@ -66,44 +68,61 @@ def fetch_cards(params):
         raise
 
 
+def lookup_group(group, catalogue_names):
+    try:
+        records = fetch_cards({"id": ",".join(map(str, group))})
+    except (ValueError, KeyError, requests.RequestException) as error:
+        return {}, f"Could not look up {len(group)} passcodes ({error}). They remain eligible for retry."
+
+    matches = {}
+    for card in records:
+        for code in {card["id"], *(image["id"] for image in card["card_images"])}:
+            matches[code] = card
+    names = {
+        card["name"] for card in records
+        if len(card["card_images"]) == 1 and card["name"] not in catalogue_names
+        and "|" not in card["name"]
+    }
+    if names:
+        try:
+            families = {card["name"]: card for card in fetch_cards({"name": "|".join(sorted(names))})}
+        except (ValueError, KeyError, requests.RequestException) as error:
+            return matches, f"Could not expand {len(names)} artwork families ({error}). They remain eligible for retry."
+        for code, card in matches.items():
+            family = families.get(card["name"])
+            if family and code in {image["id"] for image in family["card_images"]}:
+                matches[code] = family
+    return matches, None
+
+
 def lookup_unknown(db, ids, catalogue_names):
     version = db.execute("SELECT value FROM settings WHERE key = 'catalogue_version'").fetchone()["value"]
     with db:
         db.execute("DELETE FROM art_lookups WHERE version != ?", (version,))
     cached = {row["id"]: json.loads(row["record"]) for row in db.execute("SELECT * FROM art_lookups")}
     deferred = set()
-    for group in progress_iter(list(batched(sorted(ids - cached.keys()), 50)), "Looking up alternate artwork batches"):
+    groups = list(batched(sorted(ids - cached.keys()), 50))
+    if groups:
+        executor = ThreadPoolExecutor(max_workers=LOOKUP_WORKERS)
         try:
-            records = fetch_cards({"id": ",".join(map(str, group))})
-        except (ValueError, KeyError, requests.RequestException) as error:
-            print(f"Could not look up {len(group)} passcodes ({error}). They remain eligible for retry.")
-            deferred.update(group)
-            continue
-        matches = {}
-        for card in records:
-            for code in {card["id"], *(image["id"] for image in card["card_images"])}:
-                matches[code] = card
-        names = {
-            card["name"] for card in records
-            if len(card["card_images"]) == 1 and card["name"] not in catalogue_names
-            and "|" not in card["name"]
-        }
-        if names:
-            try:
-                families = {card["name"]: card for card in fetch_cards({"name": "|".join(sorted(names))})}
-            except (ValueError, KeyError, requests.RequestException) as error:
-                print(f"Could not expand {len(names)} artwork families ({error}). They remain eligible for retry.")
-                families = {}
-                deferred.update(group)
-            for code, card in matches.items():
-                family = families.get(card["name"])
-                if family and code in {image["id"] for image in family["card_images"]}:
-                    matches[code] = family
-        with db:
-            for code in group:
-                cached[code] = matches.get(code)
-                if code not in deferred:
-                    db.execute("INSERT INTO art_lookups VALUES (?, ?, ?)", (code, version, json.dumps(cached[code])))
+            futures = {executor.submit(lookup_group, group, catalogue_names): group for group in groups}
+            completed = as_completed(futures)
+            # Wait for each result inside the progress context so it animates during network stalls.
+            for _ in progress_iter(groups, "Looking up alternate artwork batches"):
+                future = next(completed)
+                group = futures[future]
+                matches, warning = future.result()
+                if warning:
+                    print(warning)
+                    deferred.update(group)
+                with db:
+                    for code in group:
+                        cached[code] = matches.get(code)
+                        if code not in deferred:
+                            db.execute("INSERT INTO art_lookups VALUES (?, ?, ?)",
+                                       (code, version, json.dumps(cached[code])))
+        finally:
+            executor.shutdown(wait=True, cancel_futures=True)
     return {code: cached[code] for code in ids if cached.get(code) is not None}, deferred
 
 

@@ -1,5 +1,6 @@
 from contextlib import closing, redirect_stdout
 from io import StringIO
+import json
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -50,8 +51,8 @@ class CliTest(unittest.TestCase):
                 with (
                     patch("builtins.input", side_effect=[*commands, "/exit"]),
                     patch("edopro_hd_downloader.commands.cmd_all.run_sync", side_effect=sync),
-                    patch("edopro_hd_downloader.commands.cmd_all.get_all_cards", return_value=[10]),
-                    patch("edopro_hd_downloader.commands.cmd_all.get_all_fields", return_value=[20]),
+                    patch("edopro_hd_downloader.commands.cmd_all.get_all_cards_and_fields", return_value=([10], [20])),
+                    patch("edopro_hd_downloader.commands.cmd_all.update_catalogue"),
                     patch("edopro_hd_downloader.commands.cmd_altarts.find_alternates", side_effect=altarts),
                     patch("edopro_hd_downloader.commands.cmd_altarts.download_extended_art", side_effect=lambda ids: events.append(("extended", ids))),
                     patch("edopro_hd_downloader.commands.cmd_all.download_prerelease", side_effect=prerelease),
@@ -91,6 +92,30 @@ class CliTest(unittest.TestCase):
         events, output = self.run_cli("/allbase; /allbase", paused=True)
         self.assertEqual(events, [base])
         self.assertIn("Download paused.", output)
+
+    def test_all_uses_saved_catalogue_for_cards_and_fields(self):
+        from edopro_hd_downloader.commands.cmd_all import all_stages
+        previous = Path.cwd()
+        with TemporaryDirectory() as directory:
+            os.chdir(directory)
+            try:
+                with closing(open_manifest()) as db, db:
+                    db.execute("INSERT INTO settings VALUES ('catalogue_version', '4')")
+                    record = {"id": 20, "field": True, "images": [{"id": 20}], "formats": []}
+                    db.execute("INSERT INTO catalogue VALUES (?, ?)", (20, json.dumps(record)))
+                with (
+                    patch("edopro_hd_downloader.commands.cmd_all.update_catalogue") as refresh,
+                    patch("edopro_hd_downloader.commands.cmd_all.get_all_cards_and_fields") as remote,
+                    patch("edopro_hd_downloader.commands.cmd_all.run_altarts", return_value=iter(())),
+                    redirect_stdout(StringIO()),
+                ):
+                    self.assertEqual(list(all_stages("/all", include_prerelease=False)), [
+                        [DownloadCard(20, False), DownloadCard(20, True)],
+                    ])
+                    refresh.assert_called_once()
+                    remote.assert_not_called()
+            finally:
+                os.chdir(previous)
 
     def test_altarts_runs_extended_art_after_normal_downloads(self):
         events, output = self.run_cli("/altarts 501")

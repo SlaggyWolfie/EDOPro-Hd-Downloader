@@ -1,3 +1,4 @@
+import requests
 from requests import Response
 from edopro_hd_downloader.card_identity import is_rush_id, is_rush_record, is_tbr_id, remember_api_cards
 from edopro_hd_downloader.constants import YGOPRODECK_CARDS_URL
@@ -27,6 +28,29 @@ def get_all_cards() -> list[int]:
 		print(f"Error fetching db.ygoprodeck.com: {type(e).__name__}\n{e}")
 
 	return list()
+
+def get_all_cards_and_fields():
+    try:
+        response = make_request(YGOPRODECK_CARDS_URL, params={"misc": "yes"})
+        data = response.json()["data"]
+        remember_api_cards(data)
+        cards, fields = [], []
+        for record in data:
+            if is_rush_record(record):
+                continue
+            ids = [image["id"] for image in record["card_images"]
+                   if not (is_rush_id(image["id"]) or is_tbr_id(image["id"]))]
+            cards.extend(ids)
+            if record.get("type") == "Spell Card" and record.get("race") == "Field":
+                fields.extend(ids)
+        return cards, fields
+    except DownloadPaused:
+        raise
+    except (ValueError, KeyError, requests.RequestException) as error:
+        print(f"Error fetching db.ygoprodeck.com: {error}")
+        return [], []
+
+
 
 def get_all_fields() -> list[int]:
 	"""

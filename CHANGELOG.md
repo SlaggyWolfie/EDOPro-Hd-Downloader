@@ -2,6 +2,11 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.5.1
+
+- Parallelized independent YGOPRODeck alternate-art lookups with up to eight workers under a shared 20-request-per-second card-data limit.
+- Reused the sync catalogue in `/all` and `/allnoprerelease`. The bulk-only fallback derives card and crop lists from one catalogue request.
+
 ## 3.5.0
 
 Adds prerelease, historical, and extended artwork workflows, Yugipedia fallback, separate purge modes, and live command progress. [Release and downloads](https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/releases/tag/3.5.0) · [Changes since 3.4.0](https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/compare/3.4.0...3.5.0)
