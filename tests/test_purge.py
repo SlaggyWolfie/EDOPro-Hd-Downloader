@@ -43,29 +43,52 @@ class PurgeTest(unittest.TestCase):
         Image.new("RGB", (12, 18), "green").save(data, "JPEG")
         self.picture = data.getvalue()
 
-    def test_ignis_download_is_removed_but_unknown_art_is_kept(self):
+    def test_purge_removes_stock_and_known_obsolete_images_but_keeps_custom(self):
         stock, custom = 100101001, 100101002
         Path(f"pics/{stock}.jpg").write_bytes(self.picture)
         Path(f"pics/{custom}.jpg").write_bytes(self.picture + b"custom")
-        for official in (11, 12):
+        ygo, wiki = stock + 2, stock + 3
+        for other in (ygo, wiki):
+            Path(f"pics/{other}.jpg").write_bytes(self.picture)
+        ordinary_stock = Path("pics/99.jpg")
+        ordinary_stock.write_bytes(self.picture)
+        for official in (11, 12, 13, 14):
             Path(f"pics/{official}.jpg").write_bytes(self.picture)
         with closing(open_manifest()) as db, db:
-            for card in (card_record(11, stock), card_record(12, custom)):
+            for card in (card_record(11, stock), card_record(12, custom), card_record(13, ygo), card_record(14, wiki)):
                 db.execute("INSERT INTO catalogue VALUES (?, ?)", (card["id"], json.dumps(card)))
+            db.executemany(
+                "INSERT INTO images (path, url, digest) VALUES (?, ?, ?)",
+                ((f"pics/{code}.jpg", url, sha256(self.picture).hexdigest()) for code, url in (
+                    (ygo, "https://images.ygoprodeck.com/images/cards/13.jpg"),
+                    (wiki, "https://img.yugipedia.com/a/ab/Example.jpg"),
+                )),
+            )
         with (
             patch("edopro_hd_downloader.commands.cmd_purge.update_catalogue"),
-            patch("edopro_hd_downloader.commands.cmd_purge.make_request",
-                  return_value=SimpleNamespace(content=self.picture)),
             patch("edopro_hd_downloader.commands.cmd_purge.find_card_scan", return_value=None),
+            patch("edopro_hd_downloader.commands.cmd_purge.make_request", side_effect=lambda url, **_: SimpleNamespace(
+                content=self.picture if url.endswith((f"/{stock}.jpg", "/99.jpg")) else b"unrelated",
+            )),
             redirect_stdout(StringIO()) as log,
         ):
             purge("/purge preview")
             self.assertIn("EDOPro image, replaced by pics/11.jpg", log.getvalue())
             self.assertIn("custom or unverified source. Skipped.", log.getvalue())
+            self.assertIn("YGOPRODeck image, replaced by pics/13.jpg", log.getvalue())
+            self.assertIn("Yugipedia image, replaced by pics/14.jpg", log.getvalue())
+            self.assertIn("Would remove 1 other stock EDOPro image files.", log.getvalue())
+            self.assertTrue(ordinary_stock.is_file())
             self.assertTrue(Path(f"pics/{stock}.jpg").exists())
             purge("/purge")
         self.assertFalse(Path(f"pics/{stock}.jpg").exists())
         self.assertTrue(Path(f"pics/{custom}.jpg").exists())
+        self.assertFalse(any(Path(f"pics/{code}.jpg").exists() for code in (99, ygo, wiki)))
+        with closing(open_manifest()) as db:
+            self.assertIsNone(db.execute(
+                "SELECT 1 FROM unavailable_images WHERE path = 'pics/99.jpg'"
+            ).fetchone())
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM purge_stock_hashes").fetchone()[0], 2)
 
     def test_preview_and_purge_preserve_protected_or_unresolved_files(self):
         first = 100101001
@@ -96,7 +119,7 @@ class PurgeTest(unittest.TestCase):
             )
             db.execute(
                 "INSERT INTO images (path, url, digest) VALUES (?, ?, ?)",
-                (f"pics/{first}.jpg", "https://images.ygoprodeck.com/example.jpg",
+                (f"pics/{first}.jpg", "https://pics.projectignis.org:2096/pics/example.jpg",
                  sha256(self.picture).hexdigest()),
             )
         with (

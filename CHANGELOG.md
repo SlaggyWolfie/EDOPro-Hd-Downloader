@@ -2,9 +2,11 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
-## 3.4.11
+## 3.4.12
 
-- Purge verifies artwork provenance with YGOPRODeck, Yugipedia, or EDOPro and skips custom or unverified images.
+- Purge removes confirmed stock EDOPro images and obsolete provider-sourced prerelease copies with usable replacements. It preserves custom or unverified images and caches confirmed Project Ignis file hashes.
+
+## 3.4.11
 
 - Yugipedia downloads continue through ranked candidates when an image is missing.
 
