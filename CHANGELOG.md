@@ -2,88 +2,92 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
-## 3.4.20
+## 3.5.0
+
+Adds prerelease, historical, and extended artwork workflows, Yugipedia fallback, separate purge modes, and live command progress. [Release and downloads](https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/releases/tag/3.5.0) · [Changes since 3.4.0](https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/compare/3.4.0...3.5.0)
+
+### 3.4.20
 
 - Added `/clear` to reset the downloader database, including sync history, caches, and saved artwork selections. Existing images and configuration files stay in place.
 
-## 3.4.19
+### 3.4.19
 
 - Moved Over Frame and Extended Art downloads into `/altarts` and retired `/overframe` and `/extendedart`.
 
-## 3.4.18
+### 3.4.18
 
 - Added `/overframe` and `/extendedart` for confirmed Yugipedia extended artwork under existing EDOPro alternate passcodes. The bulk setup also runs this check after alternate artwork.
 
-## 3.4.17
+### 3.4.17
 
 - Excluded EDOPro entries marked TBR from artwork lookups, downloads, sync, and cleanup, including mixed labels such as Anime/TBR.
 
-## 3.4.16
+### 3.4.16
 
 - Moved the full stock EDOPro scan to `/purgeheavy` and restored `/purge` to obsolete prerelease copies. Both support preview mode and preserve custom or unverified files.
 
-## 3.4.15
+### 3.4.15
 
 - Added semicolon chaining for commands and deck names entered at the CLI prompt.
 
-## 3.4.14
+### 3.4.14
 
 - Added a live terminal status line to commands. Download and artwork batches show their counters, and commands without a known total show elapsed time. Regular logs stay visible.
 
-## 3.4.13
+### 3.4.13
 
 - `/purge` shows live counters and caches stock EDOPro hashes before checking removal candidates. Comparison images stay in memory. Other providers use existing download records or on-demand comparison for obsolete prereleases.
 
-## 3.4.12
+### 3.4.12
 
 - Purge removes confirmed stock EDOPro images and obsolete provider-sourced prerelease copies with usable replacements. It preserves custom or unverified images and caches confirmed Project Ignis file hashes.
 
-## 3.4.11
+### 3.4.11
 
 - Yugipedia downloads continue through ranked candidates when an image is missing.
 
 - `/errata` installs ranked English scans for pre-errata entries. Common and Rare tie, and recent sets rank first within a rarity tier. Installation messages show the set code, with separate Pre-Errata and GOAT groups.
 - Added a Yugipedia fallback for unavailable YGOPRODeck images with matching gallery files and suitable dimensions.
 
-## 3.4.10
+### 3.4.10
 
 - `/errata` prioritizes Common, Rare, Super Rare, then Ultra Rare English printing scans. It can install a scan from a GOAT-era North American set automatically. Pre-errata downloads without documented matching text still require review.
 
-## 3.4.9
+### 3.4.9
 
 - `/errata` now searches Yugipedia galleries in batches and caches results for 30 days. It reports candidate scans or a base-card link when a gallery is unavailable.
 
-## 3.4.8
+### 3.4.8
 
 - Extended `/errata` to local `(GOAT)` entries and verified the Yugipedia `LON-063` scan for Summoner of Illusions.
 
-## 3.4.7
+### 3.4.7
 
 - Switched `/errata` to verified Yugipedia printing scans, using the shared image pacing, a descriptive user agent, and the local image cache.
 
-## 3.4.6
+### 3.4.6
 
 - Renamed `/pre-errata` to `/errata`.
 - Added YGOPRODeck card-page links to unavailable artwork messages when the catalogue entry can be identified.
 
-## 3.4.5
+### 3.4.5
 
 - Added `/pre-errata [ID ...]` for verified historical YGOPRODeck images, starting with Elder Entity Norden and Mind Master. The command skips images that have changed since verification.
 
-## 3.4.4
+### 3.4.4
 
 - Added `/silent` for compact download progress with a spinner, counter, and current activity. The modifier can be combined with `/force`.
 - Added blank lines between download stages, image details, progress updates, batch summaries, and the next command prompt.
 
-## 3.4.3
+### 3.4.3
 
 - Added prerelease artwork processing to `/all`, after bulk cards and Field Spell crops and before the alternate-art scan. Added `/allnoprerelease` for the previous workflow and kept standalone `/prerelease`.
 
-## 3.4.2
+### 3.4.2
 
 - Prerelease downloads now use the same released artwork identified by `/purge preview` to refresh existing obsolete copies. Purged copies stay absent while the released image is usable.
 
-## 3.4.1
+### 3.4.1
 
 [Release and downloads](https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/releases/tag/3.4.1) · [Changes since 3.4.0](https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/compare/3.4.0...3.4.1)
 

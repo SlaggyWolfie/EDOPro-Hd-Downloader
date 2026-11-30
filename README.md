@@ -1,6 +1,6 @@
-# EDOPro HD Downloader 3.4.20
+# EDOPro HD Downloader 3.5.0
 
-Silly fork of NiiMiyo’s Python downloader for Project Ignis: EDOPro. It downloads full-card JPEGs and cropped Field Spell artwork from YGOPRODeck.
+Silly fork of NiiMiyo’s Python downloader for Project Ignis: EDOPro. It downloads full-card JPEGs and cropped Field Spell artwork from YGOPRODeck and Yugipedia.
 
 ## Run from source
 
@@ -34,45 +34,13 @@ The Python package lives in `src/edopro_hd_downloader/` and tests live in `tests
 - Alternate-art discovery and printing overrides, with cleanup for card-back placeholders and Field Spell EXIF.
 - Portable configuration, existing EDOPro folder support, and a standalone Windows build.
 
-**New in 3.4.20** — `/clear` resets the downloader database and keeps existing images.
+### Changes since 3.4.0
 
-**3.4.19** — `/altarts` handles extended artwork alongside other variants. `/all` includes both.
+- `/all` covers prerelease, alternate, and extended artwork. `/errata` handles historical Pre-Errata and GOAT printings. Yugipedia can supply missing card images.
+- `/purge` handles obsolete prerelease copies. `/purgeheavy` also scans for stock EDOPro images. `/clear` resets the downloader database while keeping image files.
+- Long-running commands show live counters. `/silent` gives compact output, and a semicolon chains commands at the same prompt.
 
-**3.4.18** — `/overframe` and `/extendedart` install Yugipedia scans for existing EDOPro artwork variants. `/all` includes this check.
-
-**3.4.17** — EDOPro entries marked TBR are skipped during artwork downloads and cleanup.
-
-**3.4.16** — `/purge` checks obsolete prerelease images, and `/purgeheavy` also scans for stock EDOPro artwork.
-
-**3.4.15** — Chain commands with a semicolon, for example `/sync; /errata`.
-
-**3.4.14** — Long-running commands show live progress while keeping their regular output.
-
-**3.4.13** — `/purge` shows live counters and caches stock EDOPro hashes before checking what to remove.
-
-**3.4.12** — `/purge` handles stock EDOPro artwork and obsolete prerelease copies separately.
-
-**3.4.11** — Downloads can fall back to Yugipedia, and `/errata` installs ranked English pre-errata candidates and reports the set.
-
-**3.4.10** — `/errata` picks low-rarity English scans from GOAT-era sets when available.
-
-**3.4.9** — `/errata` searches Yugipedia galleries for unverified entries.
-
-**3.4.8** — `/errata` includes GOAT entries and supports the verified Summoner of Illusions scan.
-
-**3.4.7** — `/errata` now installs verified Yugipedia printing scans.
-
-**3.4.6** — unavailable artwork messages link to the matching YGOPRODeck card when known.
-
-**3.4.5** — `/errata` installs verified historical card renders for supported EDOPro entries.
-
-**3.4.4** — `/silent` shows compact download progress, and the standard log groups related output.
-
-**3.4.3** — `/all` now includes prerelease artwork. `/allnoprerelease` keeps the previous bulk setup flow.
-
-**New in 3.4.1** — `/prerelease` and deck downloads can map local EDOPro prerelease passcodes to YGOPRODeck artwork. Card-back placeholders are still skipped.
-
-**New in 3.4.0** — use `/checkupdate` to find new releases and `/purge preview` to review obsolete prerelease images. Crop cleanup now identifies HTML error pages saved as pictures.
+[3.5.0 release and Windows download](https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/releases/tag/3.5.0)
 
 [Read the full changelog since NiiMiyo v2.3](CHANGELOG.md).
 
