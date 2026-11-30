@@ -11,7 +11,7 @@ import sqlite3
 from time import time
 from urllib.parse import quote, unquote, urlsplit
 
-from PIL import Image
+from PIL import Image, UnidentifiedImageError
 import requests
 
 from edopro_hd_downloader.card_identity import card_page, install_databases
@@ -63,11 +63,11 @@ def fetch_scan(db, path, source, expected_digest=None):
     # Image requests use the shared one-per-second gate and server backoff.
     response = make_request(source, headers=YUGIPEDIA_HEADERS, image=True)
     data = response.content
-    if expected_digest is not None and sha256(data).hexdigest() != expected_digest:
-        raise UnavailableImage("The Yugipedia scan changed since verification. Skipped.")
     if is_card_back(data):
-        raise UnavailableImage("Card-back placeholder. Skipped.")
+        raise UnidentifiedImageError("Card-back placeholder. Skipped.")
     with Image.open(BytesIO(data)) as image:
+        if expected_digest is not None and sha256(data).hexdigest() != expected_digest:
+            raise UnavailableImage("The Yugipedia scan changed since verification. Skipped.")
         if image.format in {"PNG", "WEBP"}:
             output = BytesIO()
             image.convert("RGB").save(output, format="JPEG", quality=95, subsampling=0)
@@ -158,16 +158,20 @@ def install_printings(db, selections):
                 urls[file] = previous["url"]
     saved = current = failed = 0
     try:
-        urls.update({file: info[0] for file, info in resolve_file_info(
-            {files[0] for _, _, files, _ in selections} - urls.keys()
-        ).items()})
+        first_files = {files[0] for _, _, files, _ in selections} - urls.keys()
+        try:
+            found = resolve_file_info(first_files)
+            urls.update({file: found.get(file, (None,))[0] for file in first_files})
+        except (ValueError, KeyError, requests.RequestException):
+            # Retry individual filenames when a batched lookup fails.
+            pass
         for path, label, files, goat in selections:
             kind = "GOAT-era printing" if goat else "ranked printing (historical text unverified)"
             last_error = None
             for file in files:
                 try:
                     if file not in urls:
-                        urls.update({name: info[0] for name, info in resolve_file_info({file}).items()})
+                        urls[file] = resolve_file_info({file}).get(file, (None,))[0]
                     source = urls.get(file)
                     if not source:
                         raise UnavailableImage(f"No Yugipedia image URL for {file}.")
@@ -179,7 +183,7 @@ def install_printings(db, selections):
                         current += 1
                         print(f"{label} - {kind} from set {set_code} already present.")
                     break
-                except (OSError, ValueError, requests.RequestException, Image.DecompressionBombError) as error:
+                except (OSError, ValueError, KeyError, requests.RequestException, Image.DecompressionBombError) as error:
                     last_error = error
             else:
                 failed += 1
@@ -189,7 +193,7 @@ def install_printings(db, selections):
     return saved, current, failed
 
 
-def report_galleries(db, unmatched, targeted):
+def report_galleries(db, unmatched, targeted, rejected_files):
     if not unmatched:
         return 0, 0, 0
     titles = {title for _, _, _, title, _ in unmatched}
@@ -203,7 +207,10 @@ def report_galleries(db, unmatched, targeted):
             print(f"{label} - {reason}. YGOPRODeck base passcode: {card_page(alias)}")
             continue
         canonical, files = result
-        ranked = ranked_printings(files, goat=goat, dates=dates if not goat else None)
+        ranked = ranked_printings(
+            (file for file in files if file != rejected_files.get(path)),
+            goat=goat, dates=dates if not goat else None,
+        )
         if ranked:
             selections.append((path, label, ranked, goat))
         else:
@@ -244,6 +251,7 @@ def run_pre_errata(user_input):
                 print()
             print("GOAT artwork" if goat else "Pre-Errata artwork")
             unmatched = []
+            rejected_files = {}
             for code, entries in group:
                 if len(entries) != 1:
                     unverified += 1
@@ -267,10 +275,24 @@ def run_pre_errata(user_input):
                     else:
                         current += 1
                         print(f"{label} - verified Yugipedia scan already present.")
+                except (requests.HTTPError, UnidentifiedImageError) as error:
+                    if isinstance(error, requests.HTTPError) and (
+                        error.response is None or error.response.status_code not in (404, 410)
+                    ):
+                        failed += 1
+                        print(f"{label} - {error}")
+                        continue
+                    print(f"{label} - verified scan unavailable. Trying ranked alternatives.")
+                    file = unquote(urlsplit(source).path.rsplit("/", 1)[-1]).replace("_", " ")
+                    rejected_files[path] = f"File:{file}"
+                    unmatched.append((path, label, alias, "Card Gallery:" + name.rsplit(" (", 1)[0], goat))
+                    unverified += 1
                 except (OSError, ValueError, requests.RequestException) as error:
                     failed += 1
                     print(f"{label} - {error}")
-            ranked_saved, ranked_current, ranked_failed = report_galleries(db, unmatched, targeted=bool(args))
+            ranked_saved, ranked_current, ranked_failed = report_galleries(
+                db, unmatched, targeted=bool(args), rejected_files=rejected_files,
+            )
             saved += ranked_saved
             current += ranked_current
             failed += ranked_failed

@@ -161,7 +161,7 @@ def find_card_scan(db, name, *, field=False):
         not bool(re.search(r"-(?:EN|NA|EU|AU|AE)(?:-|[.])", scan[0])),
         -(scan[2] * scan[3]), scan[0],
     ))
-    for _, url, _, _ in eligible[:3]:
+    for _, url, _, _ in eligible:
         try:
             response = make_request(url, headers=YUGIPEDIA_HEADERS, image=True)
             return url, card_scan(response.content, field=field)

@@ -11,6 +11,7 @@ import unittest
 from unittest.mock import patch
 
 from PIL import Image
+from requests import HTTPError, Response
 
 from edopro_hd_downloader.commands.cmd_auditpics import audit_pictures
 from edopro_hd_downloader.commands.cmd_cleanexif import clean_crops
@@ -99,6 +100,33 @@ class ImagePolicyTest(unittest.TestCase):
             self.assertEqual(list(download_batch(db, [card]))[0].outcome, Outcome.CACHED)
             primary.assert_called_once()
             fallback.assert_called_once()
+
+    def test_errata_tries_ranked_scan_after_verified_url_is_missing(self):
+        module = "edopro_hd_downloader.commands.cmd_pre_errata"
+        old = "https://img.yugipedia.com/a/ab/Example-LON-NA-C-1E.jpg"
+        candidate = "File:Example-DB2-EN-R-1E.jpg"
+        source = "https://img.yugipedia.com/b/bc/Example-DB2-EN-R-1E.jpg"
+        response = Response()
+        response.status_code = 404
+        with (
+            patch(f"{module}.read_errata_cards", return_value={77: {(76, "Example (GOAT)")}}),
+            patch(f"{module}.VERIFIED_IMAGES", {(77, 76): (old, "digest")}),
+            patch(f"{module}.look_up_galleries", return_value={
+                "Card Gallery:Example": ("Card Gallery:Example", [
+                    "File:Example-LON-NA-C-1E.jpg", candidate,
+                ]),
+            }),
+            patch(f"{module}.resolve_file_info", return_value={candidate: (source, 600, 900)}) as lookup,
+            patch(f"{module}.make_request", side_effect=[
+                HTTPError(response=response), SimpleNamespace(content=self.front),
+            ]) as request,
+            redirect_stdout(StringIO()) as log,
+        ):
+            run_pre_errata("/errata 77")
+            lookup.assert_called_once_with({candidate})
+            self.assertEqual([call.args[0] for call in request.call_args_list], [old, source])
+            self.assertEqual(Path("pics/77.jpg").read_bytes(), self.front)
+            self.assertIn("1 installed, 0 already present, 0 unverified, 0 failed", log.getvalue())
 
     def test_errata_discovers_aliased_goat_and_pre_errata_entries(self):
         path = Path("expansions/cards.cdb")
