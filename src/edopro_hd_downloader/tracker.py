@@ -1,9 +1,10 @@
 from pathlib import Path
 import sqlite3
 from time import time
+from urllib.parse import urlsplit
 
 from edopro_hd_downloader.console import detail
-from edopro_hd_downloader.card_identity import card_name
+from edopro_hd_downloader.card_identity import api_identity, card_page, local_card_name
 
 from edopro_hd_downloader.commands.typing import DownloadCard
 from edopro_hd_downloader.config import state_path
@@ -74,11 +75,19 @@ def image_record(db, path):
     return db.execute("SELECT * FROM images WHERE path = ?", (path.as_posix(),)).fetchone()
 
 
-def mark_unavailable(db, path, card_id, reason, source=None, *, remove=False):
-    name = card_name(db, card_id)
+def mark_unavailable(db, path, card_id, reason, source=None, *, remove=False, api_card=None):
     previous = image_record(db, path)
     if source is None and previous:
         source = previous["url"]
+    identity = (api_card["name"], api_card["id"]) if api_card else api_identity(db, card_id)
+    if identity is None and source and not reason.startswith(RETIRED_REASON):
+        url = urlsplit(source)
+        image_id = Path(url.path).stem
+        if url.hostname == "images.ygoprodeck.com" and image_id.isascii() and image_id.isdecimal():
+            source_id = int(image_id)
+            if source_id != card_id:
+                identity = api_identity(db, source_id)
+    name = identity[0] if identity else local_card_name(card_id)
     if remove:
         path.unlink(missing_ok=True)
     existing = path.is_file()
@@ -91,4 +100,5 @@ def mark_unavailable(db, path, card_id, reason, source=None, *, remove=False):
     outcome = "Existing image kept." if existing else "Image unavailable."
     if remove and not existing:
         outcome = "Removed local file. Image unavailable."
-    detail(f"{path.as_posix()} - {name} (ID {card_id}) - {reason}. {outcome}")
+    link = f" YGOPRODeck: {card_page(identity[1])}" if identity and not reason.startswith(RETIRED_REASON) else ""
+    detail(f"{path.as_posix()} - {name} (ID {card_id}) - {reason}. {outcome}{link}")

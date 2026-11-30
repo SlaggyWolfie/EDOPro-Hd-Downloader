@@ -69,7 +69,7 @@ def index_catalogue(catalogue):
     return direct, beta, names
 
 
-def match_source(card, entries, indexes):
+def match_record(card, entries, indexes):
     direct, beta, names = indexes
     records = direct.get(card.card_id) or beta.get(card.card_id)
     if not records:
@@ -84,7 +84,12 @@ def match_source(card, entries, indexes):
                 records[card_id] = record
     if len(records) != 1:
         return None
-    record = next(iter(records.values()))
+    return next(iter(records.values()))
+
+
+def match_source(card, record):
+    if not record:
+        return None
     if card.artwork and not record["field"]:
         return None
     images = record["images"]
@@ -152,7 +157,8 @@ def resolve_prerelease_batch(db, cards):
                             detail(f"Could not refresh {old.as_posix()} from {replacement.as_posix()}. {error}")
                     continue
 
-            source = match_source(card, entries, indexes)
+            matched_card = match_record(card, entries, indexes)
+            source = match_source(card, matched_card)
             if source:
                 candidates.append(card)
                 sources[card.card_id, card.artwork] = source
@@ -168,7 +174,7 @@ def resolve_prerelease_batch(db, cards):
                 placeholder = path.is_file() and is_card_back(path.read_bytes())
                 mark_unavailable(
                     db, path, card.card_id, "no unambiguous YGOPRODeck image for this prerelease ID",
-                    remove=placeholder,
+                    remove=placeholder, api_card=matched_card,
                 )
     print(
         f"Prerelease artwork: {len(sources):,} image sources matched, {missing:,} without a match, "

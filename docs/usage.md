@@ -42,7 +42,7 @@ Set `edopro_directory` if the launcher is stored elsewhere. You can use a relati
 
 Regular commands exclude Rush Duel by YGOPRODeck format metadata and Project Ignis passcodes. Existing Rush Duel images stay in place. [YGOPRODeck API guide](https://ygoprodeck.com/api-guide/) · [Project Ignis passcode conventions](https://github.com/ProjectIgnis/BabelCDB#guidelines-for-passcodes)
 
-The downloader rejects recognized card backs, missing image URLs, and non-JPEG responses. It reports the filename, card name when available, and passcode, and records the status in SQLite. If a download fails while a usable local picture already exists, the existing picture stays in place. Run `/auditpics` to remove recognized card backs and HTML pages saved as images. Ordinary downloads skip a recently unavailable URL for a day. Use `/sync card <ID>` or a targeted forced download to recheck it sooner.
+The downloader rejects recognized card backs, missing image URLs, and non-JPEG responses. When it can identify the YGOPRODeck entry, the message links to the card page. It reports the filename, card name when available, and passcode, and records the status in SQLite. If a download fails while a usable local picture already exists, the existing picture stays in place. Run `/auditpics` to remove recognized card backs and HTML pages saved as images. Ordinary downloads skip a recently unavailable URL for a day. Use `/sync card <ID>` or a targeted forced download to recheck it sooner.
 
 ## Incremental sync and localization
 

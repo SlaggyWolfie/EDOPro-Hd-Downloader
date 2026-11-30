@@ -53,6 +53,7 @@ class ImagePolicyTest(unittest.TestCase):
             self.assertIs(result[0].outcome, Outcome.UNAVAILABLE)
             self.assertIsInstance(result[0].error, UnavailableImage)
             self.assertIn("pics/77.jpg - Example Card (ID 77)", output.getvalue())
+            self.assertIn("https://ygoprodeck.com/card/?search=77", output.getvalue())
             self.assertFalse(Path("pics/77.jpg").exists())
             self.assertEqual(db.execute("SELECT COUNT(*) FROM images").fetchone()[0], 0)
             self.assertEqual(db.execute("SELECT reason FROM unavailable_images").fetchone()[0], "card-back placeholder")

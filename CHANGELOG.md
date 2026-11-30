@@ -2,6 +2,10 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.4.6
+
+- Added YGOPRODeck card-page links to unavailable artwork messages when the catalogue entry can be identified.
+
 ## 3.4.5
 
 - Added `/pre-errata [ID ...]` for verified historical YGOPRODeck images, starting with Elder Entity Norden and Mind Master. The command skips images that have changed since verification.

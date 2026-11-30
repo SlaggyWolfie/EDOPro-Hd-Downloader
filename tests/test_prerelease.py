@@ -13,7 +13,7 @@ from PIL import Image
 
 from edopro_hd_downloader.commands.cmd_prerelease import download_prerelease
 from edopro_hd_downloader.commands.typing import DownloadCard
-from edopro_hd_downloader.prerelease import index_catalogue, match_source, read_prerelease_cards, resolve_prerelease_batch
+from edopro_hd_downloader.prerelease import index_catalogue, match_record, match_source, read_prerelease_cards, resolve_prerelease_batch
 from edopro_hd_downloader.sync import normalize
 from edopro_hd_downloader.tracker import open_manifest
 from edopro_hd_downloader.web_access.downloader import Outcome, download_batch
@@ -75,14 +75,17 @@ class PrereleaseTest(unittest.TestCase):
             card_record(17, "Uses explicit beta ID"),
         ]
         indexes = index_catalogue(catalogue)
-        self.assertEqual(match_source(DownloadCard(BETA, False), local[BETA], indexes), source(BETA))
+        def source_for(card):
+            return match_source(card, match_record(card, local[card.card_id], indexes))
+
+        self.assertEqual(source_for(DownloadCard(BETA, False)), source(BETA))
         self.assertEqual(
-            match_source(DownloadCard(BETA + 1, True), local[BETA + 1], indexes),
+            source_for(DownloadCard(BETA + 1, True)),
             source(12, "cards_cropped"),
         )
-        self.assertEqual(match_source(DownloadCard(BETA + 2, False), local[BETA + 2], indexes), source(14))
+        self.assertEqual(source_for(DownloadCard(BETA + 2, False)), source(14))
         for offset in (3, 4, 5):
-            self.assertIsNone(match_source(DownloadCard(BETA + offset, False), local[BETA + offset], indexes))
+            self.assertIsNone(source_for(DownloadCard(BETA + offset, False)))
         self.assertEqual(download_prerelease(f"/prerelease {BETA + 1}"), [
             DownloadCard(BETA + 1, False), DownloadCard(BETA + 1, True),
         ])
