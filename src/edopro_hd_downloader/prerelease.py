@@ -21,6 +21,7 @@ from edopro_hd_downloader.prerelease_retirement import (
 )
 from edopro_hd_downloader.sync import read_catalogue, update_catalogue
 from edopro_hd_downloader.tracker import RETIRED_REASON, image_path, mark_unavailable
+from edopro_hd_downloader.web_access.downloader import ImageRequest, Outcome, card_request, install_yugipedia_fallback
 from edopro_hd_downloader.web_access.placeholders import is_card_back
 
 DELTA_DATABASES = Path("repositories/delta-bagooska")
@@ -167,6 +168,15 @@ def resolve_prerelease_batch(db, cards):
             if not card.artwork and card.card_id in selected:
                 candidates.append(card)
                 continue
+            job = card_request(db, card)
+            if job is Outcome.CACHED:
+                continue
+            if isinstance(job, ImageRequest):
+                names = {entry.name for entry in entries}
+                name = matched_card["name"] if matched_card else next(iter(names)) if len(names) == 1 else None
+                if name and install_yugipedia_fallback(db, card, job, name=name) is not None:
+                    continue
+
             missing += 1
             path = image_path(card)
             old = db.execute("SELECT reason FROM unavailable_images WHERE path = ?", (path.as_posix(),)).fetchone()

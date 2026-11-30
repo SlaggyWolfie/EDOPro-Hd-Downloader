@@ -2,6 +2,11 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.4.11
+
+- `/errata` installs ranked English scans for pre-errata entries. Common and Rare tie, and recent sets rank first within a rarity tier. Installation messages show the set code and start on a separate line.
+- Added a Yugipedia fallback for unavailable YGOPRODeck images with matching gallery files and suitable dimensions.
+
 ## 3.4.10
 
 - `/errata` prioritizes Common, Rare, Super Rare, then Ultra Rare English printing scans. It can install a scan from a GOAT-era North American set automatically. Pre-errata downloads without documented matching text still require review.

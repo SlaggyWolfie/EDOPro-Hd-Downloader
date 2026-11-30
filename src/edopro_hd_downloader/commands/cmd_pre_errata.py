@@ -1,9 +1,11 @@
 from contextlib import closing
 from hashlib import sha256
 from io import BytesIO
-from itertools import batched
 import json
 from pathlib import Path
+from datetime import date
+from time import time
+import json
 import re
 import sqlite3
 from time import time
@@ -15,15 +17,13 @@ import requests
 from edopro_hd_downloader.card_identity import card_page, install_databases
 from edopro_hd_downloader.commands.typing import DownloaderCommand
 from edopro_hd_downloader.commands.utils import get_args
-from edopro_hd_downloader.constants import DOWNLOADER_VERSION
 from edopro_hd_downloader.tracker import image_record, open_manifest
 from edopro_hd_downloader.web_access.downloader import ImageRequest, UnavailableImage, check_jpeg, save_image
 from edopro_hd_downloader.web_access.placeholders import is_card_back
 from edopro_hd_downloader.web_access.request_helper import DownloadPaused, make_request
+from edopro_hd_downloader.web_access.yugipedia import YUGIPEDIA_HEADERS, look_up_galleries, resolve_file_info
 
 
-YUGIPEDIA_API = "https://yugipedia.com/api.php"
-GALLERY_CACHE_SECONDS = 30 * 86400
 RARITIES = {"C": 0, "R": 1, "SR": 2, "UR": 3}
 # Sets legal at SJC Indianapolis. Mixed-era JMP and SP1 promos need individual review.
 GOAT_SETS = set(
@@ -36,11 +36,6 @@ PRINTING = re.compile(
     r"-(?P<set>[A-Z0-9]+)-(?P<region>EN|NA|EU|AU|AE)-(?P<rarity>C|R|SR|UR)"
     r"(?:-(?P<edition>1E|LE|UE))?[.](?:jpe?g|png|webp)$"
 )
-YUGIPEDIA_HEADERS = {
-    "User-Agent": f"EDOPro-HD-Downloader-Silly/{DOWNLOADER_VERSION} "
-                  "(https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/issues)",
-}
-
 # Verified against the historical effects in EDOPro. Pin the original file
 # bytes in case Yugipedia replaces a scan under the same filename.
 VERIFIED_IMAGES = {
@@ -105,77 +100,36 @@ def wiki_page(title):
     return "https://yugipedia.com/wiki/" + quote(title.replace(" ", "_"), safe=":")
 
 
-def request_galleries(titles):
-    by_title = {}
-    redirects = {}
-    params = {
-        "action": "query", "format": "json", "formatversion": 2,
-        "prop": "images", "imlimit": "max", "redirects": 1, "titles": "|".join(titles),
-        "maxlag": 5,
-    }
-    continuation = {}
-    while True:
-        data = make_request(
-            YUGIPEDIA_API, params={**params, **continuation}, headers=YUGIPEDIA_HEADERS, image=True,
-        ).json()
-        if "error" in data:
-            raise ValueError(data["error"]["info"])
-        query = data["query"]
-        for change in (*query.get("normalized", ()), *query.get("redirects", ())):
-            redirects[change["from"]] = change["to"]
-        for page in query["pages"]:
-            if not page.get("missing") and not page.get("invalid"):
-                files = by_title.setdefault(page["title"], set())
-                files.update(
-                    entry["title"] for entry in page.get("images", ())
-                    if entry["title"].lower().endswith((".jpg", ".jpeg", ".png", ".webp"))
-                )
-        continuation = data.get("continue")
-        if not continuation:
-            break
-
-    result = {}
-    for title in titles:
-        canonical = title
-        visited = set()
-        while canonical in redirects and canonical not in visited:
-            visited.add(canonical)
-            canonical = redirects[canonical]
-        result[title] = (canonical, sorted(by_title[canonical])) if canonical in by_title else None
-    return result
+def printing_set(file):
+    match = PRINTING.search(file)
+    return match["set"] if match else "unknown"
 
 
-def look_up_galleries(db, titles):
-    with db:
-        db.execute("""CREATE TABLE IF NOT EXISTS errata_galleries (
-            title TEXT PRIMARY KEY, checked_at INTEGER NOT NULL, result TEXT NOT NULL
-        )""")
+def load_set_dates(db):
+    row = db.execute("SELECT value FROM settings WHERE key = 'errata_set_dates'").fetchone()
+    timestamp, dates = json.loads(row[0]) if row else (0, {})
     now = int(time())
-    cached = {
-        title: json.loads(result) for title, result in db.execute(
-            "SELECT title, result FROM errata_galleries WHERE checked_at > ?",
-            (now - GALLERY_CACHE_SECONDS,),
-        ) if title in titles
-    }
-    pending = sorted(titles - cached.keys())
-    if pending:
-        print(f"Searching Yugipedia for {len(pending):,} card galleries...")
-    for batch in batched(pending, 25):
-        try:
-            found = request_galleries(batch)
-        except (DownloadPaused, ValueError, KeyError, requests.RequestException) as error:
-            print(f"Yugipedia gallery lookup stopped. {error}")
-            break
-        with db:
-            db.executemany(
-                "INSERT OR REPLACE INTO errata_galleries VALUES (?, ?, ?)",
-                ((title, now, json.dumps(result)) for title, result in found.items()),
-            )
-        cached.update(found)
-    return cached
+    if now - timestamp < 30 * 86400:
+        return dates
+    try:
+        result = make_request("https://db.ygoprodeck.com/api/v7/cardsets.php").json()
+        fresh = {}
+        for entry in result:
+            if entry.get("set_code") and entry.get("tcg_date"):
+                code = entry["set_code"].upper()
+                ordinal = date.fromisoformat(entry["tcg_date"]).toordinal()
+                fresh[code] = max(fresh.get(code, 0), ordinal)
+        if fresh:
+            with db:
+                db.execute("INSERT OR REPLACE INTO settings VALUES ('errata_set_dates', ?)",
+                           (json.dumps((now, fresh)),))
+            return fresh
+    except (DownloadPaused, ValueError, KeyError, TypeError, requests.RequestException) as error:
+        print(f"Set release dates unavailable. {error}")
+    return dates
 
 
-def ranked_printings(files, *, goat):
+def ranked_printings(files, *, goat, dates=None):
     eligible = []
     for file in files:
         match = PRINTING.search(file)
@@ -184,34 +138,18 @@ def ranked_printings(files, *, goat):
         region = match["region"]
         if goat and (match["set"] not in GOAT_SETS or region not in {"NA", "EN"}):
             continue
-        priority = (RARITIES[match["rarity"]], match["edition"] == "UE", region != "NA", file)
+        rarity = RARITIES[match["rarity"]]
+        date_rank = -(dates or {}).get(match["set"], 0)
+        priority = (rarity if goat else max(0, rarity - 1), date_rank,
+                    match["edition"] == "UE", region != "NA", file)
         eligible.append((priority, file))
     return [file for _, file in sorted(eligible)]
 
 
-def resolve_file_urls(files):
+def install_printings(db, selections):
     urls = {}
-    for batch in batched(sorted(files), 25):
-        response = make_request(
-            YUGIPEDIA_API, headers=YUGIPEDIA_HEADERS, image=True,
-            params={
-                "action": "query", "format": "json", "formatversion": 2,
-                "titles": "|".join(batch), "prop": "imageinfo", "iiprop": "url", "maxlag": 5,
-            },
-        ).json()
-        if "error" in response:
-            raise ValueError(response["error"]["info"])
-        for page in response["query"]["pages"]:
-            if page.get("imageinfo"):
-                url = page["imageinfo"][0]["url"]
-                if urlsplit(url).scheme == "https" and urlsplit(url).netloc == "img.yugipedia.com":
-                    urls[page["title"]] = url
-    return urls
-
-
-def install_goat_printings(db, selections):
-    urls = {}
-    for path, _, file in selections:
+    for path, _, files, _ in selections:
+        file = files[0]
         previous = image_record(db, path)
         if previous:
             url = urlsplit(previous["url"])
@@ -220,21 +158,32 @@ def install_goat_printings(db, selections):
                 urls[file] = previous["url"]
     saved = current = failed = 0
     try:
-        urls.update(resolve_file_urls({file for _, _, file in selections} - urls.keys()))
-        for path, label, file in selections:
-            try:
-                source = urls.get(file)
-                if not source:
-                    raise UnavailableImage(f"No Yugipedia image URL for {file}.")
-                if fetch_scan(db, path, source):
-                    saved += 1
-                    print(f"{label} - installed GOAT-era printing. {source}")
-                else:
-                    current += 1
-                    print(f"{label} - GOAT-era printing already present.")
-            except (OSError, ValueError, requests.RequestException) as error:
+        urls.update({file: info[0] for file, info in resolve_file_info(
+            {files[0] for _, _, files, _ in selections} - urls.keys()
+        ).items()})
+        for path, label, files, goat in selections:
+            kind = "GOAT-era printing" if goat else "ranked printing (historical text unverified)"
+            last_error = None
+            for file in files:
+                try:
+                    if file not in urls:
+                        urls.update({name: info[0] for name, info in resolve_file_info({file}).items()})
+                    source = urls.get(file)
+                    if not source:
+                        raise UnavailableImage(f"No Yugipedia image URL for {file}.")
+                    set_code = printing_set(file)
+                    if fetch_scan(db, path, source):
+                        saved += 1
+                        print(f"\n{label} - installed {kind} from set {set_code}. {source}")
+                    else:
+                        current += 1
+                        print(f"{label} - {kind} from set {set_code} already present.")
+                    break
+                except (OSError, ValueError, requests.RequestException, Image.DecompressionBombError) as error:
+                    last_error = error
+            else:
                 failed += 1
-                print(f"{label} - {error}")
+                print(f"{label} - no usable ranked scan. {last_error}")
     except (DownloadPaused, ValueError, KeyError, requests.RequestException) as error:
         print(f"Yugipedia selection stopped. {error}")
     return saved, current, failed
@@ -246,6 +195,7 @@ def report_galleries(db, unmatched, targeted):
     titles = {title for _, _, _, title, _ in unmatched}
     found = look_up_galleries(db, titles)
     selections = []
+    dates = load_set_dates(db) if any(not goat and found.get(title) for _, _, _, title, goat in unmatched) else {}
     for path, label, alias, title, goat in unmatched:
         result = found.get(title)
         if not result or not result[1]:
@@ -253,16 +203,16 @@ def report_galleries(db, unmatched, targeted):
             print(f"{label} - {reason}. YGOPRODeck base passcode: {card_page(alias)}")
             continue
         canonical, files = result
-        ranked = ranked_printings(files, goat=goat)
-        if goat and ranked:
-            selections.append((path, label, ranked[0]))
+        ranked = ranked_printings(files, goat=goat, dates=dates if not goat else None)
+        if ranked:
+            selections.append((path, label, ranked, goat))
         else:
             kind = "GOAT-era" if goat else "pre-errata"
             print(f"{label} - {len(ranked)} English printing candidates for {kind} review. {wiki_page(canonical)}")
             if targeted:
                 for file in ranked:
                     print(f"  {file.removeprefix('File:')}  {wiki_page(file)}")
-    return install_goat_printings(db, selections)
+    return install_printings(db, selections)
 
 
 def run_pre_errata(user_input):
@@ -301,7 +251,8 @@ def run_pre_errata(user_input):
                 source, digest = verified
                 if fetch_scan(db, path, source, digest):
                     saved += 1
-                    print(f"{label} - installed verified Yugipedia scan. {source}")
+                    set_code = printing_set(urlsplit(source).path)
+                    print(f"\n{label} - installed verified Yugipedia scan from set {set_code}. {source}")
                 else:
                     current += 1
                     print(f"{label} - verified Yugipedia scan already present.")

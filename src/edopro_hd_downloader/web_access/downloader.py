@@ -12,13 +12,14 @@ from PIL import Image, UnidentifiedImageError
 import requests
 
 from edopro_hd_downloader.commands.typing import DownloadCard
-from edopro_hd_downloader.card_identity import card_name, is_rush_id
+from edopro_hd_downloader.card_identity import api_identity, card_name, is_rush_id
 from edopro_hd_downloader.console import detail
 from edopro_hd_downloader.id_conversor import convert_id
 from edopro_hd_downloader.tracker import RETIRED_REASON, image_path, image_record, image_url, mark_unavailable
 from edopro_hd_downloader.web_access.jpeg_metadata import strip_exif
 from edopro_hd_downloader.web_access.placeholders import is_card_back
-from edopro_hd_downloader.web_access.request_helper import make_request
+from edopro_hd_downloader.web_access.request_helper import DownloadPaused, make_request
+from edopro_hd_downloader.web_access.yugipedia import find_card_scan
 
 IMAGE_WORKERS = 4
 IMAGE_ERRORS = (OSError, ValueError, requests.RequestException)
@@ -185,7 +186,40 @@ def card_request(db, card, *, source=None, refresh=False):
         if override:
             source = override["source"]
             refresh = False
-    return prepare_image(db, image_path(card), source, card.card_id, refresh=refresh, force=card.force)
+    path = image_path(card)
+    previous = image_record(db, path)
+    if (
+        urlsplit(source).hostname == "images.ygoprodeck.com" and previous
+        and urlsplit(previous["url"]).hostname == "img.yugipedia.com"
+        and not (refresh or card.force) and path.is_file()
+        and previous["digest"] == sha256(path.read_bytes()).hexdigest()
+    ):
+        return Outcome.CACHED
+    return prepare_image(db, path, source, card.card_id, refresh=refresh, force=card.force)
+
+
+def install_yugipedia_fallback(db, card, job, *, name=None):
+    if urlsplit(job.source).hostname != "images.ygoprodeck.com":
+        return None
+    identity = api_identity(db, card.card_id)
+    # An alternate image ID must not silently get the base card's artwork.
+    if name is None and identity and identity[1] != card.card_id:
+        return None
+    try:
+        scan = find_card_scan(db, name or (identity[0] if identity else card_name(db, card.card_id)), field=card.artwork)
+        if scan:
+            source, data = scan
+            if card.artwork:
+                data = strip_exif(data)
+            with db:
+                changed = save_image(db, job._replace(source=source), (data, None, None))
+            detail(f"{job.path.as_posix()} (ID {card.card_id}) - used Yugipedia scan. {source}")
+            if not changed:
+                return Outcome.UNCHANGED
+            return Outcome.REPLACED if job.digest else Outcome.SAVED
+    except (DownloadPaused, KeyError, *IMAGE_ERRORS):
+        pass
+    return None
 
 
 def download_image(db, card, *, source=None, refresh=False):
@@ -195,6 +229,9 @@ def download_image(db, card, *, source=None, refresh=False):
     try:
         return save_image(db, job, transfer_image(job))
     except UnavailableImage as error:
+        outcome = install_yugipedia_fallback(db, card, job)
+        if outcome is not None:
+            return outcome in (Outcome.SAVED, Outcome.REPLACED)
         mark_unavailable(db, job.path, card.card_id, str(error), job.source)
         return False
 
@@ -240,6 +277,10 @@ def finish_transfers(db, pending):
             with db:
                 changed = save_image(db, job, result)
         except UnavailableImage as error:
+            outcome = install_yugipedia_fallback(db, card, job)
+            if outcome is not None:
+                yield DownloadResult(card, outcome)
+                continue
             with db:
                 mark_unavailable(db, job.path, card.card_id, str(error), job.source)
             yield DownloadResult(card, Outcome.UNAVAILABLE, error)

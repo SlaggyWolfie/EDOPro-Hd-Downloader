@@ -41,6 +41,9 @@ def card_record(card_id, name, *, beta=None, former=None, images=None, field=Fal
 
 class PrereleaseTest(unittest.TestCase):
     def setUp(self):
+        fallback = patch("edopro_hd_downloader.prerelease.install_yugipedia_fallback", return_value=None)
+        fallback.start()
+        self.addCleanup(fallback.stop)
         temporary = TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.addCleanup(os.chdir, Path.cwd())

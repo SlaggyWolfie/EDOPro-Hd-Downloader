@@ -47,7 +47,9 @@ class ImagePolicyTest(unittest.TestCase):
         record = normalize({"id": 77, "name": "Example Card", "card_images": [{"id": 77}]})
         with closing(open_manifest()) as db, patch(
             "edopro_hd_downloader.web_access.downloader.make_request", return_value=response
-        ) as request, redirect_stdout(StringIO()) as output:
+        ) as request, patch(
+            "edopro_hd_downloader.web_access.downloader.find_card_scan", return_value=None
+        ), redirect_stdout(StringIO()) as output:
             with db:
                 db.execute("INSERT INTO catalogue VALUES (?, ?)", (77, json.dumps(record)))
             result = list(download_batch(db, [card]))
@@ -74,6 +76,29 @@ class ImagePolicyTest(unittest.TestCase):
         ]
         self.assertEqual(ranked_printings(files, goat=True), [files[1], files[0]])
         self.assertEqual(set(ranked_printings(files, goat=False)), {files[i] for i in (0, 1, 4, 5)})
+
+    def test_pre_errata_prefers_newer_rare_over_older_common(self):
+        old = "File:Example-LON-NA-C-1E.jpg"
+        latest = "File:Example-DB2-EN-R-1E.jpg"
+        foil = "File:Example-RA03-EN-SR-1E.jpg"
+        self.assertEqual(ranked_printings([old, latest, foil], goat=False,
+                                        dates={"LON": 10, "DB2": 20, "RA03": 30}),
+                         [latest, old, foil])
+
+    def test_missing_primary_image_is_saved_from_yugipedia_and_cached(self):
+        card = DownloadCard(77, False)
+        response = SimpleNamespace(status_code=200, headers={}, content=self.placeholder)
+        source = "https://img.yugipedia.com/a/ab/Example.jpg"
+        with closing(open_manifest()) as db, patch(
+            "edopro_hd_downloader.web_access.downloader.make_request", return_value=response
+        ) as primary, patch(
+            "edopro_hd_downloader.web_access.downloader.find_card_scan", return_value=(source, self.front)
+        ) as fallback:
+            self.assertEqual(list(download_batch(db, [card]))[0].outcome, Outcome.SAVED)
+            self.assertEqual(Path("pics/77.jpg").read_bytes(), self.front)
+            self.assertEqual(list(download_batch(db, [card]))[0].outcome, Outcome.CACHED)
+            primary.assert_called_once()
+            fallback.assert_called_once()
 
     def test_errata_discovers_aliased_goat_and_pre_errata_entries(self):
         path = Path("expansions/cards.cdb")
