@@ -19,7 +19,8 @@ Set `edopro_directory` if the launcher is stored elsewhere. You can use a relati
 | --- | --- |
 | Deck name without `.ydk` | Download images for card IDs in `deck/<name>.ydk`. |
 | `/allcards`, `/allfields`, `/alltokens` | Download card images, cropped Field Spell art, or token images. |
-| `/all` | Initialize sync on first use, download card images and Field Spell art, then run the alternate-art scan. |
+| `/all` | Initialize sync on first use, download card images and Field Spell art, process local prerelease entries using `/prerelease`, then run the alternate-art scan. |
+| `/allnoprerelease` | Run the previous `/all` workflow with sync initialization, bulk downloads, and the alternate-art scan. The dedicated prerelease stage is omitted. |
 | `/allbase` | Download only card images and Field Spell art. |
 | `/force <input>` | Refresh a deck or bulk download unconditionally. Selected artwork overrides still apply. |
 | `/sync`, `/sync now` | Process due refreshes. Add `now` to check the catalogue version immediately. |

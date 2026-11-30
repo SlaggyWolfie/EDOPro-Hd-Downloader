@@ -1,6 +1,6 @@
 from edopro_hd_downloader.command_handler import CommandHandler
 from edopro_hd_downloader.commands.cmd_allcards import COMMAND_ALLCARDS
-from edopro_hd_downloader.commands.cmd_all import COMMAND_ALL, COMMAND_ALLBASE
+from edopro_hd_downloader.commands.cmd_all import COMMAND_ALL, COMMAND_ALLBASE, COMMAND_ALLNOPRERELEASE
 from edopro_hd_downloader.commands.cmd_altarts import COMMAND_ALTARTS
 from edopro_hd_downloader.commands.cmd_art import COMMAND_ART
 from edopro_hd_downloader.commands.cmd_auditpics import COMMAND_AUDITPICS
@@ -21,6 +21,7 @@ from os import makedirs
 def setup_commands():
 	CommandHandler.add_command(COMMAND_ALL)
 	CommandHandler.add_command(COMMAND_ALLBASE)
+	CommandHandler.add_command(COMMAND_ALLNOPRERELEASE)
 	CommandHandler.add_command(COMMAND_ALLCARDS)
 	CommandHandler.add_command(COMMAND_ALLFIELDS)
 	CommandHandler.add_command(COMMAND_EXIT)
