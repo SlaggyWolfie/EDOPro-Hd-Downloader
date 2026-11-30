@@ -7,7 +7,7 @@ import sqlite3
 
 from PIL import Image
 
-from edopro_hd_downloader.card_identity import install_databases
+from edopro_hd_downloader.card_identity import install_databases, is_tbr_id
 from edopro_hd_downloader.commands.typing import DownloadCard
 from edopro_hd_downloader.tracker import image_path
 from edopro_hd_downloader.web_access.downloader import ImageRequest, save_image
@@ -83,7 +83,8 @@ def usable_replacement(paths):
 def retirement_mappings(catalogue, today, *, requested=None, selected=()):
     candidates = {
         beta_id: record for beta_id, record in released_replacements(catalogue, today)
-        if beta_id not in selected and (requested is None or beta_id in requested)
+        if not (is_tbr_id(beta_id) or is_tbr_id(record['id']))
+        and beta_id not in selected and (requested is None or beta_id in requested)
     }
     if not candidates:
         return candidates

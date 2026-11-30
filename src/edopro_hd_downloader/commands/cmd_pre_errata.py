@@ -15,7 +15,7 @@ from PIL import Image, UnidentifiedImageError
 import requests
 
 from edopro_hd_downloader.console import progress_iter
-from edopro_hd_downloader.card_identity import card_page, install_databases
+from edopro_hd_downloader.card_identity import card_page, install_databases, is_tbr_id
 from edopro_hd_downloader.commands.typing import DownloaderCommand
 from edopro_hd_downloader.commands.utils import get_args
 from edopro_hd_downloader.tracker import image_record, open_manifest
@@ -91,7 +91,8 @@ def read_errata_cards():
                       AND (lower(rtrim(texts.name)) LIKE '% (pre-errata)'
                            OR lower(rtrim(texts.name)) LIKE '% (goat)')
                 """):
-                    cards.setdefault(code, set()).add((alias, name.strip()))
+                    if not (is_tbr_id(code) or is_tbr_id(alias)):
+                        cards.setdefault(code, set()).add((alias, name.strip()))
         except sqlite3.Error as error:
             print(f"Could not read pre-errata cards from {path}: {error}")
     return cards

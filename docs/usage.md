@@ -43,7 +43,7 @@ Chain commands or deck names with `;`, for example `/sync; /silent /allbase`. Co
 
 ## Card formats and unavailable images
 
-Regular commands exclude Rush Duel by YGOPRODeck format metadata and Project Ignis passcodes. Existing Rush Duel images stay in place. [YGOPRODeck API guide](https://ygoprodeck.com/api-guide/) · [Project Ignis passcode conventions](https://github.com/ProjectIgnis/BabelCDB#guidelines-for-passcodes)
+Regular commands exclude Rush Duel by YGOPRODeck format metadata and Project Ignis passcodes. Existing Rush Duel images stay in place. The downloader also skips local EDOPro IDs marked TBR (To Be Removed), including compound labels, and leaves their existing files alone. [YGOPRODeck API guide](https://ygoprodeck.com/api-guide/) · [Project Ignis passcode conventions](https://github.com/ProjectIgnis/BabelCDB#guidelines-for-passcodes)
 
 The downloader rejects recognized card backs, missing image URLs, and non-JPEG responses. It tries a matching Yugipedia gallery image if the primary source is unavailable. The fallback requires suitable proportions and at least 480 × 680 pixels for a full card or 480 pixels on each side for a Field Spell artwork crop. When neither source yields a usable file, the downloader keeps the previous unavailable-art behavior and links to the YGOPRODeck entry when known. It reports the filename, card name when available, and passcode, and records the status in SQLite. If a download fails while a usable local picture already exists, the existing picture stays in place. Run `/auditpics` to remove recognized card backs and HTML pages saved as images. Ordinary downloads skip a recently unavailable URL for a day. Use `/sync card <ID>` or a targeted forced download to recheck it sooner.
 

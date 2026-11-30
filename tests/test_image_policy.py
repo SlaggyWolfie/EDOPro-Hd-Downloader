@@ -13,6 +13,7 @@ from unittest.mock import patch
 from PIL import Image
 from requests import HTTPError, Response
 
+from edopro_hd_downloader.card_identity import is_tbr_id, refresh_tbr_ids
 from edopro_hd_downloader.commands.cmd_auditpics import audit_pictures
 from edopro_hd_downloader.commands.cmd_cleanexif import clean_crops
 from edopro_hd_downloader.commands.cmd_pre_errata import ranked_printings, read_errata_cards, run_pre_errata
@@ -202,6 +203,37 @@ class ImagePolicyTest(unittest.TestCase):
             self.assertIsNone(db.execute("SELECT 1 FROM images WHERE path=?", (invalid.as_posix(),)).fetchone())
             entry = db.execute("SELECT reason FROM unavailable_images WHERE path=?", (invalid.as_posix(),)).fetchone()
             self.assertEqual(entry[0], "HTML page saved as an image")
+
+    def test_tbr_entries_are_neither_downloaded_nor_cleaned_up(self):
+        with closing(sqlite3.connect("cards.cdb")) as db, db:
+            db.executescript("""
+                CREATE TABLE texts (id INTEGER, name TEXT);
+                INSERT INTO texts VALUES (77, 'TBR - Example'),
+                                         (78, 'Example (Anime/TBR)'),
+                                         (79, 'Example (Manga) - TBR'),
+                                         (80, 'Nightbringer Dragon');
+            """)
+        card_path = Path("pics/77.jpg")
+        crop_path = Path("pics/field/78.jpg")
+        for path in (card_path, crop_path):
+            path.write_bytes(b"<!DOCTYPE html><title>404</title>")
+        with (
+            patch("edopro_hd_downloader.card_identity.TBR_IDS", set()),
+            patch("edopro_hd_downloader.web_access.downloader.make_request") as request,
+            closing(open_manifest()) as db,
+            redirect_stdout(StringIO()),
+        ):
+            refresh_tbr_ids()
+            self.assertTrue(all(is_tbr_id(code) for code in (77, 78, 79)))
+            self.assertFalse(is_tbr_id(80))
+            cards = [DownloadCard(77, False, force=True), DownloadCard(78, True), DownloadCard(79, False)]
+            self.assertEqual(list(download_batch(db, cards)), [DownloadResult(card, Outcome.TBR) for card in cards])
+            request.assert_not_called()
+            audit_pictures("/auditpics")
+            clean_crops("/cleanexif")
+            self.assertTrue(card_path.exists())
+            self.assertTrue(crop_path.exists())
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM unavailable_images").fetchone()[0], 0)
 
     def test_rush_cards_are_excluded_by_format_and_ignis_id(self):
         records = [

@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 from PIL import Image
 import requests
 
-from edopro_hd_downloader.card_identity import card_name, is_rush_id
+from edopro_hd_downloader.card_identity import card_name, is_rush_id, is_tbr_id
 from edopro_hd_downloader.commands.typing import DownloadCard, DownloaderCommand
 from edopro_hd_downloader.commands.utils import get_args
 from edopro_hd_downloader.console import spinner
@@ -161,7 +161,7 @@ def purge(user_input, *, heavy=False):
                     (path, card_id, artwork)
                     for artwork, root in ((False, Path("pics")), (True, Path("pics/field")))
                     for card_id, paths in sorted(picture_index(root).items())
-                    if card_id not in selected and not is_rush_id(card_id)
+                    if card_id not in selected and not (is_rush_id(card_id) or is_tbr_id(card_id))
                     for path in sorted(paths)
                 ]
             else:

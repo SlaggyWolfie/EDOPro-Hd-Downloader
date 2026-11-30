@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 import requests
 
 from edopro_hd_downloader.console import progress_iter
-from edopro_hd_downloader.card_identity import is_rush_id
+from edopro_hd_downloader.card_identity import is_rush_id, is_tbr_id
 from edopro_hd_downloader.commands.typing import DownloadCard
 from edopro_hd_downloader.console import detail
 from edopro_hd_downloader.prerelease_retirement import (
@@ -46,7 +46,7 @@ def read_prerelease_cards():
                     WHERE datas.ot IN (256, 257, 258, 259)
                 """)
                 for card_id, name, card_type, alias in rows:
-                    if name and not is_rush_id(card_id):
+                    if name and not (is_rush_id(card_id) or is_tbr_id(card_id)):
                         cards[card_id].add(PrereleaseCard(name, bool(card_type & TYPE_FIELD), alias))
         except sqlite3.Error as error:
             print(f"Could not read prerelease card data from {path}: {error}")

@@ -1,10 +1,13 @@
 import json
 from contextlib import closing
 from pathlib import Path
+import re
 import sqlite3
 
 API_IDENTITIES = {}
 RUSH_IDS = set()
+TBR_IDS = set()
+TBR_LABEL = re.compile(r'(?<!\w)tbr(?!\w)', re.IGNORECASE)
 
 
 def is_rush_id(card_id):
@@ -34,6 +37,25 @@ def install_databases():
     yield from sorted(Path("repositories").glob("*/*.cdb"))
     if Path("cards.cdb").is_file():
         yield Path("cards.cdb")
+
+
+def refresh_tbr_ids():
+    ids = set()
+    for path in install_databases():
+        try:
+            with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as cards:
+                ids.update(
+                    code for code, name in cards.execute("SELECT id, name FROM texts WHERE name LIKE '%TBR%'")
+                    if TBR_LABEL.search(name)
+                )
+        except sqlite3.Error:
+            continue
+    TBR_IDS.clear()
+    TBR_IDS.update(ids)
+
+
+def is_tbr_id(card_id):
+    return card_id in TBR_IDS
 
 
 def api_identity(db, card_id):

@@ -6,7 +6,7 @@ from urllib.parse import urlsplit
 
 import requests
 
-from edopro_hd_downloader.card_identity import is_rush_id, is_rush_record
+from edopro_hd_downloader.card_identity import is_rush_id, is_rush_record, is_tbr_id
 from edopro_hd_downloader.commands.typing import DownloadCard, DownloaderCommand
 from edopro_hd_downloader.commands.utils import get_args
 from edopro_hd_downloader.constants import YGOPRODECK_CARDS_URL
@@ -48,7 +48,7 @@ def read_catalogue(db):
 
 def cards_for(record):
     for image in record["images"]:
-        if is_rush_id(image["id"]):
+        if is_rush_id(image["id"]) or is_tbr_id(image["id"]):
             continue
         yield DownloadCard(image["id"], False)
         if record["field"]:
@@ -121,7 +121,10 @@ def update_catalogue(db, now, *, check_now=False):
 
 
 def process_pending(db, now):
-    rows = db.execute("SELECT * FROM pending WHERE due <= ? ORDER BY due, id, artwork", (now,)).fetchall()
+    rows = [
+        row for row in db.execute("SELECT * FROM pending WHERE due <= ? ORDER BY due, id, artwork", (now,))
+        if not is_tbr_id(row["id"])
+    ]
     sources = {}
     if rows:
         for record in read_catalogue(db):

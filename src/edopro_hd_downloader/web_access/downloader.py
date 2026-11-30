@@ -12,7 +12,7 @@ from PIL import Image, UnidentifiedImageError
 import requests
 
 from edopro_hd_downloader.commands.typing import DownloadCard
-from edopro_hd_downloader.card_identity import api_identity, card_name, is_rush_id
+from edopro_hd_downloader.card_identity import api_identity, card_name, is_rush_id, is_tbr_id
 from edopro_hd_downloader.console import detail
 from edopro_hd_downloader.id_conversor import convert_id
 from edopro_hd_downloader.tracker import RETIRED_REASON, image_path, image_record, image_url, mark_unavailable
@@ -37,6 +37,7 @@ class Outcome(Enum):
     UNAVAILABLE = auto()
     RECENTLY_UNAVAILABLE = auto()
     RUSH = auto()
+    TBR = auto()
     RETIRED = auto()
     DUPLICATE = auto()
     FAILED = auto()
@@ -167,6 +168,8 @@ def save_image(db, job, result):
 
 def fetch_image(db, path, source, *, refresh=False, force=False):
     card_id = int(path.stem)
+    if is_tbr_id(card_id):
+        raise ValueError(f"Card {card_id} is marked TBR.")
     if is_rush_id(card_id):
         raise ValueError(f"{path.as_posix()} - {card_name(db, card_id)} (ID {card_id}) - Rush Duel skipped.")
     job = prepare_image(db, path, source, card_id, refresh=refresh, force=force)
@@ -174,6 +177,8 @@ def fetch_image(db, path, source, *, refresh=False, force=False):
 
 
 def card_request(db, card, *, source=None, refresh=False):
+    if is_tbr_id(card.card_id) or is_tbr_id(convert_id(card.card_id)):
+        return Outcome.TBR
     if is_rush_id(card.card_id):
         path = image_path(card)
         detail(f"{path.as_posix()} - {card_name(db, card.card_id)} (ID {card.card_id}) - Rush Duel skipped.")

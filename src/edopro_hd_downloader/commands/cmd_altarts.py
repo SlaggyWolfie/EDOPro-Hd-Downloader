@@ -8,7 +8,7 @@ from time import time
 import requests
 
 from edopro_hd_downloader.console import progress_iter
-from edopro_hd_downloader.card_identity import is_rush_id, is_rush_record
+from edopro_hd_downloader.card_identity import is_rush_id, is_rush_record, is_tbr_id
 from edopro_hd_downloader.commands.typing import DownloadCard, DownloaderCommand
 from edopro_hd_downloader.commands.utils import get_args
 from edopro_hd_downloader.constants import ID_CONVERSION, YGOPRODECK_CARDS_URL
@@ -114,6 +114,7 @@ def missing_alternates(db, requested, installed, aliases):
         for code in {card["id"], *(image["id"] for image in card["images"])}:
             by_code[code] = card
 
+    requested = {code for code in requested if not is_tbr_id(code)}
     reverse_ids = {target: source for source, target in ID_CONVERSION.items()}
     ids = {reverse_ids.get(code, code) for code in requested}
     parents = {reverse_ids.get(aliases[code], aliases[code]) for code in requested if code in aliases}
@@ -123,7 +124,7 @@ def missing_alternates(db, requested, installed, aliases):
         reverse_ids.get(code, code) for code, parent in aliases.items()
         if reverse_ids.get(parent, parent) in families and code not in installed
     )
-    ids = {code for code in ids if not is_rush_id(code)}
+    ids = {code for code in ids if not is_rush_id(code) and not is_tbr_id(code)}
     unknown = ids - by_code.keys()
     recovered, deferred = lookup_unknown(db, unknown, by_name) if unknown else ({}, set())
     unmatched = unknown - recovered.keys() - deferred
@@ -151,7 +152,9 @@ def missing_alternates(db, requested, installed, aliases):
 
     return [
         card for card in (DownloadCard(code, False) for code in sorted(variants))
-        if not is_rush_id(card.card_id) and ID_CONVERSION.get(card.card_id, card.card_id) not in installed
+        if not (is_rush_id(card.card_id) or is_tbr_id(card.card_id))
+        and not is_tbr_id(ID_CONVERSION.get(card.card_id, card.card_id))
+        and ID_CONVERSION.get(card.card_id, card.card_id) not in installed
         and not image_path(card).exists()
     ]
 
@@ -168,6 +171,7 @@ def run_altarts(user_input):
             if args:
                 for card_id in sorted(code for code in requested if is_rush_id(code)):
                     print(f"Skipped Rush Duel card {card_id}.")
+            requested = {code for code in requested if not is_tbr_id(code)}
             if not requested:
                 print("No numeric picture files found in pics.")
                 return []
