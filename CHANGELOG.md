@@ -2,29 +2,33 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
-## 3.5.6
+## 3.6.0
+
+Adds verified Yugipedia artwork fallbacks for EDOPro aliases, broader prerelease matching, and concurrent YGOPRODeck downloads. The artwork guide documents the lookup order and verification checks. [Release and downloads](https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/releases/tag/3.6) · [Changes since 3.5.0](https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/compare/3.5.0...3.6)
+
+### 3.5.6
 
 - Handle palette transparency explicitly when converting artwork for matching or JPEG output.
 
-## 3.5.5
+### 3.5.5
 
 - Use existing EDOPro alias mappings and stock illustrations to verify Yugipedia scans from the parent card page or gallery when YGOPRODeck has no exact artwork match.
 
-## 3.5.4
+### 3.5.4
 
 - Search Yugipedia card pages alongside galleries. Use confirmed extended scans under their variant IDs and keep Field Spell crops separate from full-card scans.
 
-## 3.5.3
+### 3.5.3
 
 - Kept YGOPRODeck artwork first regardless of language. Yugipedia can use Japanese prints when suitable English artwork is unavailable.
 - Added prerelease gallery lookup by Japanese set number when local and published card names differ. Confirmed extended printings stay separate from base artwork.
 - `/altarts` checks for known missing extended variants before reporting misses and leaves historical IDs to `/errata`.
 
-## 3.5.2
+### 3.5.2
 
 - Raised the experimental YGOPRODeck image rate to 20 starts per rolling second with up to 32 overlapping transfer jobs. Card data and other image hosts retain separate pacing and cooldowns.
 
-## 3.5.1
+### 3.5.1
 
 - Parallelized independent YGOPRODeck alternate-art lookups with up to eight workers under a shared 20-request-per-second card-data limit.
 - Reused the sync catalogue in `/all` and `/allnoprerelease`. The bulk-only fallback derives card and crop lists from one catalogue request.

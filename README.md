@@ -1,4 +1,4 @@
-# EDOPro HD Downloader 3.5.6
+# EDOPro HD Downloader 3.6.0
 
 Silly fork of NiiMiyo’s Python downloader for Project Ignis: EDOPro. It downloads full-card JPEGs and cropped Field Spell artwork from YGOPRODeck and Yugipedia.
 
@@ -34,25 +34,13 @@ The Python package lives in `src/edopro_hd_downloader/` and tests live in `tests
 - Alternate-art discovery and printing overrides, with cleanup for card-back placeholders and Field Spell EXIF.
 - Portable configuration, existing EDOPro folder support, and a standalone Windows build.
 
-**New in 3.5.6** — Transparent PNG scans no longer interrupt the CLI progress line with a Pillow warning.
+### Changes since 3.5.0
 
-**New in 3.5.5** — Alternate artwork can be verified against the stock EDOPro image for an alias before installing a higher-quality Yugipedia scan.
+- Finds missing alternate scans in Yugipedia card pages and galleries and verifies them against Project Ignis artwork for the exact EDOPro alias.
+- Matches prerelease artwork by Japanese printing code when names have changed and finds confirmed extended scans under their variant IDs.
+- Overlaps independent YGOPRODeck requests and reuses the sync catalogue during bulk runs.
 
-**New in 3.5.4** — Yugipedia scans can now come from the card page as well as the gallery. This includes confirmed extended art such as Blue-Eyes Chaos MAXIMUM Dragon.
-
-**New in 3.5.3** — Improved prerelease and alternate artwork matching. Japanese scans can fill gaps when an English Yugipedia scan is unavailable, with YGOPRODeck preferred first.
-
-**3.5.2** — Experimental faster YGOPRODeck image downloads with separate request pacing and backoff.
-
-**3.5.1** — `/altarts` overlaps card-data requests and `/all` reuses the sync catalogue.
-
-### Changes since 3.4.0
-
-- `/all` covers prerelease, alternate, and extended artwork. `/errata` handles historical Pre-Errata and GOAT printings. Yugipedia can supply missing card images.
-- `/purge` handles obsolete prerelease copies. `/purgeheavy` also scans for stock EDOPro images. `/clear` resets the downloader database while keeping image files.
-- Long-running commands show live counters. `/silent` gives compact output, and a semicolon chains commands at the same prompt.
-
-[3.5.0 release and Windows download](https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/releases/tag/3.5.0)
+[3.6 release and Windows download](https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/releases/tag/3.6)
 
 [Read the full changelog since NiiMiyo v2.3](CHANGELOG.md).
 
