@@ -7,6 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from edopro_hd_downloader.commands.typing import DownloadCard
+from edopro_hd_downloader.console import detail
 from edopro_hd_downloader.main import main
 from edopro_hd_downloader.tracker import open_manifest
 from edopro_hd_downloader.web_access.downloader import DownloadResult, Outcome
@@ -25,6 +26,7 @@ class CliTest(unittest.TestCase):
         def download(db, cards, *, sources):
             if cards:
                 events.append(tuple(cards))
+                detail("Image detail from test batch.")
                 if paused:
                     raise DownloadPaused("test cooldown")
             for card in cards:
@@ -82,9 +84,26 @@ class CliTest(unittest.TestCase):
         self.assertIn("Download paused.", output)
         self.assertIn("Download batch stopped: 0/2 handled", output)
 
+    def test_silent_can_combine_with_force_and_resets_after_the_command(self):
+        for command in ("/silent /force /allbase", "/force /silent /allbase"):
+            events, output = self.run_cli(command, "/allbase")
+            self.assertTrue(all(card.force for card in events[0]))
+            self.assertTrue(all(not card.force for card in events[1]))
+            self.assertIn("2/2  Downloading artwork (finished)", output)
+            self.assertEqual(output.count("Image detail from test batch."), 1)
+            self.assertNotIn("\r", output)
+
+    def test_verbose_output_separates_details_progress_and_stages(self):
+        with patch("edopro_hd_downloader.download_progress.UPDATE_INTERVAL", 0):
+            _, output = self.run_cli("/all")
+        self.assertIn("image entries.\n\nImage detail from test batch.", output)
+        self.assertIn("test batch.\n\nDownload batch: 1/2 handled", output)
+        self.assertIn("0 failed.\n\nDownload batch finished", output)
+        self.assertIn("0 failed\n\nProcessing prerelease artwork...", output)
+
     def test_help_aliases_print_the_same_manual(self):
         _, help_output = self.run_cli("/help")
         for alias in ("/man", "/manual"):
             self.assertEqual(self.run_cli(alias)[1], help_output)
-        for command in ("/allbase", "/allnoprerelease", "/prerelease", "/sync", "/altarts", "/art use", "/cleanexif", "/checkupdate"):
+        for command in ("/silent", "/allbase", "/allnoprerelease", "/prerelease", "/sync", "/altarts", "/art use", "/cleanexif", "/checkupdate"):
             self.assertIn(command, help_output)

@@ -13,6 +13,7 @@ from edopro_hd_downloader.commands.cmd_force import COMMAND_FORCE
 from edopro_hd_downloader.commands.cmd_help import COMMAND_HELP, HELP_ALIASES
 from edopro_hd_downloader.commands.cmd_prerelease import COMMAND_PRERELEASE
 from edopro_hd_downloader.commands.cmd_purge import COMMAND_PURGE
+from edopro_hd_downloader.commands.cmd_silent import COMMAND_SILENT
 from edopro_hd_downloader.sync import COMMAND_SYNC
 from edopro_hd_downloader.constants import SETUP_CREATION_FOLDERS
 
@@ -26,6 +27,7 @@ def setup_commands():
 	CommandHandler.add_command(COMMAND_ALLFIELDS)
 	CommandHandler.add_command(COMMAND_EXIT)
 	CommandHandler.add_command(COMMAND_FORCE)
+	CommandHandler.add_command(COMMAND_SILENT)
 	CommandHandler.add_command(COMMAND_HELP)
 	for alias in HELP_ALIASES:
 		CommandHandler.add_command(alias)

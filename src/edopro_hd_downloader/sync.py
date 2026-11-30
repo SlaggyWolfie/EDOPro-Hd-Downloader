@@ -10,6 +10,7 @@ from edopro_hd_downloader.card_identity import is_rush_id, is_rush_record
 from edopro_hd_downloader.commands.typing import DownloadCard, DownloaderCommand
 from edopro_hd_downloader.commands.utils import get_args
 from edopro_hd_downloader.constants import YGOPRODECK_CARDS_URL
+from edopro_hd_downloader.console import detail
 from edopro_hd_downloader.download_progress import report_downloads
 from edopro_hd_downloader.tracker import image_path, open_manifest
 from edopro_hd_downloader.web_access.downloader import Outcome, download_batch
@@ -144,8 +145,8 @@ def process_pending(db, now):
         with db:
             if error:
                 if outcome is Outcome.FAILED:
-                    print(f"{image_path(card).as_posix()} (ID {card.card_id}) - {error}.")
-                print(f"Card {card.card_id} queued for retry.")
+                    detail(f"{image_path(card).as_posix()} (ID {card.card_id}) - {error}.")
+                detail(f"Card {card.card_id} queued for retry.")
                 db.execute("UPDATE pending SET due = ? WHERE id = ? AND artwork = ?", (now + DAY, *key))
             elif cards[card]:
                 db.execute("DELETE FROM pending WHERE id = ? AND artwork = ?", key)

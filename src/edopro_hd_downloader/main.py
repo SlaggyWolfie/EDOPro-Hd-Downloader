@@ -5,6 +5,7 @@ from traceback import print_exc
 from edopro_hd_downloader.commands.setup import setup_commands, setup_folders
 from edopro_hd_downloader.commands.typing import download_stages
 from edopro_hd_downloader.config import configure_working_directory, state_path
+from edopro_hd_downloader.console import command_console, detail
 from edopro_hd_downloader.constants import INPUT_STRING, INTRO_STRING
 from edopro_hd_downloader.download_progress import report_downloads
 from edopro_hd_downloader.input_handler import handle_input
@@ -23,16 +24,18 @@ def main():
         with closing(open_manifest()) as db:
             while True:
                 try:
-                    result = handle_input(input(INPUT_STRING))
-                    if result is None:
-                        print("Deck or command not found.")
-                        continue
-                    for cards in download_stages(result):
-                        cards, sources = resolve_prerelease_batch(db, cards)
-                        results = download_batch(db, cards, sources=sources)
-                        for item in report_downloads(results, len(cards), "Download batch"):
-                            if item.outcome is Outcome.FAILED:
-                                print(f"{image_path(item.card).as_posix()} (ID {item.card.card_id}) - {item.error}")
+                    user_input = input(INPUT_STRING)
+                    with command_console():
+                        result = handle_input(user_input)
+                        if result is None:
+                            print("Deck or command not found.")
+                            continue
+                        for cards in download_stages(result):
+                            cards, sources = resolve_prerelease_batch(db, cards)
+                            results = download_batch(db, cards, sources=sources)
+                            for item in report_downloads(results, len(cards), "Download batch"):
+                                if item.outcome is Outcome.FAILED:
+                                    detail(f"{image_path(item.card).as_posix()} (ID {item.card.card_id}) - {item.error}")
                 except DownloadPaused as error:
                     print(f"Download paused. {error}")
     except (EOFError, KeyboardInterrupt):

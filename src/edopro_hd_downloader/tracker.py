@@ -2,6 +2,7 @@ from pathlib import Path
 import sqlite3
 from time import time
 
+from edopro_hd_downloader.console import detail
 from edopro_hd_downloader.card_identity import card_name
 
 from edopro_hd_downloader.commands.typing import DownloadCard
@@ -90,4 +91,4 @@ def mark_unavailable(db, path, card_id, reason, source=None, *, remove=False):
     outcome = "Existing image kept." if existing else "Image unavailable."
     if remove and not existing:
         outcome = "Removed local file. Image unavailable."
-    print(f"{path.as_posix()} - {name} (ID {card_id}) - {reason}. {outcome}")
+    detail(f"{path.as_posix()} - {name} (ID {card_id}) - {reason}. {outcome}")

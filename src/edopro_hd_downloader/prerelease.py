@@ -12,6 +12,7 @@ import requests
 
 from edopro_hd_downloader.card_identity import is_rush_id
 from edopro_hd_downloader.commands.typing import DownloadCard
+from edopro_hd_downloader.console import detail
 from edopro_hd_downloader.prerelease_retirement import (
     picture_index,
     refresh_prerelease_image,
@@ -143,12 +144,12 @@ def resolve_prerelease_batch(db, cards):
                         try:
                             if refresh_prerelease_image(db, old, replacement):
                                 refreshed += 1
-                                print(f"{old.as_posix()} - {record['name']} - refreshed from {replacement.as_posix()}.")
+                                detail(f"{old.as_posix()} - {record['name']} - refreshed from {replacement.as_posix()}.")
                             else:
                                 unchanged += 1
                         except (OSError, ValueError) as error:
                             failed += 1
-                            print(f"Could not refresh {old.as_posix()} from {replacement.as_posix()}. {error}")
+                            detail(f"Could not refresh {old.as_posix()} from {replacement.as_posix()}. {error}")
                     continue
 
             source = match_source(card, entries, indexes)

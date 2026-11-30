@@ -13,6 +13,7 @@ import requests
 
 from edopro_hd_downloader.commands.typing import DownloadCard
 from edopro_hd_downloader.card_identity import card_name, is_rush_id
+from edopro_hd_downloader.console import detail
 from edopro_hd_downloader.id_conversor import convert_id
 from edopro_hd_downloader.tracker import RETIRED_REASON, image_path, image_record, image_url, mark_unavailable
 from edopro_hd_downloader.web_access.jpeg_metadata import strip_exif
@@ -174,7 +175,7 @@ def fetch_image(db, path, source, *, refresh=False, force=False):
 def card_request(db, card, *, source=None, refresh=False):
     if is_rush_id(card.card_id):
         path = image_path(card)
-        print(f"{path.as_posix()} - {card_name(db, card.card_id)} (ID {card.card_id}) - Rush Duel skipped.")
+        detail(f"{path.as_posix()} - {card_name(db, card.card_id)} (ID {card.card_id}) - Rush Duel skipped.")
         return Outcome.RUSH
     source = source or image_url(card)
     if not card.artwork:

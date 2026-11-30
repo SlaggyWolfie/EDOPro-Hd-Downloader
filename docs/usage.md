@@ -22,6 +22,7 @@ Set `edopro_directory` if the launcher is stored elsewhere. You can use a relati
 | `/all` | Initialize sync on first use, download card images and Field Spell art, process local prerelease entries using `/prerelease`, then run the alternate-art scan. |
 | `/allnoprerelease` | Run the previous `/all` workflow with sync initialization, bulk downloads, and the alternate-art scan. The dedicated prerelease stage is omitted. |
 | `/allbase` | Download only card images and Field Spell art. |
+| `/silent <input>` | Show a live counter and activity for a deck or download command. Redirected output uses plain text. Can be combined with `/force`. |
 | `/force <input>` | Refresh a deck or bulk download unconditionally. Selected artwork overrides still apply. |
 | `/sync`, `/sync now` | Process due refreshes. Add `now` to check the catalogue version immediately. |
 | `/sync card <ID>` | Refresh a catalogue card by card or image ID. |

@@ -3,6 +3,7 @@ from contextlib import closing
 from edopro_hd_downloader.commands.cmd_altarts import run_altarts
 from edopro_hd_downloader.commands.cmd_prerelease import download_prerelease
 from edopro_hd_downloader.commands.typing import DownloadCard, DownloaderCommand
+from edopro_hd_downloader.console import activity
 from edopro_hd_downloader.sync import run_sync
 from edopro_hd_downloader.tracker import open_manifest
 from edopro_hd_downloader.web_access.ygoprodeck_api import get_all_cards, get_all_fields
@@ -21,17 +22,17 @@ def all_stages(user_input, *, include_prerelease=True):
             "SELECT 1 FROM settings WHERE key = 'catalogue_version'"
         ).fetchone()
     if not has_baseline:
-        print("Initializing the sync catalogue...")
+        activity("Initializing the sync catalogue...")
         run_sync("/sync")
 
-    print("Downloading card and Field Spell images...")
+    activity("Downloading card and Field Spell images...")
     yield bulk_cards(user_input)
 
     if include_prerelease:
-        print("Processing prerelease artwork...")
+        activity("Processing prerelease artwork...")
         yield download_prerelease("/prerelease")
 
-    print("Looking for missing alternate artwork...")
+    activity("Looking for missing alternate artwork...")
     yield run_altarts("/altarts")
 
 

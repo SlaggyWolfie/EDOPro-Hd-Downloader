@@ -2,6 +2,11 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.4.4
+
+- Added `/silent` for compact download progress with a spinner, counter, and current activity. The modifier can be combined with `/force`.
+- Added blank lines between download stages, image details, progress updates, and batch summaries.
+
 ## 3.4.3
 
 - Added prerelease artwork processing to `/all`, after bulk cards and Field Spell crops and before the alternate-art scan. Added `/allnoprerelease` for the previous workflow and kept standalone `/prerelease`.
