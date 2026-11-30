@@ -41,7 +41,7 @@ def read_pre_errata_cards():
 def run_pre_errata(user_input):
     args = get_args(user_input).split()
     if any(not code.isascii() or not code.isdecimal() or len(code) > 9 for code in args):
-        print("Use /pre-errata [ID ...] with EDOPro pre-errata passcodes.")
+        print("Use /errata [ID ...] with EDOPro pre-errata passcodes.")
         return []
 
     cards = read_pre_errata_cards()
@@ -90,6 +90,6 @@ def run_pre_errata(user_input):
 
 
 COMMAND_PRE_ERRATA = DownloaderCommand(
-    "pre-errata", "installs verified pre-errata images for local EDOPro entries",
-    run_pre_errata, "pre-errata [ID ...]",
+    "errata", "installs verified pre-errata images for local EDOPro entries",
+    run_pre_errata, "errata [ID ...]",
 )

@@ -4,6 +4,7 @@ This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiM
 
 ## 3.4.6
 
+- Renamed `/pre-errata` to `/errata`.
 - Added YGOPRODeck card-page links to unavailable artwork messages when the catalogue entry can be identified.
 
 ## 3.4.5

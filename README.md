@@ -36,7 +36,7 @@ The Python package lives in `src/edopro_hd_downloader/` and tests live in `tests
 
 **New in 3.4.6** — unavailable artwork messages link to the matching YGOPRODeck card when known.
 
-**3.4.5** — `/pre-errata` installs verified historical card renders for supported EDOPro entries.
+**3.4.5** — `/errata` installs verified historical card renders for supported EDOPro entries.
 
 **3.4.4** — `/silent` shows compact download progress, and the standard log groups related output.
 

@@ -33,7 +33,7 @@ Where `/purge preview` identifies usable released artwork, `/prerelease` refresh
 
 ## Pre-errata images
 
-Use `/pre-errata` to scan local EDOPro databases for entries marked `(Pre-Errata)`, or `/pre-errata 17412731 96782896` to target Elder Entity Norden and Mind Master. These are the first two verified matches. Their YGOPRODeck renders show the old effects and are saved under the EDOPro pre-errata IDs in `pics/`.
+Use `/errata` to scan local EDOPro databases for entries marked `(Pre-Errata)`, or `/errata 17412731 96782896` to target Elder Entity Norden and Mind Master. These are the first two verified matches. Their YGOPRODeck renders show the old effects and are saved under the EDOPro pre-errata IDs in `pics/`.
 
 YGOPRODeck's public API lists alternate images and printings separately. It does not label images by erratum. The downloader checks the local alias and a known image checksum before installing each verified render. It skips other entries and any download whose bytes have changed. [YGOPRODeck API guide](https://ygoprodeck.com/api-guide/)
 

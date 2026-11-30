@@ -79,13 +79,13 @@ class ImagePolicyTest(unittest.TestCase):
             # Start with a valid local image other than the reviewed render.
             path.write_bytes(jpeg(Image.new("RGB", (120, 180), "red")))
             previous = path.read_bytes()
-            run_pre_errata("/pre-errata 77")
+            run_pre_errata("/errata 77")
             self.assertEqual(path.read_bytes(), previous)
             self.assertIn("changed since verification", log.getvalue())
             response.content = old
-            run_pre_errata("/pre-errata 77")
+            run_pre_errata("/errata 77")
             self.assertEqual(path.read_bytes(), old)
-            run_pre_errata("/pre-errata 77")
+            run_pre_errata("/errata 77")
             self.assertEqual(request.call_count, 2)
 
     def test_audit_removes_only_placeholders_and_records_them_as_missing(self):

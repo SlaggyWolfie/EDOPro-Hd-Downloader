@@ -30,7 +30,7 @@ Set `edopro_directory` if the launcher is stored elsewhere. You can use a relati
 | `/altarts [ID ...]` | Download missing artwork for cards in `pics` or for the specified card and image IDs. |
 | `/art list`, `/art use <set-code> <region>`, `/art reset <passcode>` | List, install, or reset a printing-specific override. |
 | `/prerelease [ID ...]` | Download artwork mapped from EDOPro's local prerelease card databases. |
-| `/pre-errata [ID ...]` | Install verified historical images for local pre-errata cards. |
+| `/errata [ID ...]` | Install verified historical images for local pre-errata cards. |
 | `/purge`, `/purge preview` | Remove obsolete prerelease images with valid replacements, or list the candidates. |
 | `/auditpics` | Scan local card and Field Spell images and remove recognized card backs and HTML pages saved as images. |
 | `/cleanexif` | Remove EXIF from existing Field Spell JPEGs. |
