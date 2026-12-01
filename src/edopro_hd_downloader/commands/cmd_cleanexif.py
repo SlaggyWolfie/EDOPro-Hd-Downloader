@@ -2,7 +2,7 @@ from contextlib import closing
 from hashlib import sha256
 from pathlib import Path
 
-from edopro_hd_downloader.card_identity import is_tbr_id
+from edopro_hd_downloader.card_identity import is_ignored_id
 from edopro_hd_downloader.console import progress_iter
 from edopro_hd_downloader.commands.typing import DownloaderCommand
 from edopro_hd_downloader.tracker import image_record, open_manifest
@@ -17,7 +17,7 @@ def clean_crops(_):
         for path in progress_iter(list(Path("pics/field").iterdir()), "Checking Field Spell crops"):
             if path.suffix.lower() not in (".jpg", ".jpeg") or path.is_symlink() or not path.is_file():
                 continue
-            if path.stem.isascii() and path.stem.isdecimal() and is_tbr_id(int(path.stem)):
+            if path.stem.isascii() and path.stem.isdecimal() and is_ignored_id(int(path.stem)):
                 continue
             try:
                 original = path.read_bytes()

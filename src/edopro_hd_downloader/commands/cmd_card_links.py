@@ -1,7 +1,7 @@
 from contextlib import closing
 from urllib.parse import urlencode
 
-from edopro_hd_downloader.card_identity import api_identity, card_page, is_tbr_id, local_card_name
+from edopro_hd_downloader.card_identity import api_identity, card_page, is_ignored_id, local_card_name
 from edopro_hd_downloader.commands.typing import DownloaderCommand
 from edopro_hd_downloader.commands.utils import get_args
 from edopro_hd_downloader.tracker import open_manifest
@@ -17,7 +17,7 @@ def show_card_links(user_input, *, yugipedia=False):
 
     with closing(open_manifest()) as db:
         for card_id in dict.fromkeys(map(int, args)):
-            if is_tbr_id(card_id):
+            if is_ignored_id(card_id):
                 continue
             identity = api_identity(db, card_id)
             if yugipedia:

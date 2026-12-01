@@ -12,7 +12,7 @@ from urllib.parse import unquote
 import requests
 
 from edopro_hd_downloader.alias_art import stock_alias_image
-from edopro_hd_downloader.card_identity import install_databases, is_rush_id, is_tbr_id
+from edopro_hd_downloader.card_identity import install_databases, is_rush_id, is_ignored_id
 from edopro_hd_downloader.commands.cmd_pre_errata import fetch_scan
 from edopro_hd_downloader.console import detail, progress_iter
 from edopro_hd_downloader.prerelease_retirement import picture_index
@@ -50,7 +50,7 @@ def local_variants(selected, requested):
                     if (
                         code not in selected
                         and (requested is None or code in requested or base in requested)
-                        and not any(is_rush_id(value) or is_tbr_id(value) for value in (code, base))
+                        and not any(is_rush_id(value) or is_ignored_id(value) for value in (code, base))
                         and name_key(name) == name_key(alternate)
                     ):
                         variants.setdefault(code, set()).add(name)

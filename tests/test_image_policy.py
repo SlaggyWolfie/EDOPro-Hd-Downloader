@@ -185,6 +185,30 @@ class ImagePolicyTest(unittest.TestCase):
             self.assertEqual(scan.format, "JPEG")
             self.assertEqual(scan.size, (480, 700))
 
+    def test_anime_filter_keeps_official_bases_and_skips_unofficial_alias_families(self):
+        from edopro_hd_downloader.card_identity import ANIME_IDS, is_anime_id, refresh_anime_ids
+
+        with closing(sqlite3.connect("cards.cdb")) as cards, cards:
+            cards.executescript("""
+                CREATE TABLE datas (id INTEGER, alias INTEGER, ot INTEGER);
+                CREATE TABLE texts (id INTEGER, name TEXT);
+                INSERT INTO datas VALUES (80, 0, 4112), (81, 80, 4100), (82, 80, 16),
+                                         (90, 0, 3), (91, 90, 4), (92, 0, 16);
+                INSERT INTO texts VALUES (80, 'Speed'), (81, 'Speed (Anime)'), (82, 'Speed'),
+                                         (90, 'Official'), (91, 'Official (Anime)'), (92, 'Game card');
+            """)
+        before = ANIME_IDS.copy()
+        try:
+            refresh_anime_ids()
+            self.assertEqual({code for code in (80, 81, 82, 90, 91, 92) if is_anime_id(code)},
+                             {80, 81, 82, 91})
+            with closing(open_manifest()) as db:
+                card = DownloadCard(80, False)
+                self.assertEqual(list(download_batch(db, [card])), [DownloadResult(card, Outcome.ANIME)])
+        finally:
+            ANIME_IDS.clear()
+            ANIME_IDS.update(before)
+
     def test_altarts_upgrades_exact_stock_but_preserves_unverified_file(self):
         from edopro_hd_downloader.commands.cmd_altarts import upgrade_stock_aliases
 

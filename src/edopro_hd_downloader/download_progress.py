@@ -14,6 +14,7 @@ STATUS_LABELS = {
     Outcome.RECENTLY_UNAVAILABLE: "skipped (recently unavailable)",
     Outcome.RUSH: "skipped (Rush Duel)",
     Outcome.TBR: "skipped (TBR)",
+    Outcome.ANIME: "skipped (anime)",
     Outcome.RETIRED: "skipped (retired prerelease)",
     Outcome.DUPLICATE: "skipped (duplicate path)",
     Outcome.FAILED: "failed",

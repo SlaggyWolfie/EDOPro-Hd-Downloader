@@ -13,7 +13,7 @@ import requests
 
 from edopro_hd_downloader.alias_art import alias_artwork_matcher, stock_alias_image
 from edopro_hd_downloader.console import detail, progress_iter
-from edopro_hd_downloader.card_identity import is_rush_id, is_rush_record, is_tbr_id, local_card_name
+from edopro_hd_downloader.card_identity import is_rush_id, is_rush_record, is_ignored_id, local_card_name
 from edopro_hd_downloader.commands.cmd_pre_errata import read_errata_cards
 from edopro_hd_downloader.commands.typing import DownloadCard, DownloaderCommand
 from edopro_hd_downloader.commands.utils import get_args
@@ -150,9 +150,9 @@ def missing_alternates(db, requested, installed, aliases, historical=()):
     if requested is None:
         requested = installed | {
             code for code, parent in aliases.items()
-            if not any(value in historical or is_rush_id(value) or is_tbr_id(value) for value in (code, parent))
+            if not any(value in historical or is_rush_id(value) or is_ignored_id(value) for value in (code, parent))
         } | catalogue_families
-    requested = {code for code in requested if code not in historical and not is_tbr_id(code)}
+    requested = {code for code in requested if code not in historical and not is_ignored_id(code)}
     reverse_ids = {target: source for source, target in ID_CONVERSION.items()}
     ids = {reverse_ids.get(code, code) for code in requested}
     parents = {reverse_ids.get(aliases[code], aliases[code]) for code in requested if code in aliases}
@@ -162,7 +162,7 @@ def missing_alternates(db, requested, installed, aliases, historical=()):
         reverse_ids.get(code, code) for code, parent in aliases.items()
         if reverse_ids.get(parent, parent) in families and code not in installed
     )
-    ids = {code for code in ids if code not in historical and not is_rush_id(code) and not is_tbr_id(code)}
+    ids = {code for code in ids if code not in historical and not is_rush_id(code) and not is_ignored_id(code)}
     unknown = ids - by_code.keys()
     recovered, deferred = lookup_unknown(db, unknown, by_name) if unknown else ({}, set())
     unmatched = unknown - recovered.keys() - deferred
@@ -181,8 +181,8 @@ def missing_alternates(db, requested, installed, aliases, historical=()):
 
     downloads = [
         card for card in (DownloadCard(code, False) for code in sorted(variants))
-        if card.card_id not in historical and not (is_rush_id(card.card_id) or is_tbr_id(card.card_id))
-        and not is_tbr_id(ID_CONVERSION.get(card.card_id, card.card_id))
+        if card.card_id not in historical and not (is_rush_id(card.card_id) or is_ignored_id(card.card_id))
+        and not is_ignored_id(ID_CONVERSION.get(card.card_id, card.card_id))
         and ID_CONVERSION.get(card.card_id, card.card_id) not in installed
         and not image_path(card).exists()
     ]
@@ -198,7 +198,7 @@ def find_alternates(requested):
                     print(f"Skipped Rush Duel card {card_id}.")
             historical = read_errata_cards()
             if requested is not None:
-                requested = {code for code in requested if code not in historical and not is_tbr_id(code)}
+                requested = {code for code in requested if code not in historical and not is_ignored_id(code)}
                 if not requested:
                     print("No eligible card IDs to scan.")
                     return [], set(), {}
@@ -260,7 +260,7 @@ def upgrade_stock_aliases(requested, aliases):
             (code, parent, path)
             for code, parent in sorted(aliases.items())
             if code not in historical and code not in selected
-            and not any(is_rush_id(value) or is_tbr_id(value) for value in (code, parent))
+            and not any(is_rush_id(value) or is_ignored_id(value) for value in (code, parent))
             and (requested is None or code in requested or parent in requested)
             for path in pictures.get(code, ())
         ]

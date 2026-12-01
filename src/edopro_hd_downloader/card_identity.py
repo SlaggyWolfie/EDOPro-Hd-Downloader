@@ -1,3 +1,4 @@
+from collections import defaultdict
 import json
 from contextlib import closing
 from pathlib import Path
@@ -7,6 +8,8 @@ import sqlite3
 API_IDENTITIES = {}
 RUSH_IDS = set()
 TBR_IDS = set()
+ANIME_IDS = set()
+ANIME_LABEL = re.compile(r'\(\s*Anime\s*\)', re.IGNORECASE)
 TBR_LABEL = re.compile(r'(?<!\w)tbr(?!\w)', re.IGNORECASE)
 
 
@@ -56,6 +59,42 @@ def refresh_tbr_ids():
 
 def is_tbr_id(card_id):
     return card_id in TBR_IDS
+
+
+def refresh_anime_ids():
+    anime = set()
+    related = defaultdict(set)
+    for path in install_databases():
+        try:
+            with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as cards:
+                for code, parent, flags, name, base_flags in cards.execute("""
+                    SELECT datas.id, datas.alias, datas.ot, texts.name, base.ot
+                    FROM datas JOIN texts ON texts.id = datas.id
+                    LEFT JOIN datas AS base ON base.id = datas.alias
+                    WHERE (datas.ot & 4) <> 0 OR texts.name LIKE '%(Anime)%'
+                       OR ((datas.ot & 3) = 0 AND ABS(datas.id - datas.alias) BETWEEN 1 AND 10)
+                """):
+                    if flags & 4 or ANIME_LABEL.search(name):
+                        anime.add(code)
+                    if not flags & 3 and base_flags is not None and not base_flags & 3:
+                        if 1 <= abs(code - parent) <= 10:
+                            related[parent].add(code)
+        except sqlite3.Error:
+            continue
+    # The stock base may carry a different unofficial flag.
+    for parent, aliases in related.items():
+        if parent in anime or not aliases.isdisjoint(anime):
+            anime.update(aliases | {parent})
+    ANIME_IDS.clear()
+    ANIME_IDS.update(anime)
+
+
+def is_anime_id(card_id):
+    return card_id in ANIME_IDS
+
+
+def is_ignored_id(card_id):
+    return is_tbr_id(card_id) or is_anime_id(card_id)
 
 
 def api_identity(db, card_id):

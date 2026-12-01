@@ -1,7 +1,7 @@
 from contextlib import closing
 from pathlib import Path
 
-from edopro_hd_downloader.card_identity import is_tbr_id
+from edopro_hd_downloader.card_identity import is_ignored_id
 from edopro_hd_downloader.console import progress_iter
 from edopro_hd_downloader.commands.typing import DownloaderCommand
 from edopro_hd_downloader.tracker import mark_unavailable, open_manifest
@@ -17,7 +17,7 @@ def audit_pictures(_):
                 not path.is_file() or path.is_symlink()
                 or not path.stem.isascii() or not path.stem.isdecimal()
                 or path.suffix.lower() not in (".jpg", ".jpeg", ".png", ".webp")
-                or is_tbr_id(int(path.stem))
+                or is_ignored_id(int(path.stem))
             ):
                 continue
             try:

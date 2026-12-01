@@ -5,7 +5,7 @@ from urllib.parse import urlsplit
 
 import requests
 
-from edopro_hd_downloader.card_identity import is_tbr_id
+from edopro_hd_downloader.card_identity import is_ignored_id
 from edopro_hd_downloader.commands.typing import DownloadCard, DownloaderCommand
 from edopro_hd_downloader.commands.utils import get_args
 from edopro_hd_downloader.config import state_path
@@ -73,10 +73,10 @@ def run_art(user_input):
             if args == ["list"]:
                 selected = {
                     row["variant"]: row["passcode"] for row in db.execute("SELECT * FROM overrides")
-                    if not is_tbr_id(row["passcode"])
+                    if not is_ignored_id(row["passcode"])
                 }
                 for entry in read_variants():
-                    if is_tbr_id(entry['passcode']):
+                    if is_ignored_id(entry['passcode']):
                         continue
                     variant = f"{entry['set_code']} {entry['region']}".upper()
                     status = " (selected)" if variant in selected else ""

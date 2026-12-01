@@ -1,4 +1,4 @@
-DOWNLOADER_VERSION = "3.6.5"
+DOWNLOADER_VERSION = "3.6.6"
 """Program version"""
 
 EDOPRO_PICS = "https://pics.projectignis.org:2096/pics/{}.jpg"

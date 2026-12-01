@@ -3,7 +3,7 @@ import re
 import sys
 from traceback import print_exc
 
-from edopro_hd_downloader.card_identity import refresh_tbr_ids
+from edopro_hd_downloader.card_identity import refresh_anime_ids, refresh_tbr_ids
 from edopro_hd_downloader.commands.setup import setup_commands, setup_folders
 from edopro_hd_downloader.commands.typing import download_stages
 from edopro_hd_downloader.config import configure_working_directory, state_path
@@ -30,6 +30,7 @@ def run_command(db, user_input):
     command = user_input.partition(" ")[0] if user_input.startswith("/") else "deck lookup"
     with command_console(command):
         refresh_tbr_ids()
+        refresh_anime_ids()
         result = handle_input(user_input)
         if result is None:
             print("Deck or command not found.")

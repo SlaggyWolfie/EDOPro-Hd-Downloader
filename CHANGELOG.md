@@ -2,6 +2,10 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.6.6
+
+- Exclude anime cards and their local artwork aliases from download and cleanup commands.
+
 ## 3.6.5
 
 - Discover alternate and extended artwork from local EDOPro databases and YGOPRODeck even when neither image exists in `pics`. Explicit passcodes keep the scan targeted.
