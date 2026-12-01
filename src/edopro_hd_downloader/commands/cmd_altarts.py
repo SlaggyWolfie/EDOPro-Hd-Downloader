@@ -139,12 +139,20 @@ def lookup_unknown(db, ids, catalogue_names):
 def missing_alternates(db, requested, installed, aliases, historical=()):
     by_code = {}
     by_name = {}
+    catalogue_families = set()
     for card in read_catalogue(db):
         by_name.setdefault(card["name"], []).append(card)
+        if len(card["images"]) > 1:
+            catalogue_families.add(card["id"])
         for code in {card["id"], *(image["id"] for image in card["images"])}:
             by_code[code] = card
 
-    requested = {code for code in requested if not is_tbr_id(code)}
+    if requested is None:
+        requested = installed | {
+            code for code, parent in aliases.items()
+            if not any(value in historical or is_rush_id(value) or is_tbr_id(value) for value in (code, parent))
+        } | catalogue_families
+    requested = {code for code in requested if code not in historical and not is_tbr_id(code)}
     reverse_ids = {target: source for source, target in ID_CONVERSION.items()}
     ids = {reverse_ids.get(code, code) for code in requested}
     parents = {reverse_ids.get(aliases[code], aliases[code]) for code in requested if code in aliases}
@@ -185,16 +193,15 @@ def find_alternates(requested):
     try:
         with closing(open_manifest()) as db:
             installed = picture_ids()
-            if requested is None:
-                requested = installed
-            else:
+            if requested is not None:
                 for card_id in sorted(code for code in requested if is_rush_id(code)):
                     print(f"Skipped Rush Duel card {card_id}.")
             historical = read_errata_cards()
-            requested = {code for code in requested if code not in historical and not is_tbr_id(code)}
-            if not requested:
-                print("No eligible card IDs to scan.")
-                return [], set(), {}
+            if requested is not None:
+                requested = {code for code in requested if code not in historical and not is_tbr_id(code)}
+                if not requested:
+                    print("No eligible card IDs to scan.")
+                    return [], set(), {}
             update_catalogue(db, int(time()))
             aliases = local_aliases()
             cards, unmatched = missing_alternates(db, requested, installed, aliases, historical)
@@ -321,6 +328,6 @@ def run_altarts(user_input):
 
 
 COMMAND_ALTARTS = DownloaderCommand(
-    "altarts", "downloads alternate and extended artwork for cards in pics or specified passcodes", run_altarts,
+    "altarts", "downloads alternate and extended artwork from local card databases and YGOPRODeck, or for specified passcodes", run_altarts,
     shown_name="altarts [ID ...]",
 )

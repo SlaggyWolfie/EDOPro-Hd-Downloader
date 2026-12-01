@@ -32,7 +32,7 @@ def name_key(name):
     return "".join(char for char in unicodedata.normalize("NFKC", name).casefold() if char.isalnum())
 
 
-def local_variants(installed, selected, requested):
+def local_variants(selected, requested):
     variants = {}
     for path in install_databases():
         try:
@@ -48,8 +48,7 @@ def local_variants(installed, selected, requested):
                 """)
                 for code, base, name, alternate in rows:
                     if (
-                        (code in installed or base in installed or (requested is not None and code in requested))
-                        and code not in selected
+                        code not in selected
                         and (requested is None or code in requested or base in requested)
                         and not any(is_rush_id(value) or is_tbr_id(value) for value in (code, base))
                         and name_key(name) == name_key(alternate)
@@ -130,7 +129,7 @@ def download_extended_art(requested):
     try:
         with closing(open_manifest()) as db:
             selected = {row["passcode"] for row in db.execute("SELECT passcode FROM overrides")}
-            variants = local_variants(installed, selected, requested)
+            variants = local_variants(selected, requested)
             if not variants:
                 return
             paths = {

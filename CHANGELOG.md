@@ -2,6 +2,10 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.6.5
+
+- Discover alternate and extended artwork from local EDOPro databases and YGOPRODeck even when neither image exists in `pics`. Explicit passcodes keep the scan targeted.
+
 ## 3.6.4
 
 - Check untracked alternate images against the official EDOPro image for the exact ID before attempting an HD replacement. Preserve unverified images and selected overrides.

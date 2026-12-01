@@ -30,7 +30,7 @@ Set `edopro_directory` if the launcher is stored elsewhere. You can use a relati
 | `/help [command]` | Show the command list or help for one command, such as `/help /allcards`. `/man` and `/manual` also work. |
 | `/ygoprodeck <ID> [more IDs]` | Print YGOPRODeck card links. |
 | `/yugipedia <ID> [more IDs]` | Print Yugipedia lookup links using a known card name or the supplied ID. |
-| `/altarts [ID ...]` | Download missing alternate art and refresh confirmed extended art for cards in `pics` or for the specified card and image IDs. |
+| `/altarts [ID ...]` | Download missing alternate art and refresh confirmed extended art from local EDOPro databases and YGOPRODeck, or for the specified card and image IDs. |
 | `/art list`, `/art use <set-code> <region>`, `/art reset <passcode>` | List, install, or reset a printing-specific override. |
 | `/prerelease [ID ...]` | Download artwork mapped from EDOPro's local prerelease card databases. |
 | `/errata [ID ...]` | Install verified historical images for local pre-errata and GOAT cards. |
