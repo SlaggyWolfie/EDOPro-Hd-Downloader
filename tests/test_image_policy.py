@@ -185,6 +185,26 @@ class ImagePolicyTest(unittest.TestCase):
             self.assertEqual(scan.format, "JPEG")
             self.assertEqual(scan.size, (480, 700))
 
+    def test_altarts_upgrades_exact_stock_but_preserves_unverified_file(self):
+        from edopro_hd_downloader.commands.cmd_altarts import upgrade_stock_aliases
+
+        stock = jpeg(Image.new("RGB", (177, 254), "orange"))
+        custom = jpeg(Image.new("RGB", (177, 254), "blue"))
+        scan = jpeg(Image.new("RGB", (480, 700), "orange"))
+        path = Path("pics/77.jpg")
+        other = Path("pics/78.jpg")
+        path.write_bytes(stock)
+        other.write_bytes(custom)
+        with (
+            patch("edopro_hd_downloader.alias_art.make_request", return_value=SimpleNamespace(content=stock)),
+            patch("edopro_hd_downloader.commands.cmd_altarts.find_stock_upgrade",
+                  return_value=("https://img.yugipedia.com/scan.jpg", scan)) as find,
+        ):
+            upgrade_stock_aliases({76}, {77: 76, 78: 76})
+        find.assert_called_once()
+        self.assertEqual(path.read_bytes(), scan)
+        self.assertEqual(other.read_bytes(), custom)
+
     def test_alias_matcher_accepts_same_illustration_and_rejects_base(self):
         from edopro_hd_downloader.alias_art import alias_artwork_matcher
 

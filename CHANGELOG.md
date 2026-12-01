@@ -2,6 +2,10 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.6.4
+
+- Check untracked alternate images against the official EDOPro image for the exact ID before attempting an HD replacement. Preserve unverified images and selected overrides.
+
 ## 3.6.3
 
 - Add `/help <command>` and card lookup links via `/ygoprodeck <ID> [more IDs]` and `/yugipedia <ID> [more IDs]`.

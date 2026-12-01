@@ -1,3 +1,4 @@
+from hashlib import sha256
 from io import BytesIO
 
 from PIL import Image, ImageChops, ImageStat
@@ -5,6 +6,7 @@ import requests
 
 from edopro_hd_downloader.web_access.image_colors import to_rgb
 from edopro_hd_downloader.constants import EDOPRO_PICS
+from edopro_hd_downloader.tracker import image_record
 from edopro_hd_downloader.web_access.placeholders import is_card_back
 from edopro_hd_downloader.web_access.request_helper import DownloadPaused, make_request
 
@@ -23,11 +25,25 @@ def artwork_distance(first, second):
     return sum(ImageStat.Stat(ImageChops.difference(first, second)).mean) / 3
 
 
-def alias_artwork_matcher(code, parent):
+def stock_alias_image(db, code, path):
     try:
-        reference, base = (
-            make_request(EDOPRO_PICS.format(card_id), image=True).content for card_id in (code, parent)
-        )
+        local = path.read_bytes()
+        record = image_record(db, path)
+        if record and record["digest"] == sha256(local).hexdigest():
+            return None
+        if is_card_back(local):
+            return None
+        stock = make_request(EDOPRO_PICS.format(code), image=True).content
+        return local if local == stock else None
+    except (DownloadPaused, OSError, requests.RequestException):
+        return None
+
+
+def alias_artwork_matcher(code, parent, reference=None):
+    try:
+        if reference is None:
+            reference = make_request(EDOPRO_PICS.format(code), image=True).content
+        base = make_request(EDOPRO_PICS.format(parent), image=True).content
         if is_card_back(reference) or is_card_back(base):
             return None
         reference, base = artwork_sample(reference), artwork_sample(base)

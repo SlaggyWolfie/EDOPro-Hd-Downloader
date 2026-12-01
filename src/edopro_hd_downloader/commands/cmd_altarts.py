@@ -1,25 +1,32 @@
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import closing
+from hashlib import sha256
+from io import BytesIO
 from itertools import batched
 import json
 from pathlib import Path
 import sqlite3
 from time import time
 
+from PIL import Image
 import requests
 
-from edopro_hd_downloader.alias_art import alias_artwork_matcher
-from edopro_hd_downloader.console import progress_iter
+from edopro_hd_downloader.alias_art import alias_artwork_matcher, stock_alias_image
+from edopro_hd_downloader.console import detail, progress_iter
 from edopro_hd_downloader.card_identity import is_rush_id, is_rush_record, is_tbr_id, local_card_name
 from edopro_hd_downloader.commands.cmd_pre_errata import read_errata_cards
 from edopro_hd_downloader.commands.typing import DownloadCard, DownloaderCommand
 from edopro_hd_downloader.commands.utils import get_args
 from edopro_hd_downloader.constants import ID_CONVERSION, YGOPRODECK_CARDS_URL
 from edopro_hd_downloader.extended_art import download_extended_art
+from edopro_hd_downloader.prerelease_retirement import picture_index
 from edopro_hd_downloader.sync import read_catalogue, update_catalogue
 from edopro_hd_downloader.tracker import image_path, image_url, mark_unavailable, open_manifest
-from edopro_hd_downloader.web_access.downloader import ImageRequest, Outcome, card_request, install_yugipedia_fallback
-from edopro_hd_downloader.web_access.request_helper import make_request
+from edopro_hd_downloader.web_access.downloader import (
+    ImageRequest, Outcome, card_request, install_yugipedia_fallback, save_image, transfer_image,
+)
+from edopro_hd_downloader.web_access.request_helper import DownloadPaused, make_request
+from edopro_hd_downloader.web_access.yugipedia import find_card_scan
 
 LOOKUP_WORKERS = 8
 NO_MATCH = "No card matching your query was found"
@@ -235,6 +242,71 @@ def finish_unmatched(unmatched, aliases):
                                      "no verified alternate artwork for this ID", image_url(card))
 
 
+def upgrade_stock_aliases(requested, aliases):
+    if not aliases:
+        return
+    pictures = picture_index(Path("pics"))
+    historical = read_errata_cards()
+    with closing(open_manifest()) as db:
+        selected = {row["passcode"] for row in db.execute("SELECT passcode FROM overrides")}
+        candidates = [
+            (code, parent, path)
+            for code, parent in sorted(aliases.items())
+            if code not in historical and code not in selected
+            and not any(is_rush_id(value) or is_tbr_id(value) for value in (code, parent))
+            and (requested is None or code in requested or parent in requested)
+            for path in pictures.get(code, ())
+        ]
+        for code, parent, path in progress_iter(candidates, "Checking existing alternate artwork"):
+            stock = stock_alias_image(db, code, path)
+            if stock is None:
+                continue
+            try:
+                replacement = find_stock_upgrade(db, code, parent, path, stock)
+                if replacement is None:
+                    detail(f"{path.as_posix()} (ID {code}) - stock EDOPro image kept. No verified HD replacement.")
+                    continue
+                source, data = replacement
+                if path.suffix.lower() == ".png":
+                    output = BytesIO()
+                    with Image.open(BytesIO(data)) as scan:
+                        scan.save(output, format="PNG")
+                    data = output.getvalue()
+                # Preserve edits made while the replacement was downloading.
+                if path.is_symlink() or path.read_bytes() != stock:
+                    continue
+                with db:
+                    job = ImageRequest(path, source, sha256(stock).hexdigest(), {})
+                    save_image(db, job, (data, None, None))
+                detail(f"{path.as_posix()} (ID {code}) - replaced stock EDOPro alternate artwork. {source}")
+            except (DownloadPaused, OSError, ValueError, KeyError, requests.RequestException, Image.DecompressionBombError):
+                continue
+
+
+def find_stock_upgrade(db, code, parent, path, stock):
+    with Image.open(BytesIO(stock)) as reference:
+        stock_width, stock_height = reference.size
+
+    def larger(data):
+        with Image.open(BytesIO(data)) as scan:
+            return scan.width > stock_width and scan.height > stock_height
+
+    if db.execute("""SELECT 1 FROM catalogue, json_each(catalogue.record, '$.images')
+                     WHERE json_extract(value, '$.id') = ? LIMIT 1""", (code,)).fetchone():
+        source = image_url(DownloadCard(code, False))
+        try:
+            data, _, _ = transfer_image(ImageRequest(path, source, None, {}))
+            if larger(data):
+                return source, data
+        except (OSError, ValueError, requests.RequestException):
+            pass
+
+    matcher = alias_artwork_matcher(code, parent, stock)
+    if matcher is not None:
+        return find_card_scan(db, local_card_name(parent), matches_artwork=lambda data: larger(data) and matcher(data))
+    return None
+
+
 def run_altarts(user_input):
     args = get_args(user_input).split()
     if any(not is_passcode(value) for value in args):
@@ -245,6 +317,7 @@ def run_altarts(user_input):
     yield cards
     download_extended_art(requested)
     finish_unmatched(unmatched, aliases)
+    upgrade_stock_aliases(requested, aliases)
 
 
 COMMAND_ALTARTS = DownloaderCommand(

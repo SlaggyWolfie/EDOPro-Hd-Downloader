@@ -56,7 +56,7 @@ VERIFIED_IMAGES = {
 }
 
 
-def fetch_scan(db, path, source, expected_digest=None):
+def fetch_scan(db, path, source, expected_digest=None, *, require_larger=False):
     previous = image_record(db, path)
     local_digest = sha256(path.read_bytes()).hexdigest() if path.is_file() else None
     if previous and previous["url"] == source and local_digest and previous["digest"] == local_digest:
@@ -72,6 +72,10 @@ def fetch_scan(db, path, source, expected_digest=None):
             raise UnavailableImage("The Yugipedia scan changed since verification. Skipped.")
         if image.format not in {"JPEG", "PNG", "WEBP"}:
             raise UnidentifiedImageError("Unsupported scan format.")
+        if require_larger:
+            with Image.open(path) as local:
+                if image.width <= local.width or image.height <= local.height:
+                    raise UnavailableImage("The scan has no resolution improvement.")
         target = "PNG" if path.suffix.lower() == ".png" else "JPEG"
         image.load()
         if image.format != target:

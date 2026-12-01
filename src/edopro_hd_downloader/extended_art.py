@@ -11,6 +11,7 @@ from urllib.parse import unquote
 
 import requests
 
+from edopro_hd_downloader.alias_art import stock_alias_image
 from edopro_hd_downloader.card_identity import install_databases, is_rush_id, is_tbr_id
 from edopro_hd_downloader.commands.cmd_pre_errata import fetch_scan
 from edopro_hd_downloader.console import detail, progress_iter
@@ -116,6 +117,13 @@ def extended_files(files, marked):
     ))
 
 
+def replaceable_variant(db, code, path):
+    record = image_record(db, path)
+    if record and sha256(path.read_bytes()).hexdigest() == record["digest"]:
+        return True
+    return stock_alias_image(db, code, path) is not None
+
+
 def download_extended_art(requested):
     installed = picture_index(Path("pics"))
     saved = current = missing = 0
@@ -126,9 +134,8 @@ def download_extended_art(requested):
             if not variants:
                 return
             paths = {
-                code: next((path for path in installed.get(code, ())
-                            if path.stem == str(code) and path.suffix.lower() == ".png"),
-                           Path("pics") / f"{code}.jpg")
+                code: min(installed[code], key=lambda path: (path.suffix.lower() != ".png", path.name))
+                if code in installed else Path("pics") / f"{code}.jpg"
                 for code in variants
             }
             index = extended_sets(wiki_content(db, "Extended art", prop="wikitext"))
@@ -168,12 +175,22 @@ def download_extended_art(requested):
             urls.update({file: info[0] for file, info in resolve_file_info(db, pending - urls.keys()).items()})
             for code, name in progress_iter(sorted(variants.items()), "Installing extended artwork"):
                 path = paths[code]
+                if candidates[code] and any(
+                    not replaceable_variant(db, code, existing)
+                    for existing in installed.get(code, ())
+                ):
+                    current += 1
+                    continue
+                previous = image_record(db, path)
+                stock_upgrade = path.is_file() and (
+                    not previous or sha256(path.read_bytes()).hexdigest() != previous["digest"]
+                )
                 for file in candidates[code]:
                     source = urls.get(file)
                     if not source:
                         continue
                     try:
-                        if fetch_scan(db, path, source):
+                        if fetch_scan(db, path, source, require_larger=stock_upgrade):
                             saved += 1
                             detail(f"{path.as_posix()} - {name} (ID {code}) - installed extended art from {file}. {source}")
                         else:
