@@ -1,4 +1,4 @@
-# EDOPro HD Downloader 3.6.1
+# EDOPro HD Downloader 3.6.2
 
 Silly fork of NiiMiyo’s Python downloader for Project Ignis: EDOPro. It downloads full-card JPEGs and cropped Field Spell artwork from YGOPRODeck and Yugipedia.
 
@@ -19,7 +19,7 @@ The Python package lives in `src/edopro_hd_downloader/` and tests live in `tests
 ## Quick usage
 
 - Enter a deck name without `.ydk` to download its card images from YGOPRODeck.
-- Run `/all` for first-time setup, including Field Spell crops, prerelease artwork, and an alternate-art scan. Use `/allnoprerelease` to skip the dedicated prerelease scan, `/allbase` for the bulk-only workflow or `/sync` for later updates.
+- Run `/all` for first-time setup, including Field Spell crops and prerelease artwork. Run `/altarts` separately to scan for missing alternate and extended artwork. Use `/allnoprerelease` to skip the dedicated prerelease scan, `/allbase` for the bulk-only workflow or `/sync` for later updates.
 - Run `/altarts` to find missing variants for cards in `pics`, or `/altarts <ID>` for a specific card.
 - Run `/prerelease` to find HD images for cards in EDOPro's local prerelease databases.
 - Run `/checkupdate` to check for a newer published version.
@@ -34,6 +34,8 @@ The Python package lives in `src/edopro_hd_downloader/` and tests live in `tests
 - Alternate-art discovery and printing overrides, with cleanup for card-back placeholders and Field Spell EXIF.
 - Portable configuration, existing EDOPro folder support, and a standalone Windows build.
 
+**New in 3.6.2** — The bulk setup commands leave alternate-art discovery to `/altarts`.
+
 **New in 3.6.1** — Yugipedia file metadata is cached and refreshed on demand when the change feed identifies an update.
 
 ### Changes since 3.5.0
@@ -42,7 +44,7 @@ The Python package lives in `src/edopro_hd_downloader/` and tests live in `tests
 - Matches prerelease artwork by Japanese printing code when names have changed and finds confirmed extended scans under their variant IDs.
 - Overlaps independent YGOPRODeck requests and reuses the sync catalogue during bulk runs.
 
-[3.6 release and Windows download](https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/releases/tag/3.6)
+[3.6.2 release and Windows download](https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/releases/tag/3.6.2)
 
 [Read the full changelog since NiiMiyo v2.3](CHANGELOG.md).
 

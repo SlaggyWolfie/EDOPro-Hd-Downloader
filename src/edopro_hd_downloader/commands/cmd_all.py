@@ -3,7 +3,6 @@ from time import time
 
 import requests
 
-from edopro_hd_downloader.commands.cmd_altarts import run_altarts
 from edopro_hd_downloader.commands.cmd_prerelease import download_prerelease
 from edopro_hd_downloader.commands.typing import DownloadCard, DownloaderCommand
 from edopro_hd_downloader.console import activity
@@ -49,16 +48,13 @@ def all_stages(user_input, *, include_prerelease=True):
         activity("Processing prerelease artwork...")
         yield download_prerelease("/prerelease")
 
-    activity("Looking for missing alternate artwork...")
-    yield from run_altarts("/altarts")
-
 
 def all_without_prerelease(user_input):
     return all_stages(user_input, include_prerelease=False)
 
 
 COMMAND_ALL = DownloaderCommand(
-    "all", "initializes sync if needed, downloads cards, fields, and prerelease art, then checks alternate and extended art",
+    "all", "initializes sync if needed, downloads cards, fields, and prerelease art",
     all_stages,
 )
 COMMAND_ALLNOPRERELEASE = DownloaderCommand(

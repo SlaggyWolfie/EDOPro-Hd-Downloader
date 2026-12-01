@@ -68,12 +68,10 @@ class CliTest(unittest.TestCase):
 
     def test_all_stages_and_bulk_only(self):
         base = (DownloadCard(10, False), DownloadCard(20, True))
-        alternate = (DownloadCard(11, False),)
         prerelease = (DownloadCard(12, False),)
         events, output = self.run_cli("/allbase", "/all", "/allnoprerelease")
         self.assertEqual(events, [
-            base, "/sync", base, "/prerelease", prerelease, "/altarts", alternate, ("extended", None),
-            base, "/altarts", alternate, ("extended", None),
+            base, "/sync", base, "/prerelease", prerelease, base,
         ])
         self.assertIn("Download batch finished: 2/2 handled", output)
         self.assertIn("2 new images saved", output)
@@ -106,7 +104,6 @@ class CliTest(unittest.TestCase):
                 with (
                     patch("edopro_hd_downloader.commands.cmd_all.update_catalogue") as refresh,
                     patch("edopro_hd_downloader.commands.cmd_all.get_all_cards_and_fields") as remote,
-                    patch("edopro_hd_downloader.commands.cmd_all.run_altarts", return_value=iter(())),
                     redirect_stdout(StringIO()),
                 ):
                     self.assertEqual(list(all_stages("/all", include_prerelease=False)), [
@@ -155,9 +152,8 @@ class CliTest(unittest.TestCase):
 
     def test_force_all_and_pause(self):
         base = (DownloadCard(10, False, True), DownloadCard(20, True, True))
-        alternate = (DownloadCard(11, False, True),)
         events, _ = self.run_cli("/force /all")
-        self.assertEqual(events, ["/sync", base, "/prerelease", (DownloadCard(12, False, True),), "/altarts", alternate, ("extended", None)])
+        self.assertEqual(events, ["/sync", base, "/prerelease", (DownloadCard(12, False, True),)])
         events, output = self.run_cli("/all", paused=True)
         self.assertEqual(events, ["/sync", (DownloadCard(10, False), DownloadCard(20, True))])
         self.assertIn("Download paused.", output)
