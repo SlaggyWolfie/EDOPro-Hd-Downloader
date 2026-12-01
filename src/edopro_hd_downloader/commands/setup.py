@@ -11,6 +11,7 @@ from edopro_hd_downloader.commands.cmd_cleanexif import COMMAND_CLEANEXIF
 from edopro_hd_downloader.commands.cmd_clear import COMMAND_CLEAR
 from edopro_hd_downloader.commands.cmd_exit import COMMAND_EXIT
 from edopro_hd_downloader.commands.cmd_force import COMMAND_FORCE
+from edopro_hd_downloader.commands.cmd_card_links import COMMAND_YGOPRODECK, COMMAND_YUGIPEDIA
 from edopro_hd_downloader.commands.cmd_help import COMMAND_HELP, HELP_ALIASES
 from edopro_hd_downloader.commands.cmd_pre_errata import COMMAND_PRE_ERRATA
 from edopro_hd_downloader.commands.cmd_prerelease import COMMAND_PRERELEASE
@@ -45,6 +46,8 @@ def setup_commands():
 	CommandHandler.add_command(COMMAND_PRERELEASE)
 	CommandHandler.add_command(COMMAND_PRE_ERRATA)
 	CommandHandler.add_command(COMMAND_CHECKUPDATE)
+	CommandHandler.add_command(COMMAND_YGOPRODECK)
+	CommandHandler.add_command(COMMAND_YUGIPEDIA)
 
 def setup_folders():
 	for f in SETUP_CREATION_FOLDERS:

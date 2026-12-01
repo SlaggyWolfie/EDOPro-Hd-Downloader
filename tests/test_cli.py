@@ -201,6 +201,27 @@ class CliTest(unittest.TestCase):
         self.assertIn("Missing image: test.jpg\n", output)
         self.assertTrue(output.endswith("Download batch finished.\n"))
 
+    def test_targeted_help_does_not_run_the_command(self):
+        events, output = self.run_cli("/help /all", "/manual allcards", "/help /unknown")
+        self.assertEqual(events, [])
+        self.assertIn("local prerelease artwork", output)
+        self.assertIn("/allfields", output)
+        self.assertIn("Unknown command /unknown", output)
+
+    def test_card_links_resolve_known_ids_and_accept_unknown_ids(self):
+        module = "edopro_hd_downloader.commands.cmd_card_links"
+        with (
+            patch(f"{module}.api_identity", side_effect=lambda db, code: ("Example & Card", 100) if code == 101 else None),
+            patch(f"{module}.local_card_name", return_value="name unavailable"),
+        ):
+            events, output = self.run_cli("/ygoprodeck 101 202", "/yugipedia 101 202", "/yugipedia x")
+        self.assertEqual(events, [])
+        self.assertIn("101 - https://ygoprodeck.com/card/?search=100", output)
+        self.assertIn("202 - https://ygoprodeck.com/card/?search=202", output)
+        self.assertIn("101 - https://yugipedia.com/wiki/Special:Search?search=Example+%26+Card", output)
+        self.assertIn("202 - https://yugipedia.com/wiki/Special:Search?search=202", output)
+        self.assertIn("Use /yugipedia <ID>", output)
+
     def test_help_aliases_print_the_same_manual(self):
         _, help_output = self.run_cli("/help")
         for alias in ("/man", "/manual"):

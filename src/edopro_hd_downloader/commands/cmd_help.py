@@ -1,8 +1,36 @@
 from edopro_hd_downloader.command_handler import CommandHandler
 from edopro_hd_downloader.commands.typing import CommandReturn, DownloaderCommand
+from edopro_hd_downloader.commands.utils import get_args, get_first_word
 
 
-def show_help(_: str) -> CommandReturn:
+DETAILS = {
+    "all": "Initializes or refreshes the sync catalogue, then downloads full cards, Field Spell crops, and local prerelease artwork. Run /altarts separately.",
+    "allcards": "Downloads full-card images, including artwork IDs listed by YGOPRODeck. For crops, run /allfields. For local prerelease IDs, run /prerelease.",
+    "allnoprerelease": "Runs the catalogue and bulk image stages of /all. For prerelease artwork, run /prerelease separately.",
+    "allbase": "Downloads full-card images and Field Spell crops directly from the bulk catalogue.",
+    "art": "Usage: /art list, /art use <set code> <region>, or /art reset <ID>.",
+    "sync": "Usage: /sync, /sync now, /sync card <ID>, or /sync set <name or code>.",
+    "purge": "Use /purge preview to list obsolete files before deleting them.",
+    "purgeheavy": "Use /purgeheavy preview to list obsolete and stock EDOPro images before deleting them.",
+    "clear": "Clears the downloader database, including sync history and artwork selections. Files in pics stay in place.",
+}
+
+
+def show_help(user_input: str) -> CommandReturn:
+    args = get_args(user_input)
+    if args:
+        name = get_first_word(args).removeprefix("/").casefold()
+        command = CommandHandler.find_command(f"/{name}")
+        if command is None:
+            print(f"Unknown command /{name}. Use /help to list commands.")
+            return []
+        if command.name in ("man", "manual"):
+            command = COMMAND_HELP
+        print(f"/{command.get_shown_name()} - {command.help_text}")
+        if detail := DETAILS.get(command.name):
+            print(detail)
+        return []
+
     print("Enter a deck name without .ydk to download that deck's card images.")
     print("For a first-time bulk setup, run /all. Later, run /sync to check for changes.\n")
     commands = sorted(CommandHandler.commands.values(), key=lambda cmd: cmd.name)
@@ -12,6 +40,7 @@ def show_help(_: str) -> CommandReturn:
 
     print("""
 Examples
+  /help /sync                     show help for a command
   /sync; /errata                  run commands in sequence
   /silent /all                    show compact progress for bulk setup
   /altarts 1861629                 find missing Decode Talker artwork
@@ -24,8 +53,8 @@ Examples
     return []
 
 
-COMMAND_HELP = DownloaderCommand("help", "show commands and examples", show_help)
+COMMAND_HELP = DownloaderCommand("help", "show all commands or help for one command", show_help, "help [command]")
 HELP_ALIASES = tuple(
-    COMMAND_HELP._replace(name=name, help_text="same as /help")
+    COMMAND_HELP._replace(name=name, help_text="same as /help", shown_name=f"{name} [command]")
     for name in ("man", "manual")
 )

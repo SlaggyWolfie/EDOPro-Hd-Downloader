@@ -27,6 +27,9 @@ Set `edopro_directory` if the launcher is stored elsewhere. You can use a relati
 | `/sync`, `/sync now` | Process due refreshes. Add `now` to check the catalogue version immediately. |
 | `/sync card <ID>` | Refresh a catalogue card by card or image ID. |
 | `/sync set <name or code>` | Refresh cards in an exact set name or printing code. |
+| `/help [command]` | Show the command list or help for one command, such as `/help /allcards`. `/man` and `/manual` also work. |
+| `/ygoprodeck <ID> [more IDs]` | Print YGOPRODeck card links. |
+| `/yugipedia <ID> [more IDs]` | Print Yugipedia lookup links using a known card name or the supplied ID. |
 | `/altarts [ID ...]` | Download missing alternate art and refresh confirmed extended art for cards in `pics` or for the specified card and image IDs. |
 | `/art list`, `/art use <set-code> <region>`, `/art reset <passcode>` | List, install, or reset a printing-specific override. |
 | `/prerelease [ID ...]` | Download artwork mapped from EDOPro's local prerelease card databases. |
@@ -37,7 +40,6 @@ Set `edopro_directory` if the launcher is stored elsewhere. You can use a relati
 | `/clear` | Reset all downloader database state. Keep image and configuration files. |
 | `/cleanexif` | Remove EXIF from existing Field Spell JPEGs. |
 | `/checkupdate` | Compare the running version with the latest published GitHub release and show its link if newer. |
-| `/help`, `/man`, `/manual` | Show commands and examples. |
 | `/exit` | Exit. |
 
 Chain commands or deck names with `;`, for example `/sync; /silent /allbase`. Commands run left to right with their own modifiers. A command or deck that the CLI cannot find, a download pause reported by the CLI, or `/exit` stops the remaining chain. Use `\;` for a literal semicolon in a name.

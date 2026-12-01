@@ -11,6 +11,6 @@ def __cmd_all_cards_action(_: str) -> CommandReturn:
 
 COMMAND_ALLCARDS = DownloaderCommand(
     name="allcards",
-    help_text="downloads all cards",
+    help_text="downloads full-card images from the YGOPRODeck catalogue",
     action=__cmd_all_cards_action
 )
