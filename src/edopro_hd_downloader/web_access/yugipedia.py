@@ -25,7 +25,7 @@ YUGIPEDIA_HEADERS = {
                   "(https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/issues)",
 }
 
-def request_galleries(titles):
+def request_galleries(titles, *, revisions=False):
     by_title = {}
     redirects = {}
     params = {
@@ -33,6 +33,9 @@ def request_galleries(titles):
         "prop": "images", "imlimit": "max", "redirects": 1, "titles": "|".join(titles),
         "maxlag": 5,
     }
+    if revisions:
+        params.pop("imlimit")
+        params.update(prop="revisions", rvprop="content", rvslots="main")
     continuation = {}
     while True:
         data = make_request(
@@ -45,6 +48,10 @@ def request_galleries(titles):
             redirects[change["from"]] = change["to"]
         for page in query["pages"]:
             if not page.get("missing") and not page.get("invalid"):
+                if revisions:
+                    current = next(iter(page.get("revisions", ())), {})
+                    by_title[page["title"]] = current.get("slots", {}).get("main", {}).get("content", "")
+                    continue
                 files = by_title.setdefault(page["title"], set())
                 files.update(
                     entry["title"] for entry in page.get("images", ())
@@ -61,7 +68,10 @@ def request_galleries(titles):
         while canonical in redirects and canonical not in visited:
             visited.add(canonical)
             canonical = redirects[canonical]
-        result[title] = (canonical, sorted(by_title[canonical])) if canonical in by_title else None
+        result[title] = None
+        if canonical in by_title:
+            content = by_title[canonical]
+            result[title] = (canonical, content if revisions else sorted(content))
     return result
 
 
@@ -98,7 +108,7 @@ def refresh_wiki_cache(db, now):
         return
 
     params = {
-        "action": "query", "list": "recentchanges", "rcnamespace": "0|6|3004|3024",
+        "action": "query", "list": "recentchanges", "rcnamespace": "0|6|3004|3010|3024",
         "rcstart": timestamp(since), "rcend": timestamp(until), "rcdir": "newer",
         "rclimit": "max", "rcprop": "title|loginfo", "maxlag": 5,
         "format": "json", "formatversion": 2,
@@ -138,7 +148,7 @@ def refresh_wiki_cache(db, now):
             break
 
 
-def look_up_galleries(db, titles, *, announce=True):
+def look_up_galleries(db, titles, *, announce=True, revisions=False):
     now = int(time())
     refresh_wiki_cache(db, now)
     cached = {
@@ -148,11 +158,12 @@ def look_up_galleries(db, titles, *, announce=True):
         ) if title in titles
     }
     pending = sorted(titles - cached.keys())
+    resource = "errata pages" if revisions else "card galleries"
     if pending and announce:
-        print(f"Searching Yugipedia for {len(pending):,} card galleries...")
-    for batch in progress_iter(list(batched(pending, 25)), "Looking up Yugipedia gallery batches"):
+        print(f"Searching Yugipedia for {len(pending):,} {resource}...")
+    for batch in progress_iter(list(batched(pending, 25)), f"Looking up Yugipedia {resource}"):
         try:
-            found = request_galleries(batch)
+            found = request_galleries(batch, revisions=revisions)
         except (DownloadPaused, ValueError, KeyError, requests.RequestException) as error:
             if announce:
                 print(f"Yugipedia gallery lookup stopped. {error}")

@@ -1,14 +1,14 @@
 from contextlib import closing
 from hashlib import sha256
+from html import unescape
 from io import BytesIO
 import json
 from pathlib import Path
 from datetime import date
-from time import time
-import json
 import re
 import sqlite3
 from time import time
+import unicodedata
 from urllib.parse import quote, unquote, urlsplit
 
 from PIL import Image, UnidentifiedImageError
@@ -36,7 +36,7 @@ GOAT_SETS = set(
 )
 PRINTING = re.compile(
     r"-(?P<set>[A-Z0-9]+)-(?P<region>EN|NA|EU|AU|AE)-(?P<rarity>C|R|SR|UR)"
-    r"(?:-(?P<edition>1E|LE|UE))?[.](?:jpe?g|png|webp)$"
+    r"(?:-(?P<edition>1E|LE|UE))?(?:-Reprint)?[.](?:jpe?g|png|webp)$"
 )
 # Verified against the historical effects in EDOPro. Pin the original file
 # bytes in case Yugipedia replaces a scan under the same filename.
@@ -90,20 +90,21 @@ def fetch_scan(db, path, source, expected_digest=None, *, require_larger=False):
     return True
 
 
-def read_errata_cards():
+def read_errata_cards(*, include_text=False):
     cards = {}
     for path in install_databases():
         try:
             with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as cdb:
-                for code, alias, name in cdb.execute("""
-                    SELECT datas.id, datas.alias, texts.name
+                text_column = ", texts.desc" if include_text else ""
+                for code, alias, name, *description in cdb.execute(f"""
+                    SELECT datas.id, datas.alias, texts.name{text_column}
                     FROM datas JOIN texts USING (id)
                     WHERE datas.alias > 0 AND datas.alias <> datas.id
                       AND (lower(rtrim(texts.name)) LIKE '% (pre-errata)'
                            OR lower(rtrim(texts.name)) LIKE '% (goat)')
                 """):
                     if not (is_ignored_id(code) or is_ignored_id(alias)):
-                        cards.setdefault(code, set()).add((alias, name.strip()))
+                        cards.setdefault(code, set()).add((alias, name.strip(), *description))
         except sqlite3.Error as error:
             print(f"Could not read pre-errata cards from {path}: {error}")
     return cards
@@ -160,6 +161,8 @@ def ranked_printings(files, *, goat, dates=None):
 
 
 def install_printings(db, selections):
+    if not selections:
+        return 0, 0, 0
     urls = {}
     for path, _, files, _ in selections:
         file = files[0]
@@ -179,7 +182,7 @@ def install_printings(db, selections):
             # Retry individual filenames when a batched lookup fails.
             pass
         for path, label, files, goat in progress_iter(selections, "Installing Yugipedia scans"):
-            kind = "GOAT-era printing" if goat else "ranked printing (historical text unverified)"
+            kind = "text-matched GOAT-era printing" if goat else "text-matched pre-errata printing"
             last_error = None
             for file in files:
                 try:
@@ -206,32 +209,54 @@ def install_printings(db, selections):
     return saved, current, failed
 
 
-def report_galleries(db, unmatched, targeted, rejected_files):
+def normalized_lore(text):
+    text = unicodedata.normalize("NFKC", unescape(text or ""))
+    text = re.sub(r"<br\s*/?>", " ", text, flags=re.IGNORECASE)
+    text = re.sub(r"</?(?:del|ins|b|i)(?:\s[^>]*)?>", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"\[\[(?:[^|\]]+\|)?([^\]]+)\]\]", r"\1", text)
+    text = re.sub(r"'{2,5}", "", text)
+    return " ".join(text.translate(str.maketrans("\u2019\u2018\u201c\u201d\u2013\u2014", "\x27\x27\x22\x22--")).casefold().split())
+
+
+def matching_errata_files(wikitext, description):
+    expected = normalized_lore(description)
+    sections = re.split(r"(?m)^==\s*([^=\n]+?)\s*==\s*$", wikitext)
+    files = set()
+    for language, section in zip(sections[1::2], sections[2::2]):
+        if not expected or language.casefold() != "english":
+            continue
+        for table in re.findall(r"(?ims)^\{\{Errata table\b(.*?)^\}\}\s*$", section):
+            fields = {
+                (kind.lower(), index): value.strip()
+                for kind, index, value in re.findall(
+                    r"(?ims)^\s*\|\s*(lore|image)(\d+)\s*=(.*?)(?=^\s*\|\s*\w+\s*=|\Z)", table
+                )
+            }
+            for (kind, index), value in fields.items():
+                filename = fields.get(("image", index), "")
+                if kind == "lore" and filename and normalized_lore(value) == expected:
+                    files.add("File:" + filename.removeprefix("File:").replace("_", " "))
+    return files
+
+
+def match_printings(db, unmatched, rejected_files):
     if not unmatched:
         return 0, 0, 0
-    titles = {title for _, _, _, title, _ in unmatched}
-    found = look_up_galleries(db, titles)
+    titles = {title for _, _, _, title, _, _ in unmatched}
+    found = look_up_galleries(db, titles, revisions=True)
     selections = []
-    dates = load_set_dates(db) if any(not goat and found.get(title) for _, _, _, title, goat in unmatched) else {}
-    for path, label, alias, title, goat in unmatched:
-        result = found.get(title)
-        if not result or not result[1]:
-            reason = "no images found in the gallery" if title in found else "Yugipedia lookup incomplete"
-            print(f"{label} - {reason}. YGOPRODeck base passcode: {card_page(alias)}")
-            continue
-        canonical, files = result
-        ranked = ranked_printings(
-            (file for file in files if file != rejected_files.get(path)),
-            goat=goat, dates=dates if not goat else None,
-        )
+    matches = [
+        (path, label, alias, title, goat, matching_errata_files(found[title][1], desc) if found.get(title) else set())
+        for path, label, alias, title, goat, desc in unmatched
+    ]
+    dates = load_set_dates(db) if any(files and not goat for _, _, _, _, goat, files in matches) else {}
+    for path, label, alias, title, goat, files in matches:
+        ranked = ranked_printings(files - {rejected_files.get(path)}, goat=goat, dates=dates)
         if ranked:
             selections.append((path, label, ranked, goat))
         else:
-            kind = "GOAT-era" if goat else "pre-errata"
-            print(f"{label} - {len(ranked)} English printing candidates for {kind} review. {wiki_page(canonical)}")
-            if targeted:
-                for file in ranked:
-                    print(f"  {file.removeprefix('File:')}  {wiki_page(file)}")
+            print(f"{label} - no eligible English scan matches the local historical text. "
+                  f"Existing image kept if present. {wiki_page(title)} | {card_page(alias)}")
     return install_printings(db, selections)
 
 
@@ -241,7 +266,7 @@ def run_pre_errata(user_input):
         print("Use /errata [ID ...] with EDOPro pre-errata or GOAT passcodes.")
         return []
 
-    cards = read_errata_cards()
+    cards = read_errata_cards(include_text=True)
     requested = {int(code) for code in args} if args else cards.keys()
     for code in sorted(requested - cards.keys()):
         print(f"ID {code} is absent from the local pre-errata and GOAT entries.")
@@ -253,7 +278,7 @@ def run_pre_errata(user_input):
     groups = {False: [], True: []}
     for code in sorted(requested & cards.keys()):
         entries = cards[code]
-        goat = all(name.casefold().endswith(" (goat)") for _, name in entries)
+        goat = all(name.casefold().endswith(" (goat)") for _, name, _ in entries)
         groups[goat].append((code, entries))
 
     with closing(open_manifest()) as db:
@@ -270,14 +295,14 @@ def run_pre_errata(user_input):
                     unverified += 1
                     print(f"ID {code} has conflicting local historical entries. Image kept.")
                     continue
-                alias, name = next(iter(entries))
+                alias, name, description = next(iter(entries))
                 path = Path("pics") / f"{code}.jpg"
                 label = f"{path.as_posix()} - {name} (ID {code})"
                 verified = VERIFIED_IMAGES.get((code, alias))
                 if verified is None:
                     unverified += 1
-                    title = "Card Gallery:" + name.rsplit(" (", 1)[0]
-                    unmatched.append((path, label, alias, title, goat))
+                    title = "Card Errata:" + name.rsplit(" (", 1)[0]
+                    unmatched.append((path, label, alias, title, goat, description))
                     continue
                 try:
                     source, digest = verified
@@ -298,14 +323,12 @@ def run_pre_errata(user_input):
                     print(f"{label} - verified scan unavailable. Trying ranked alternatives.")
                     file = unquote(urlsplit(source).path.rsplit("/", 1)[-1]).replace("_", " ")
                     rejected_files[path] = f"File:{file}"
-                    unmatched.append((path, label, alias, "Card Gallery:" + name.rsplit(" (", 1)[0], goat))
+                    unmatched.append((path, label, alias, "Card Errata:" + name.rsplit(" (", 1)[0], goat, description))
                     unverified += 1
                 except (OSError, ValueError, requests.RequestException) as error:
                     failed += 1
                     print(f"{label} - {error}")
-            ranked_saved, ranked_current, ranked_failed = report_galleries(
-                db, unmatched, targeted=bool(args), rejected_files=rejected_files,
-            )
+            ranked_saved, ranked_current, ranked_failed = match_printings(db, unmatched, rejected_files)
             saved += ranked_saved
             current += ranked_current
             failed += ranked_failed

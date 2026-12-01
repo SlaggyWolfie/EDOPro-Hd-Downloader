@@ -296,6 +296,21 @@ class ImagePolicyTest(unittest.TestCase):
             primary.assert_called_once()
             fallback.assert_called_once()
 
+    def test_unmatched_errata_preserves_existing_artwork(self):
+        module = "edopro_hd_downloader.commands.cmd_pre_errata"
+        path = Path("pics/77.jpg")
+        path.write_bytes(self.front)
+        with (
+            patch(f"{module}.read_errata_cards", return_value={77: {(76, "Example (Pre-Errata)", "Draw 1 card.")}}),
+            patch(f"{module}.look_up_galleries", return_value={}),
+            patch(f"{module}.resolve_file_info") as lookup,
+            redirect_stdout(StringIO()) as log,
+        ):
+            run_pre_errata("/errata 77")
+        lookup.assert_not_called()
+        self.assertEqual(path.read_bytes(), self.front)
+        self.assertIn("1 unverified", log.getvalue())
+
     def test_errata_tries_ranked_scan_after_verified_url_is_missing(self):
         module = "edopro_hd_downloader.commands.cmd_pre_errata"
         old = "https://img.yugipedia.com/a/ab/Example-LON-NA-C-1E.jpg"
@@ -304,12 +319,20 @@ class ImagePolicyTest(unittest.TestCase):
         response = Response()
         response.status_code = 404
         with (
-            patch(f"{module}.read_errata_cards", return_value={77: {(76, "Example (GOAT)")}}),
+            patch(f"{module}.read_errata_cards", return_value={77: {(76, "Example (GOAT)", "Draw 1 card.")}}),
             patch(f"{module}.VERIFIED_IMAGES", {(77, 76): (old, "digest")}),
             patch(f"{module}.look_up_galleries", return_value={
-                "Card Gallery:Example": ("Card Gallery:Example", [
-                    "File:Example-LON-NA-C-1E.jpg", candidate,
-                ]),
+                "Card Errata:Example": ("Card Errata:Example", """
+== English ==
+{{Errata table
+| lore0 = Draw 1 <del>card</del>.
+| image0 = Example-LON-NA-C-1E.jpg
+| lore1 = Draw 1 <ins>card</ins>.
+| image1 = Example-DB2-EN-R-1E.jpg
+| lore2 = Draw 2 cards.
+| image2 = Example-DB2-EN-C-1E.jpg
+}}
+"""),
             }),
             patch(f"{module}.resolve_file_info", return_value={candidate: (source, 600, 900)}) as lookup,
             patch(f"{module}.make_request", side_effect=[
@@ -344,7 +367,7 @@ class ImagePolicyTest(unittest.TestCase):
         response = SimpleNamespace(status_code=200, headers={}, content=self.front)
         command_module = "edopro_hd_downloader.commands.cmd_pre_errata"
         with (
-            patch(f"{command_module}.read_errata_cards", return_value={77: {(76, "Test (Pre-Errata)")}}),
+            patch(f"{command_module}.read_errata_cards", return_value={77: {(76, "Test (Pre-Errata)", "Draw 1 card.")}}),
             patch(f"{command_module}.VERIFIED_IMAGES", {(77, 76): ("https://img.yugipedia.com/test.jpg", sha256(old).hexdigest())}),
             patch(f"{command_module}.make_request", return_value=response) as request,
             redirect_stdout(StringIO()) as log,
