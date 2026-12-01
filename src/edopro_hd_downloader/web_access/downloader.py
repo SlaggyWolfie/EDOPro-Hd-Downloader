@@ -12,7 +12,7 @@ from PIL import Image, UnidentifiedImageError
 import requests
 
 from edopro_hd_downloader.commands.typing import DownloadCard
-from edopro_hd_downloader.card_identity import api_identity, card_name, is_anime_id, is_ignored_id, is_rush_id, is_tbr_id
+from edopro_hd_downloader.card_identity import api_identity, card_name, is_anime_or_vg_id, is_ignored_id, is_rush_id, is_tbr_id
 from edopro_hd_downloader.console import detail
 from edopro_hd_downloader.id_conversor import convert_id
 from edopro_hd_downloader.tracker import RETIRED_REASON, image_path, image_record, image_url, mark_unavailable
@@ -38,7 +38,7 @@ class Outcome(Enum):
     RECENTLY_UNAVAILABLE = auto()
     RUSH = auto()
     TBR = auto()
-    ANIME = auto()
+    ANIME_OR_VG = auto()
     RETIRED = auto()
     DUPLICATE = auto()
     FAILED = auto()
@@ -180,8 +180,8 @@ def fetch_image(db, path, source, *, refresh=False, force=False):
 def card_request(db, card, *, source=None, refresh=False):
     if is_tbr_id(card.card_id) or is_tbr_id(convert_id(card.card_id)):
         return Outcome.TBR
-    if is_anime_id(card.card_id) or is_anime_id(convert_id(card.card_id)):
-        return Outcome.ANIME
+    if is_anime_or_vg_id(card.card_id) or is_anime_or_vg_id(convert_id(card.card_id)):
+        return Outcome.ANIME_OR_VG
     if is_rush_id(card.card_id):
         path = image_path(card)
         detail(f"{path.as_posix()} - {card_name(db, card.card_id)} (ID {card.card_id}) - Rush Duel skipped.")

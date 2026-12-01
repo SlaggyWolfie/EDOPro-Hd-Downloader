@@ -34,7 +34,7 @@ The Python package lives in `src/edopro_hd_downloader/` and tests live in `tests
 - Alternate-art discovery and printing overrides, with cleanup for card-back placeholders and Field Spell EXIF.
 - Portable configuration, existing EDOPro folder support, and a standalone Windows build.
 
-**New in 3.6.6** — Artwork commands skip anime cards identified by the local EDOPro databases.
+**New in 3.6.6** — Artwork commands skip anime and video-game cards identified by the local EDOPro databases.
 
 **New in 3.6.5** — `/altarts` discovers artwork families on an empty or partial `pics` folder.
 

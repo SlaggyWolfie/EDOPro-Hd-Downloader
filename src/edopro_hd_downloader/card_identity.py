@@ -8,8 +8,8 @@ import sqlite3
 API_IDENTITIES = {}
 RUSH_IDS = set()
 TBR_IDS = set()
-ANIME_IDS = set()
-ANIME_LABEL = re.compile(r'\(\s*Anime\s*\)', re.IGNORECASE)
+ANIME_OR_VG_IDS = set()
+ANIME_OR_VG_LABEL = re.compile(r'\(\s*(?:Anime|VG|Video Game)\s*\)', re.IGNORECASE)
 TBR_LABEL = re.compile(r'(?<!\w)tbr(?!\w)', re.IGNORECASE)
 
 
@@ -61,8 +61,8 @@ def is_tbr_id(card_id):
     return card_id in TBR_IDS
 
 
-def refresh_anime_ids():
-    anime = set()
+def refresh_anime_or_vg_ids():
+    excluded = set()
     related = defaultdict(set)
     for path in install_databases():
         try:
@@ -71,11 +71,11 @@ def refresh_anime_ids():
                     SELECT datas.id, datas.alias, datas.ot, texts.name, base.ot
                     FROM datas JOIN texts ON texts.id = datas.id
                     LEFT JOIN datas AS base ON base.id = datas.alias
-                    WHERE (datas.ot & 4) <> 0 OR texts.name LIKE '%(Anime)%'
+                    WHERE (datas.ot & 20) <> 0 OR texts.name LIKE '%(%'
                        OR ((datas.ot & 3) = 0 AND ABS(datas.id - datas.alias) BETWEEN 1 AND 10)
                 """):
-                    if flags & 4 or ANIME_LABEL.search(name):
-                        anime.add(code)
+                    if flags & 20 or ANIME_OR_VG_LABEL.search(name):
+                        excluded.add(code)
                     if not flags & 3 and base_flags is not None and not base_flags & 3:
                         if 1 <= abs(code - parent) <= 10:
                             related[parent].add(code)
@@ -83,18 +83,18 @@ def refresh_anime_ids():
             continue
     # The stock base may carry a different unofficial flag.
     for parent, aliases in related.items():
-        if parent in anime or not aliases.isdisjoint(anime):
-            anime.update(aliases | {parent})
-    ANIME_IDS.clear()
-    ANIME_IDS.update(anime)
+        if parent in excluded or not aliases.isdisjoint(excluded):
+            excluded.update(aliases | {parent})
+    ANIME_OR_VG_IDS.clear()
+    ANIME_OR_VG_IDS.update(excluded)
 
 
-def is_anime_id(card_id):
-    return card_id in ANIME_IDS
+def is_anime_or_vg_id(card_id):
+    return card_id in ANIME_OR_VG_IDS
 
 
 def is_ignored_id(card_id):
-    return is_tbr_id(card_id) or is_anime_id(card_id)
+    return is_tbr_id(card_id) or is_anime_or_vg_id(card_id)
 
 
 def api_identity(db, card_id):

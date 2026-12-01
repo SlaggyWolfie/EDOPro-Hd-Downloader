@@ -4,7 +4,7 @@ This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiM
 
 ## 3.6.6
 
-- Exclude anime cards and their local artwork aliases from download and cleanup commands.
+- Exclude anime and video-game cards and their local artwork aliases from download and cleanup commands.
 
 ## 3.6.5
 
