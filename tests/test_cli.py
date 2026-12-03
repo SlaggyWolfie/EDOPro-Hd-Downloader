@@ -204,12 +204,16 @@ class CliTest(unittest.TestCase):
         self.assertRegex(output, r"/all elapsed time: \d+\.\d+s\.\n$")
 
     def test_altarts_aliases_and_yugipedia_opt_in(self):
-        events, output = self.run_cli("/alt 501", "/altart 502 --yugipedia")
+        from edopro_hd_downloader import config
+
+        with patch.object(config, "YUGIPEDIA_ENABLED", False):
+            events, output = self.run_cli("/alt 501", "/altart 502 --yugipedia")
+            self.assertFalse(config.yugipedia_available())
         self.assertEqual(events, [
             {501}, (DownloadCard(11, False),), {502}, (DownloadCard(11, False),), ("extended", {502}),
         ])
-        _, output = self.run_cli("/help /alt", "/help /man")
-        self.assertIn("/altarts [--yugipedia] [ID ...] -", output)
+        _, output = self.run_cli("/help /altarts", "/help /man")
+        self.assertIn("/alt [--yugipedia] [ID ...] -", output)
         self.assertIn("/help [command] -", output)
 
     def test_cli_changes_artwork_source_and_yugipedia_settings(self):
@@ -261,10 +265,10 @@ class CliTest(unittest.TestCase):
 
     def test_help_aliases_print_the_same_manual(self):
         _, help_output = self.run_cli("/help")
-        self.assertNotRegex(help_output, r"(?m)^/(?:alt|altart|man|manual) ")
+        self.assertNotRegex(help_output, r"(?m)^/(?:altart|altarts|man|manual) ")
         manual = [line for line in help_output.splitlines() if " elapsed time: " not in line]
         for alias in ("/man", "/manual"):
             _, alias_output = self.run_cli(alias)
             self.assertEqual([line for line in alias_output.splitlines() if " elapsed time: " not in line], manual)
-        for command in ("/silent", "/clear", "/purgeheavy [preview]", "/errata [ID ...]", "/allbase", "/allnoprerelease", "/prerelease", "/sync", "/altarts", "/art use", "/cleanexif", "/checkupdate"):
+        for command in ("/silent", "/clear", "/purgeheavy [preview]", "/errata [ID ...]", "/allbase", "/allnoprerelease", "/prerelease", "/sync", "/alt", "/art use", "/cleanexif", "/checkupdate"):
             self.assertIn(command, help_output)

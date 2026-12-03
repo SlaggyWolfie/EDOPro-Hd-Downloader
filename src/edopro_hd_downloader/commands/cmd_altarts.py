@@ -360,11 +360,9 @@ def run_altarts(user_input):
     use_yugipedia = "--yugipedia" in args
     ids = [value for value in args if value != "--yugipedia"]
     if any(not is_passcode(value) for value in ids):
-        print("Use /altarts [--yugipedia] [ID ...].")
+        print("Use /alt [--yugipedia] [ID ...].")
         return
     requested = {int(value) for value in ids} if ids else None
-    if use_yugipedia and not config.yugipedia_available():
-        print("Yugipedia is disabled. Run /yugipedia enable to allow requests.")
     with config.allow_yugipedia(use_yugipedia):
         cards, unmatched, aliases = find_alternates(requested)
         yield cards
@@ -376,7 +374,7 @@ def run_altarts(user_input):
 
 
 COMMAND_ALTARTS = DownloaderCommand(
-    "altarts", "downloads alternate artwork from local sources and YGOPRODeck. Add --yugipedia to search Yugipedia",
-    run_altarts, shown_name="altarts [--yugipedia] [ID ...]",
+    "alt", "downloads alternate artwork from local sources and YGOPRODeck. Add --yugipedia to search Yugipedia",
+    run_altarts, shown_name="alt [--yugipedia] [ID ...]",
 )
-ALTARTS_ALIASES = tuple(COMMAND_ALTARTS._replace(name=name) for name in ("alt", "altart"))
+ALTARTS_ALIASES = tuple(COMMAND_ALTARTS._replace(name=name) for name in ("altart", "altarts"))

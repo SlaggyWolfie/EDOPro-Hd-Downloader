@@ -3,11 +3,11 @@ from edopro_hd_downloader.commands.typing import CommandReturn, DownloaderComman
 from edopro_hd_downloader.commands.utils import get_args, get_first_word
 
 
-ALIASES = {"alt": "altarts", "altart": "altarts", "man": "help", "manual": "help"}
+ALIASES = {"altart": "alt", "altarts": "alt", "man": "help", "manual": "help"}
 
 
 DETAILS = {
-    "all": "Initializes or refreshes the sync catalogue, then downloads full cards, Field Spell crops, and local prerelease artwork. Run /altarts separately.",
+    "all": "Initializes or refreshes the sync catalogue, then downloads full cards, Field Spell crops, and local prerelease artwork. Run /alt separately.",
     "allcards": "Downloads full-card images, including artwork IDs listed by YGOPRODeck. For crops, run /allfields. For local prerelease IDs, run /prerelease.",
     "allnoprerelease": "Runs the catalogue and bulk image stages of /all. For prerelease artwork, run /prerelease separately.",
     "allbase": "Downloads full-card images and Field Spell crops directly from the bulk catalogue.",
@@ -47,7 +47,7 @@ Examples
   /help /sync                     show help for a command
   /sync; /errata                  run commands in sequence
   /silent /all                    show compact progress for bulk setup
-  /altarts 1861629                 find missing Decode Talker artwork
+  /alt 1861629                 find missing Decode Talker artwork
   /sync card 1861629                revalidate Decode Talker images
   /sync set BLGG-EN137              revalidate images for a printing
   /art list                         list configurable printing overrides

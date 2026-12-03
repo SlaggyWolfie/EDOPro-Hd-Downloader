@@ -27,6 +27,8 @@ def silent(user_input):
     enable_silent()
     if get_first_word(command) not in ("/all", "/allnoprerelease"):
         activity({
+            "/alt": "Looking for missing alternate artwork...",
+            "/altart": "Looking for missing alternate artwork...",
             "/altarts": "Looking for missing alternate artwork...",
             "/prerelease": "Processing prerelease artwork...",
             "/sync": "Checking for artwork updates...",

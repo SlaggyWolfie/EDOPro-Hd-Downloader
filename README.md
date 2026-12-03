@@ -1,4 +1,4 @@
-# EDOPro HD Downloader 3.6.10
+# EDOPro HD Downloader 3.6.11
 
 Silly fork of NiiMiyo’s Python downloader for Project Ignis: EDOPro. It downloads full-card JPEGs and cropped Field Spell artwork from YGOPRODeck and Yugipedia.
 
@@ -19,8 +19,8 @@ The Python package lives in `src/edopro_hd_downloader/` and tests live in `tests
 ## Quick usage
 
 - Enter a deck name without `.ydk` to download its card images from YGOPRODeck.
-- Run `/all` for first-time setup, including Field Spell crops and prerelease artwork. Run `/altarts` separately to scan for missing alternate and extended artwork. Use `/allnoprerelease` to skip the dedicated prerelease scan, `/allbase` for the bulk-only workflow or `/sync` for later updates.
-- Run `/altarts` to find missing variants for cards in `pics`, or `/altarts <ID>` for a specific card.
+- Run `/all` for first-time setup, including Field Spell crops and prerelease artwork. Run `/alt` separately to scan for missing alternate and extended artwork. Use `/allnoprerelease` to skip the dedicated prerelease scan, `/allbase` for the bulk-only workflow or `/sync` for later updates.
+- Run `/alt` to find missing variants for cards in `pics`, or `/alt <ID>` for a specific card.
 - Run `/prerelease` to find HD images for cards in EDOPro's local prerelease databases.
 - Run `/checkupdate` to check for a newer published version.
 - Run `/cleanexif` to strip EXIF from existing Field Spell crops, or `/help`, `/man`, or `/manual` for all commands.
@@ -34,7 +34,9 @@ The Python package lives in `src/edopro_hd_downloader/` and tests live in `tests
 - Alternate-art discovery and printing overrides, with cleanup for card-back placeholders and Field Spell EXIF.
 - Portable configuration, existing EDOPro folder support, and a standalone Windows build.
 
-**New in 3.6.10** — Manage local artwork sources and Yugipedia access from the CLI. Use `/altarts --yugipedia` for an alternate-art scan with Yugipedia.
+**New in 3.6.11** — `/alt` is the canonical command. Its `--yugipedia` option overrides the saved setting for that run.
+
+**New in 3.6.10** — Manage local artwork sources and Yugipedia access from the CLI. Use `/alt --yugipedia` for an alternate-art scan with Yugipedia.
 
 **New in 3.6.9** — `/altarts` can use locally imported Japanese artwork before Yugipedia.
 

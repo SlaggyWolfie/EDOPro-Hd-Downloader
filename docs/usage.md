@@ -19,7 +19,7 @@ Set `edopro_directory` if the launcher is stored elsewhere. You can use a relati
 | --- | --- |
 | Deck name without `.ydk` | Download images for card IDs in `deck/<name>.ydk`. |
 | `/allcards`, `/allfields`, `/alltokens` | Download card images, cropped Field Spell art, or token images. |
-| `/all` | Initialize sync on first use, download card images and Field Spell art, process local prerelease entries using `/prerelease`. Run `/altarts` separately for alternate and extended artwork discovery. |
+| `/all` | Initialize sync on first use, download card images and Field Spell art, process local prerelease entries using `/prerelease`. Run `/alt` separately for alternate and extended artwork discovery. |
 | `/allnoprerelease` | Run `/all` with the dedicated prerelease stage omitted. |
 | `/allbase` | Download only card images and Field Spell art. |
 | `/silent <input>` | Show a live counter and activity for a deck or download command. Redirected output uses plain text. Can be combined with `/force`. |
@@ -32,7 +32,7 @@ Set `edopro_directory` if the launcher is stored elsewhere. You can use a relati
 | `/artsources [list\|add\|remove]` | Manage local artwork paths. Use `/artsources remove <number>` with the list output. |
 | `/yugipedia enable`, `disable`, `toggle`, `status` | Manage Yugipedia artwork requests. |
 | `/yugipedia <ID> [more IDs]` | Print Yugipedia lookup links using a known card name or the supplied ID. |
-| `/altarts [--yugipedia] [ID ...]` | Download missing alternate art and refresh confirmed extended art from local EDOPro databases and YGOPRODeck, or for the specified card and image IDs. |
+| `/alt [--yugipedia] [ID ...]` | Download missing alternate art and refresh confirmed extended art from local EDOPro databases and YGOPRODeck, or for the specified card and image IDs. |
 | `/art list`, `/art use <set-code> <region>`, `/art reset <passcode>` | List, install, or reset a printing-specific override. |
 | `/prerelease [ID ...]` | Download artwork mapped from EDOPro's local prerelease card databases. |
 | `/errata [ID ...]` | Install verified historical images for local pre-errata and GOAT cards. |

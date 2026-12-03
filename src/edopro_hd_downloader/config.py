@@ -16,14 +16,14 @@ working_directory = "edopro-hd-downloader"
 edopro_directory = "."
 # List preferred sources first. Paths may point to folders or archive files.
 artwork_sources = []
-# Set false to disable all Yugipedia artwork requests.
+# Default for Yugipedia artwork requests. /alt --yugipedia overrides this.
 yugipedia_enabled = true
 """
 STATE_DIRECTORY = Path(".")
 ARTWORK_SOURCES = ()
 YUGIPEDIA_ENABLED = True
 CONFIG_PATH = None
-_yugipedia_allowed = ContextVar("yugipedia_allowed", default=True)
+_yugipedia_allowed = ContextVar("yugipedia_allowed", default=None)
 
 
 def state_path(filename):
@@ -83,7 +83,8 @@ def configure_working_directory(program_path=None):
 
 
 def yugipedia_available():
-    return YUGIPEDIA_ENABLED and _yugipedia_allowed.get()
+    override = _yugipedia_allowed.get()
+    return YUGIPEDIA_ENABLED if override is None else override
 
 
 @contextmanager
