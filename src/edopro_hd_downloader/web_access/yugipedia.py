@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 from PIL import Image
 import requests
 
+from edopro_hd_downloader import config
 from edopro_hd_downloader.web_access.image_colors import to_rgb
 
 from edopro_hd_downloader.console import progress_iter
@@ -264,7 +265,7 @@ def card_scan(data, *, field=False, allow_small=False):
 
 def find_card_scan(db, name, *, field=False, expected=None, allow_small=False,
                    preferred_set=None, required_file=None, excluded_file=None, extended=False, matches_artwork=None):
-    if not name or name == "name unavailable" or "|" in name or not any(char.isalnum() for char in name):
+    if not config.YUGIPEDIA_ENABLED or not name or name == "name unavailable" or "|" in name or not any(char.isalnum() for char in name):
         return None
     gallery_title = "Card Gallery:" + name
     pages = look_up_galleries(db, {gallery_title, name}, announce=False)

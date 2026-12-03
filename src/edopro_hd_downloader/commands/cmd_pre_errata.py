@@ -14,6 +14,7 @@ from urllib.parse import quote, unquote, urlsplit
 from PIL import Image, UnidentifiedImageError
 import requests
 
+from edopro_hd_downloader import config
 from edopro_hd_downloader.web_access.image_colors import to_rgb
 from edopro_hd_downloader.console import progress_iter
 from edopro_hd_downloader.card_identity import card_page, install_databases, is_ignored_id
@@ -261,6 +262,9 @@ def match_printings(db, unmatched, rejected_files):
 
 
 def run_pre_errata(user_input):
+    if not config.YUGIPEDIA_ENABLED:
+        print("Yugipedia is disabled in the downloader configuration.")
+        return []
     args = get_args(user_input).split()
     if any(not code.isascii() or not code.isdecimal() or len(code) > 9 for code in args):
         print("Use /errata [ID ...] with EDOPro pre-errata or GOAT passcodes.")

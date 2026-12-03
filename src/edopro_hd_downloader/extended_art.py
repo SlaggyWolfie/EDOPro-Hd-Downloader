@@ -11,6 +11,8 @@ from urllib.parse import unquote
 
 import requests
 
+from edopro_hd_downloader import config
+from edopro_hd_downloader.archive_art import is_archive_source
 from edopro_hd_downloader.alias_art import stock_alias_image
 from edopro_hd_downloader.card_identity import install_databases, is_rush_id, is_ignored_id
 from edopro_hd_downloader.commands.cmd_pre_errata import fetch_scan
@@ -124,6 +126,8 @@ def replaceable_variant(db, code, path):
 
 
 def download_extended_art(requested):
+    if not config.YUGIPEDIA_ENABLED:
+        return
     installed = picture_index(Path("pics"))
     saved = current = missing = 0
     try:
@@ -144,7 +148,8 @@ def download_extended_art(requested):
             for code in tuple(variants):
                 path = paths[code]
                 record = image_record(db, path)
-                if (record and record["url"] == f"https://images.ygoprodeck.com/images/cards/{code}.jpg"
+                if (record and (record["url"] == f"https://images.ygoprodeck.com/images/cards/{code}.jpg"
+                                or is_archive_source(record["url"], code))
                         and path.is_file() and sha256(path.read_bytes()).hexdigest() == record["digest"]):
                     current += 1
                     del variants[code]

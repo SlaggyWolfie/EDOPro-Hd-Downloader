@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 
 import requests
 
+from edopro_hd_downloader import config
 from edopro_hd_downloader.console import progress_iter
 from edopro_hd_downloader.card_identity import is_rush_id, is_ignored_id
 from edopro_hd_downloader.commands.typing import DownloadCard
@@ -143,7 +144,7 @@ def prerelease_gallery(db, card, entries, prerelease, matched_card):
     elif confirmed:
         options["excluded_file"] = confirmed
     options["preferred_set"] = prefix
-    if not matched_card:
+    if not matched_card and config.YUGIPEDIA_ENABLED:
         try:
             name = resolve_wiki_title(db, printing) or name
         except (DownloadPaused, OSError, ValueError, KeyError, requests.RequestException):

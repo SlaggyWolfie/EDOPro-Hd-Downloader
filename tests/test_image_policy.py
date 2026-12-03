@@ -209,6 +209,33 @@ class ImagePolicyTest(unittest.TestCase):
             ANIME_OR_VG_IDS.clear()
             ANIME_OR_VG_IDS.update(before)
 
+    def test_altarts_reads_optional_zip_and_folder_sources(self):
+        from zipfile import ZipFile
+
+        from edopro_hd_downloader import config
+        from edopro_hd_downloader.commands.cmd_altarts import install_missing_archive_aliases
+
+        scan = jpeg(Image.new("RGB", (484, 700), "orange"))
+        archive_path = Path("images.zip").resolve()
+        folder = Path("artwork").resolve()
+        folder.mkdir()
+        (folder / "78.jpg").write_bytes(scan)
+        with ZipFile(archive_path, "w") as archive:
+            archive.writestr("484x700/77.jpg", scan)
+            archive.writestr("484x700/78.jpg", self.placeholder)
+        with (
+            patch.object(config, "ARTWORK_SOURCES", (archive_path, folder)),
+            patch.object(config, "YUGIPEDIA_ENABLED", False),
+        ):
+            install_missing_archive_aliases({76}, {77: 76, 78: 76, 79: 75})
+            self.assertIsNone(find_card_scan(None, "Example"))
+        self.assertEqual(Path("pics/77.jpg").read_bytes(), scan)
+        self.assertEqual(Path("pics/78.jpg").read_bytes(), scan)
+        self.assertFalse(Path("pics/79.jpg").exists())
+        with closing(open_manifest()) as db:
+            paths = dict(db.execute("SELECT path, url FROM images"))
+        self.assertTrue(paths["pics/77.jpg"].endswith("images.zip!484x700/77.jpg"))
+
     def test_altarts_upgrades_exact_stock_but_preserves_unverified_file(self):
         from edopro_hd_downloader.commands.cmd_altarts import upgrade_stock_aliases
 

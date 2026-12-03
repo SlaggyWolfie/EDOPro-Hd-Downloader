@@ -11,6 +11,8 @@ from time import time
 from PIL import Image
 import requests
 
+from edopro_hd_downloader import config
+from edopro_hd_downloader.archive_art import archive_scan
 from edopro_hd_downloader.alias_art import alias_artwork_matcher, stock_alias_image
 from edopro_hd_downloader.console import detail, progress_iter
 from edopro_hd_downloader.card_identity import is_rush_id, is_rush_record, is_ignored_id, local_card_name
@@ -21,7 +23,7 @@ from edopro_hd_downloader.constants import ID_CONVERSION, YGOPRODECK_CARDS_URL
 from edopro_hd_downloader.extended_art import download_extended_art
 from edopro_hd_downloader.prerelease_retirement import picture_index
 from edopro_hd_downloader.sync import read_catalogue, update_catalogue
-from edopro_hd_downloader.tracker import image_path, image_url, mark_unavailable, open_manifest
+from edopro_hd_downloader.tracker import RETIRED_REASON, image_path, image_url, mark_unavailable, open_manifest
 from edopro_hd_downloader.web_access.downloader import (
     ImageRequest, Outcome, card_request, install_yugipedia_fallback, save_image, transfer_image,
 )
@@ -225,7 +227,7 @@ def finish_unmatched(unmatched, aliases):
                 continue
             parent = aliases.get(code)
             name = local_card_name(parent if parent is not None else code)
-            if name and name != "name unavailable":
+            if config.YUGIPEDIA_ENABLED and name and name != "name unavailable":
                 previous = db.execute(
                     "SELECT reason FROM unavailable_images WHERE path = ?", (path.as_posix(),)
                 ).fetchone()
@@ -247,6 +249,39 @@ def finish_unmatched(unmatched, aliases):
                 for card, path in remaining:
                     mark_unavailable(db, path, card.card_id,
                                      "no verified alternate artwork for this ID", image_url(card))
+
+
+def install_missing_archive_aliases(requested, aliases):
+    if not aliases or not config.ARTWORK_SOURCES:
+        return
+    installed = picture_ids()
+    historical = read_errata_cards()
+    saved = 0
+    with closing(open_manifest()) as db:
+        selected = {row["passcode"] for row in db.execute("SELECT passcode FROM overrides")}
+        candidates = [
+            code for code, parent in sorted(aliases.items())
+            if code not in installed and code not in selected and code not in historical
+            and not any(is_rush_id(value) or is_ignored_id(value) for value in (code, parent))
+            and (requested is None or code in requested or parent in requested)
+        ]
+        for code in progress_iter(candidates, "Checking local archive alternate artwork"):
+            path = Path("pics") / f"{code}.jpg"
+            previous = db.execute(
+                "SELECT reason FROM unavailable_images WHERE path = ?", (path.as_posix(),),
+            ).fetchone()
+            if previous and previous["reason"].startswith(RETIRED_REASON):
+                continue
+            scan = archive_scan(code)
+            if scan is None or path.exists() or path.is_symlink():
+                continue
+            source, data = scan
+            with db:
+                save_image(db, ImageRequest(path, source, None, {}), (data, None, None))
+            saved += 1
+            detail(f"{path.as_posix()} (ID {code}) - installed local archive artwork.")
+    if saved:
+        print(f"Local archive alternate artwork: {saved:,} installed.")
 
 
 def upgrade_stock_aliases(requested, aliases):
@@ -308,6 +343,12 @@ def find_stock_upgrade(db, code, parent, path, stock):
         except (OSError, ValueError, requests.RequestException):
             pass
 
+    archived = archive_scan(code)
+    if archived is not None and larger(archived[1]):
+        return archived
+
+    if not config.YUGIPEDIA_ENABLED:
+        return None
     matcher = alias_artwork_matcher(code, parent, stock)
     if matcher is not None:
         return find_card_scan(db, local_card_name(parent), matches_artwork=lambda data: larger(data) and matcher(data))
@@ -322,9 +363,10 @@ def run_altarts(user_input):
     requested = {int(value) for value in args} if args else None
     cards, unmatched, aliases = find_alternates(requested)
     yield cards
+    install_missing_archive_aliases(requested, aliases)
+    upgrade_stock_aliases(requested, aliases)
     download_extended_art(requested)
     finish_unmatched(unmatched, aliases)
-    upgrade_stock_aliases(requested, aliases)
 
 
 COMMAND_ALTARTS = DownloaderCommand(

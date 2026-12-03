@@ -21,6 +21,19 @@ Known card backs are recognized with a coarse color signature that also works fo
 
 The downloader reads nearby alias relationships from local EDOPro `.cdb` files in read-only mode. For IDs it cannot resolve from the catalogue, it sends numeric passcodes in small batches to YGOPRODeck. It caches matches and misses until the catalogue version changes. For existing untracked aliases, the downloader compares the local bytes with the official EDOPro image for that exact ID. If they match, it can replace the stock file with a higher-resolution scan from YGOPRODeck or a verified Yugipedia scan. Custom artwork, unverified files, and selected overrides are kept. The stock file stays in place if there is no verified replacement. EDOPro can offer alternate art when its own database recognizes the corresponding passcode. [YGOPRODeck API guide](https://ygoprodeck.com/api-guide/) · [Project Ignis alias conventions](https://github.com/ProjectIgnis/BabelCDB)
 
+### Local archive artwork
+
+Add paths to `artwork_sources` in `edopro-hd-downloader-config.toml`. Relative paths are resolved beside the config file. Sources are tried in list order:
+
+```toml
+artwork_sources = ['D:\Card Art\RV02.rar', 'D:\Card Art\484x700.rar', 'D:\Extra Artwork']
+yugipedia_enabled = false
+```
+
+The default source list is empty. Yugipedia stays enabled unless switched off. Disabling it also disables `/errata`, which uses Yugipedia scans. A folder should contain flat JPEGs named by EDOPro ID. An archive can contain those files at its root or in `484x700/`. ZIP works directly. RAR and other archive formats require a compatible `tar` command, such as Windows' built-in BSD tar. Put newer packs first. Keep Field Spell crops separate.
+
+`/altarts` tries known YGOPRODeck image IDs first, then the local archive for eligible CDB aliases, then Yugipedia. Archive entries must decode as suitable full-card scans and pass the card-back check. The local pack supplies the exact-ID mapping, so verify your source before importing. Existing custom files and overrides are preserved. An exact stock EDOPro file can be replaced when the archive scan has higher resolution.
+
 ### Matching EDOPro artwork aliases visually
 
 When a distinct alias has no exact YGOPRODeck artwork ID and no confirmed extended scan was installed, the downloader queries the parent card's Yugipedia article and gallery. It fetches the official Project Ignis images for the alias and its parent as temporary references. It compares a downsampled central illustration region so printing text and borders have less effect. A candidate must closely match the alias and be sufficiently different from the parent. Missing references, card backs and inconclusive comparisons leave the alias unresolved. Only the matching Yugipedia scan is installed in this fallback. The reference downloads stay in memory.
