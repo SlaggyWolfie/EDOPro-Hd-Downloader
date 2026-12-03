@@ -210,6 +210,31 @@ class ImagePolicyTest(unittest.TestCase):
             ANIME_OR_VG_IDS.clear()
             ANIME_OR_VG_IDS.update(before)
 
+    def test_folder_source_searches_nested_images_and_archives(self):
+        from zipfile import ZipFile
+
+        from edopro_hd_downloader import config
+        from edopro_hd_downloader.archive_art import archive_scan, is_archive_source
+
+        root = Path("collection").resolve()
+        nested = root / "packs" / "new"
+        nested.mkdir(parents=True)
+        loose = jpeg(Image.new("RGB", (484, 700), "orange"))
+        archived = jpeg(Image.new("RGB", (484, 700), "blue"))
+        (nested / "77.jpg").write_bytes(loose)
+        with ZipFile(nested / "cards.zip", "w") as archive:
+            archive.writestr("484x700/77.jpg", archived)
+            archive.writestr("japanese/full/78.jpg", archived)
+            archive.writestr("field/79.jpg", archived)
+
+        with patch.object(config, "ARTWORK_SOURCES", (root,)):
+            self.assertEqual(archive_scan(77), (str(nested / "77.jpg"), loose))
+            source, data = archive_scan(78)
+            self.assertTrue(source.endswith("cards.zip!japanese/full/78.jpg"))
+            self.assertEqual(data, archived)
+            self.assertTrue(is_archive_source(source, 78))
+            self.assertIsNone(archive_scan(79))
+
     def test_altarts_reads_optional_zip_and_folder_sources(self):
         from zipfile import ZipFile
 

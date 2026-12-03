@@ -12,7 +12,7 @@ from PIL import Image
 import requests
 
 from edopro_hd_downloader import config
-from edopro_hd_downloader.archive_art import archive_scan
+from edopro_hd_downloader.archive_art import archive_scan, directory_index
 from edopro_hd_downloader.alias_art import alias_artwork_matcher, stock_alias_image
 from edopro_hd_downloader.console import detail, progress_iter
 from edopro_hd_downloader.card_identity import is_rush_id, is_rush_record, is_ignored_id, local_card_name
@@ -363,6 +363,7 @@ def run_altarts(user_input):
         print("Use /alt [--yugipedia] [ID ...].")
         return
     requested = {int(value) for value in ids} if ids else None
+    directory_index.cache_clear()
     with config.allow_yugipedia(use_yugipedia):
         cards, unmatched, aliases = find_alternates(requested)
         yield cards

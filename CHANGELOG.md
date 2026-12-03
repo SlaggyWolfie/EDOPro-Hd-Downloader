@@ -2,6 +2,10 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.6.15
+
+- Recursively discover local artwork and supported archives in registered source folders.
+
 ## 3.6.14
 
 - Show the active artwork source and download step in live progress, including the catalogue, card, crop, and prerelease stages of `/all`.

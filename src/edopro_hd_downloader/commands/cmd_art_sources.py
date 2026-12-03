@@ -4,6 +4,7 @@ from edopro_hd_downloader.commands.typing import DownloaderCommand
 
 ARTWORK_SOURCE_HELP = (
     "Use /artsources list, /artsources add <path>, or /artsources remove <number or path>.\n"
+    "Folders are searched recursively for images and archives.\n"
     "One possible source for Japanese artwork is Duelists Unite's Japanese Card Pics thread.\n"
     "Download the archive separately, then add its local path.\n"
     "https://duelistsunite.org/t/japanese-card-pics/115"

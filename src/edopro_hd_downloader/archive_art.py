@@ -1,3 +1,4 @@
+from pathlib import Path, PurePosixPath
 from functools import lru_cache
 import re
 import subprocess
@@ -9,7 +10,41 @@ from edopro_hd_downloader import config
 from edopro_hd_downloader.web_access.yugipedia import card_scan
 
 
-ARCHIVE_MEMBER = re.compile(r"(?:484x700/)?[0-9]{1,9}\.jpg", re.IGNORECASE)
+IMAGE_NAME = re.compile(r"[0-9]{1,9}\.(?:jpe?g|png|webp)", re.IGNORECASE)
+ARCHIVE_SUFFIXES = (".zip", ".rar", ".7z", ".tar", ".tar.gz", ".tar.bz2", ".tar.xz", ".tgz", ".tbz2", ".txz")
+
+
+def member_code(member):
+    path = PurePosixPath(member)
+    if path.is_absolute() or ".." in path.parts or not IMAGE_NAME.fullmatch(path.name):
+        return None
+    if any(part.casefold() in {"field", "177x254", "322x470"} for part in path.parts[:-1]):
+        return None
+    return int(path.stem)
+
+
+def source_order(path):
+    return len(path.parts), str(path).casefold(), str(path)
+
+
+@lru_cache(maxsize=None)
+def directory_index(root):
+    images = {}
+    archives = []
+    for directory, subdirectories, files in root.walk():
+        subdirectories[:] = [
+            name for name in subdirectories
+            if name.casefold() not in {"field", "177x254", "322x470"}
+            and not (directory / name).is_symlink() and not (directory / name).is_junction()
+        ]
+        for name in files:
+            path = directory / name
+            if IMAGE_NAME.fullmatch(name) and not path.is_symlink() and path.is_file():
+                images.setdefault(int(path.stem), []).append(path)
+            elif name.casefold().endswith(ARCHIVE_SUFFIXES) and not path.is_symlink() and path.is_file():
+                archives.append(path)
+    return images, sorted(archives, key=source_order)
+
 
 
 def tar_output(*args):
@@ -27,25 +62,17 @@ def archive_index(path, modified, size):
     else:
         names = tar_output("-tf", str(path)).decode("utf-8", errors="replace").splitlines()
     members = {}
-    for member in sorted(names, key=lambda name: "/" not in name):
-        if ARCHIVE_MEMBER.fullmatch(member):
-            members.setdefault(member.rsplit("/", 1)[-1].casefold(), member)
+    for member in sorted(names, key=lambda name: ("484x700" not in PurePosixPath(name).parts, source_order(PurePosixPath(name)))):
+        code = member_code(member)
+        if code is not None:
+            members.setdefault(code, []).append(member)
     return members
 
 
-def archive_scan(code):
-    filename = f"{code}.jpg"
-    for source in config.ARTWORK_SOURCES:
+def read_archive_scan(source, code):
+    stat = source.stat()
+    for member in archive_index(source, stat.st_mtime_ns, stat.st_size).get(code, ()):
         try:
-            if source.is_dir():
-                path = source / filename
-                if path.is_file() and not path.is_symlink():
-                    return str(path), card_scan(path.read_bytes())
-                continue
-            stat = source.stat()
-            member = archive_index(source, stat.st_mtime_ns, stat.st_size).get(filename)
-            if member is None:
-                continue
             if source.suffix.casefold() == ".zip":
                 with ZipFile(source) as archive:
                     data = archive.read(member)
@@ -57,9 +84,29 @@ def archive_scan(code):
     return None
 
 
+def archive_scan(code):
+    for source in config.ARTWORK_SOURCES:
+        archives = (source,)
+        if source.is_dir():
+            images, archives = directory_index(source)
+            for path in sorted(images.get(code, ()), key=source_order):
+                try:
+                    return str(path), card_scan(path.read_bytes())
+                except (OSError, ValueError, Image.DecompressionBombError):
+                    continue
+        for archive in archives:
+            try:
+                result = read_archive_scan(archive, code)
+                if result is not None:
+                    return result
+            except (OSError, ValueError, BadZipFile, subprocess.SubprocessError):
+                continue
+    return None
+
+
 def is_archive_source(source, code):
-    filename = f"{code}.jpg"
-    return any(
-        source in {str(path / filename), f"{path}!{filename}", f"{path}!484x700/{filename}"}
-        for path in config.ARTWORK_SOURCES
-    )
+    location, separator, member = source.rpartition("!")
+    path = Path(location if separator else source)
+    if member_code(member if separator else path.name) != code:
+        return False
+    return any(path == root or (root.is_dir() and path.is_relative_to(root)) for root in config.ARTWORK_SOURCES)
