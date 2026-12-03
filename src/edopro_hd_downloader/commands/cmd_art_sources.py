@@ -2,6 +2,14 @@ from edopro_hd_downloader import config
 from edopro_hd_downloader.commands.typing import DownloaderCommand
 
 
+ARTWORK_SOURCE_HELP = (
+    "Use /artsources list, /artsources add <path>, or /artsources remove <number or path>.\n"
+    "One possible source for Japanese artwork is Duelists Unite's Japanese Card Pics thread.\n"
+    "Download the archive separately, then add its local path.\n"
+    "https://duelistsunite.org/t/japanese-card-pics/115"
+)
+
+
 def artwork_sources(user_input):
     _, _, args = user_input.partition(" ")
     args = args.lstrip()
@@ -17,7 +25,7 @@ def artwork_sources(user_input):
             print(f"{index}. {source}")
         return []
     if action not in ("add", "remove") or not value:
-        print("Use /artsources list, /artsources add <path>, or /artsources remove <number or path>.")
+        print(ARTWORK_SOURCE_HELP)
         return []
     try:
         if config.CONFIG_PATH is None:

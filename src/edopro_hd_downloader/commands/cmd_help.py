@@ -1,4 +1,5 @@
 from edopro_hd_downloader.command_handler import CommandHandler
+from edopro_hd_downloader.commands.cmd_art_sources import ARTWORK_SOURCE_HELP
 from edopro_hd_downloader.commands.typing import CommandReturn, DownloaderCommand
 from edopro_hd_downloader.commands.utils import get_args, get_first_word
 
@@ -15,7 +16,7 @@ DETAILS = {
     "sync": "Usage: /sync, /sync now, /sync card <ID>, or /sync set <name or code>.",
     "purge": "Use /purge preview to list obsolete files before deleting them.",
     "purgeheavy": "Use /purgeheavy preview to list obsolete and stock EDOPro images before deleting them.",
-    "artsources": "Use /artsources list, /artsources add <path>, or /artsources remove <number or path>.",
+    "artsources": ARTWORK_SOURCE_HELP,
     "yugipedia": "Use /yugipedia <ID> [more IDs] for links. Use /yugipedia enable, disable, toggle, or status for artwork access.",
     "clear": "Clears the downloader database, including sync history and artwork selections. Files in pics stay in place.",
 }
