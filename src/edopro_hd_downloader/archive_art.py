@@ -1,3 +1,7 @@
+from contextlib import ExitStack, contextmanager
+from contextvars import ContextVar
+from shutil import copyfileobj
+from tempfile import TemporaryDirectory
 from pathlib import Path, PurePosixPath
 from functools import lru_cache
 import re
@@ -7,6 +11,7 @@ from zipfile import BadZipFile, ZipFile
 from PIL import Image
 
 from edopro_hd_downloader import config
+from edopro_hd_downloader.console import work_step
 from edopro_hd_downloader.web_access.yugipedia import card_scan
 
 
@@ -16,11 +21,20 @@ ARCHIVE_SUFFIXES = (".zip", ".rar", ".7z", ".tar", ".tar.gz", ".tar.bz2", ".tar.
 
 def member_code(member):
     path = PurePosixPath(member)
-    if path.is_absolute() or ".." in path.parts or not IMAGE_NAME.fullmatch(path.name):
+    if (path.is_absolute() or ".." in path.parts or not IMAGE_NAME.fullmatch(path.name)
+            or any(char in member for char in "\\:\r\n\0")):
         return None
-    if any(part.casefold() in {"field", "177x254", "322x470"} for part in path.parts[:-1]):
+    if any(part.casefold() in {"177x254", "322x470"} for part in path.parts[:-1]):
         return None
     return int(path.stem)
+
+
+def field_location(parts):
+    return any(part.casefold() == "field" for part in parts)
+
+
+def field_archive(path):
+    return path.name.split(".", 1)[0].casefold() == "field"
 
 
 def source_order(path):
@@ -34,7 +48,7 @@ def directory_index(root):
     for directory, subdirectories, files in root.walk():
         subdirectories[:] = [
             name for name in subdirectories
-            if name.casefold() not in {"field", "177x254", "322x470"}
+            if name.casefold() not in {"177x254", "322x470"}
             and not (directory / name).is_symlink() and not (directory / name).is_junction()
         ]
         for name in files:
@@ -47,9 +61,9 @@ def directory_index(root):
 
 
 
-def tar_output(*args):
+def tar_output(*args, timeout=60):
     return subprocess.run(
-        ("tar", *args), check=True, capture_output=True, timeout=60,
+        ("tar", *args), check=True, capture_output=True, timeout=timeout,
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     ).stdout
 
@@ -69,34 +83,88 @@ def archive_index(path, modified, size):
     return members
 
 
-def read_archive_scan(source, code):
-    stat = source.stat()
-    for member in archive_index(source, stat.st_mtime_ns, stat.st_size).get(code, ()):
+_bulk_archives = ContextVar("bulk_artwork_archives", default=None)
+
+
+@contextmanager
+def archive_session(*, bulk):
+    with ExitStack() as cleanup:
+        token = _bulk_archives.set((cleanup, {}) if bulk else None)
         try:
-            if source.suffix.casefold() == ".zip":
+            yield
+        finally:
+            _bulk_archives.reset(token)
+
+
+def unpack_archive(source, entries, cleanup):
+    root = Path(cleanup.enter_context(TemporaryDirectory(prefix="edopro-artwork-")))
+    unpacked = root / "images"
+    unpacked.mkdir()
+    with work_step(f"Local artwork: unpacking {source.name}"):
+        if source.suffix.casefold() == ".zip":
+            with ZipFile(source) as archive:
+                for member in entries:
+                    target = unpacked / member
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    with archive.open(member) as original, target.open("wb") as output:
+                        copyfileobj(original, output)
+        else:
+            listing = root / "members"
+            listing.write_bytes(b"".join(member.encode("utf-8") + b"\0" for member in entries))
+            tar_output("-xf", str(source), "-C", str(unpacked), "--null", "-T", str(listing), timeout=300)
+    return unpacked
+
+
+def read_archive_scan(source, code, *, field=False):
+    stat = source.stat()
+    index = archive_index(source, stat.st_mtime_ns, stat.st_size)
+    members = [member for member in index.get(code, ())
+               if field == (field_archive(source) or field_location(PurePosixPath(member).parts[:-1]))]
+    if not members:
+        return None
+    unpacked = None
+    if (session := _bulk_archives.get()) is not None:
+        cleanup, archives = session
+        if source not in archives:
+            try:
+                entries = sorted({member for files in index.values() for member in files})
+                archives[source] = unpack_archive(source, entries, cleanup)
+            except (OSError, ValueError, BadZipFile, subprocess.SubprocessError):
+                archives[source] = None
+        unpacked = archives[source]
+    for member in members:
+        try:
+            if unpacked is not None:
+                path = unpacked / member
+                if path.is_symlink() or not path.resolve().is_relative_to(unpacked.resolve()):
+                    continue
+                data = path.read_bytes()
+            elif source.suffix.casefold() == ".zip":
                 with ZipFile(source) as archive:
                     data = archive.read(member)
             else:
                 data = tar_output("-xOf", str(source), member)
-            return f"{source}!{member}", card_scan(data)
+            return f"{source}!{member}", card_scan(data, field=field)
         except (OSError, ValueError, BadZipFile, subprocess.SubprocessError, Image.DecompressionBombError):
             continue
     return None
 
 
-def archive_scan(code):
+def archive_scan(code, *, field=False):
     for source in config.ARTWORK_SOURCES:
         archives = (source,)
         if source.is_dir():
             images, archives = directory_index(source)
             for path in sorted(images.get(code, ()), key=source_order):
+                if field != field_location((source.name, *path.relative_to(source).parts[:-1])):
+                    continue
                 try:
-                    return str(path), card_scan(path.read_bytes())
+                    return str(path), card_scan(path.read_bytes(), field=field)
                 except (OSError, ValueError, Image.DecompressionBombError):
                     continue
         for archive in archives:
             try:
-                result = read_archive_scan(archive, code)
+                result = read_archive_scan(archive, code, field=field)
                 if result is not None:
                     return result
             except (OSError, ValueError, BadZipFile, subprocess.SubprocessError):

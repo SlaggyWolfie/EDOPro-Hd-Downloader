@@ -24,7 +24,7 @@ from edopro_hd_downloader.prerelease_retirement import (
 )
 from edopro_hd_downloader.sync import read_catalogue, update_catalogue
 from edopro_hd_downloader.tracker import RETIRED_REASON, image_path, mark_unavailable
-from edopro_hd_downloader.web_access.downloader import ImageRequest, Outcome, card_request, install_yugipedia_fallback
+from edopro_hd_downloader.web_access.downloader import ImageRequest, Outcome, archive_after_recent_miss, card_request, install_archive_fallback, install_yugipedia_fallback
 from edopro_hd_downloader.web_access.placeholders import is_card_back
 from edopro_hd_downloader.web_access.request_helper import DownloadPaused
 from edopro_hd_downloader.web_access.yugipedia import resolve_wiki_title
@@ -175,7 +175,7 @@ def resolve_prerelease_batch(db, cards):
     pictures = {}
     candidates = []
     sources = {}
-    missing = superseded = refreshed = unchanged = failed = yugipedia = 0
+    missing = superseded = refreshed = unchanged = failed = yugipedia = archived = 0
     with db:
         for card in progress_iter(cards, "Prerelease: matching YGOPRODeck and local IDs"):
             entries = prerelease.get(card.card_id)
@@ -217,6 +217,14 @@ def resolve_prerelease_batch(db, cards):
             job = card_request(db, card)
             if job is Outcome.CACHED:
                 continue
+            archive_outcome = (
+                install_archive_fallback(db, card, job) if isinstance(job, ImageRequest)
+                else archive_after_recent_miss(db, card, None) if job is Outcome.RECENTLY_UNAVAILABLE
+                else None
+            )
+            if archive_outcome is not None:
+                archived += 1
+                continue
             if isinstance(job, ImageRequest):
                 name, options = prerelease_gallery(db, card, entries, prerelease, matched_card)
                 if name and install_yugipedia_fallback(db, card, job, name=name, scan_options=options) is not None:
@@ -229,12 +237,12 @@ def resolve_prerelease_batch(db, cards):
             if not old or not old["reason"].startswith(RETIRED_REASON):
                 placeholder = path.is_file() and is_card_back(path.read_bytes())
                 mark_unavailable(
-                    db, path, card.card_id, "no usable prerelease image matched from YGOPRODeck or Yugipedia",
+                    db, path, card.card_id, "no usable prerelease image matched from configured artwork sources",
                     remove=placeholder, api_card=matched_card,
                 )
     print(
         f"Prerelease artwork: {len(sources):,} YGOPRODeck sources matched, {yugipedia:,} from Yugipedia, "
-        f"{missing:,} without a match, "
+        f"{archived:,} from local artwork sources, {missing:,} without a match, "
         f"{superseded:,} skipped because the released artwork is already present."
     )
     if refreshed or unchanged or failed:

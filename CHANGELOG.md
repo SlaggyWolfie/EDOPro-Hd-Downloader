@@ -2,6 +2,11 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.6.16
+
+- Use registered local artwork for bulk downloads, decks, Field Spell crops, and prerelease lookups when YGOPRODeck cannot supply a usable image.
+- Bulk commands temporarily unpack each needed archive once. Targeted requests read only matching members.
+
 ## 3.6.15
 
 - Recursively discover local artwork and supported archives in registered source folders.

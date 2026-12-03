@@ -11,6 +11,8 @@ from urllib.parse import urlsplit
 from PIL import Image, UnidentifiedImageError
 import requests
 
+from edopro_hd_downloader import config
+from edopro_hd_downloader.archive_art import archive_scan, is_archive_source
 from edopro_hd_downloader.commands.typing import DownloadCard
 from edopro_hd_downloader.card_identity import api_identity, card_name, is_anime_or_vg_id, is_ignored_id, is_rush_id, is_tbr_id
 from edopro_hd_downloader.console import detail, work_step
@@ -198,12 +200,46 @@ def card_request(db, card, *, source=None, refresh=False):
     previous = image_record(db, path)
     if (
         urlsplit(source).hostname == "images.ygoprodeck.com" and previous
-        and urlsplit(previous["url"]).hostname == "img.yugipedia.com"
+        and (urlsplit(previous["url"]).hostname == "img.yugipedia.com"
+             or is_archive_source(previous["url"], convert_id(card.card_id)))
         and not (refresh or card.force) and path.is_file()
         and previous["digest"] == sha256(path.read_bytes()).hexdigest()
     ):
         return Outcome.CACHED
     return prepare_image(db, path, source, card.card_id, refresh=refresh, force=card.force)
+
+
+def install_archive_fallback(db, card, job):
+    if not config.ARTWORK_SOURCES or urlsplit(job.source).hostname != "images.ygoprodeck.com":
+        return None
+    local_id = convert_id(card.card_id)
+    if db.execute("SELECT 1 FROM overrides WHERE passcode = ?", (local_id,)).fetchone():
+        return None
+    if job.digest:
+        previous = image_record(db, job.path)
+        if not previous or previous["digest"] != job.digest:
+            return None
+    label = "Field Spell crop" if card.artwork else "full card"
+    with work_step(f"Local artwork sources: checking {label}"):
+        scan = archive_scan(local_id, field=card.artwork)
+    if scan is None:
+        return None
+    source, data = scan
+    if card.artwork:
+        data = strip_exif(data)
+    with db:
+        changed = save_image(db, job._replace(source=source), (data, None, None))
+    detail(f"{job.path.as_posix()} (ID {local_id}) - used local artwork. {source}")
+    if not changed:
+        return Outcome.UNCHANGED
+    return Outcome.REPLACED if job.digest else Outcome.SAVED
+
+
+def archive_after_recent_miss(db, card, source):
+    if not config.ARTWORK_SOURCES:
+        return None
+    job = card_request(db, card, source=source, refresh=True)
+    return install_archive_fallback(db, card, job) if isinstance(job, ImageRequest) else None
 
 
 def install_yugipedia_fallback(db, card, job, *, name=None, scan_options=None):
@@ -241,12 +277,14 @@ def install_yugipedia_fallback(db, card, job, *, name=None, scan_options=None):
 
 def download_image(db, card, *, source=None, refresh=False):
     job = card_request(db, card, source=source, refresh=refresh)
+    if job is Outcome.RECENTLY_UNAVAILABLE:
+        return archive_after_recent_miss(db, card, source) in (Outcome.SAVED, Outcome.REPLACED)
     if isinstance(job, Outcome):
         return False
     try:
         return save_image(db, job, transfer_image(job))
     except UnavailableImage as error:
-        outcome = install_yugipedia_fallback(db, card, job)
+        outcome = install_archive_fallback(db, card, job) or install_yugipedia_fallback(db, card, job)
         if outcome is not None:
             return outcome in (Outcome.SAVED, Outcome.REPLACED)
         mark_unavailable(db, job.path, card.card_id, str(error), job.source)
@@ -270,6 +308,9 @@ def download_batch(db, cards, *, sources=None, refresh=False):
                     with db:
                         source = sources.get((card.card_id, card.artwork))
                         job = card_request(db, card, source=source, refresh=refresh)
+                    if job is Outcome.RECENTLY_UNAVAILABLE:
+                        yield DownloadResult(card, archive_after_recent_miss(db, card, source) or job)
+                        continue
                     if isinstance(job, Outcome):
                         yield DownloadResult(card, job)
                         continue
@@ -312,7 +353,7 @@ def finish_transfers(db, pending):
             with db:
                 changed = save_image(db, job, result)
         except UnavailableImage as error:
-            outcome = install_yugipedia_fallback(db, card, job)
+            outcome = install_archive_fallback(db, card, job) or install_yugipedia_fallback(db, card, job)
             if outcome is not None:
                 yield DownloadResult(card, outcome)
                 continue

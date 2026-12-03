@@ -210,6 +210,57 @@ class ImagePolicyTest(unittest.TestCase):
             ANIME_OR_VG_IDS.clear()
             ANIME_OR_VG_IDS.update(before)
 
+    def test_regular_downloads_use_local_cards_and_crops_after_ygo_miss(self):
+        from edopro_hd_downloader import config
+
+        root = Path("collection").resolve()
+        (root / "field").mkdir(parents=True)
+        front = jpeg(Image.new("RGB", (484, 700), "orange"))
+        crop = jpeg(Image.new("RGB", (512, 512), "blue"))
+        (root / "77.jpg").write_bytes(front)
+        (root / "field" / "77.jpg").write_bytes(crop)
+        response = SimpleNamespace(status_code=200, headers={}, content=self.placeholder)
+        with (
+            closing(open_manifest()) as db,
+            patch.object(config, "ARTWORK_SOURCES", (root,)),
+            patch("edopro_hd_downloader.web_access.downloader.make_request", return_value=response) as primary,
+            patch("edopro_hd_downloader.web_access.downloader.find_card_scan") as wiki,
+        ):
+            cards = [DownloadCard(77, False), DownloadCard(77, True)]
+            self.assertEqual([result.outcome for result in download_batch(db, cards)],
+                             [Outcome.SAVED, Outcome.SAVED])
+            self.assertEqual(Path("pics/77.jpg").read_bytes(), front)
+            self.assertEqual(Path("pics/field/77.jpg").read_bytes(), crop)
+            self.assertEqual([result.outcome for result in download_batch(db, cards)],
+                             [Outcome.CACHED, Outcome.CACHED])
+            self.assertEqual(primary.call_count, 2)
+            wiki.assert_not_called()
+
+    def test_bulk_archive_is_unpacked_once_and_cleaned_up(self):
+        from zipfile import ZipFile
+
+        from edopro_hd_downloader import config
+        from edopro_hd_downloader import archive_art
+
+        source = Path("cards.zip").resolve()
+        scan = jpeg(Image.new("RGB", (484, 700), "orange"))
+        with ZipFile(source, "w") as archive:
+            archive.writestr("484x700/77.jpg", scan)
+            archive.writestr("484x700/78.jpg", scan)
+        with (
+            patch.object(config, "ARTWORK_SOURCES", (source,)),
+            patch.object(archive_art, "unpack_archive", wraps=archive_art.unpack_archive) as unpack,
+        ):
+            self.assertEqual(archive_art.archive_scan(77)[1], scan)
+            unpack.assert_not_called()
+            with archive_art.archive_session(bulk=True):
+                self.assertEqual(archive_art.archive_scan(77)[1], scan)
+                self.assertEqual(archive_art.archive_scan(78)[1], scan)
+                temporary = archive_art._bulk_archives.get()[1][source]
+                self.assertTrue(temporary.is_dir())
+            unpack.assert_called_once()
+            self.assertFalse(temporary.parent.exists())
+
     def test_folder_source_searches_nested_images_and_archives(self):
         from zipfile import ZipFile
 

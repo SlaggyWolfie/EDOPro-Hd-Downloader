@@ -2,6 +2,7 @@ from contextlib import closing
 import sys
 from traceback import print_exc
 
+from edopro_hd_downloader.archive_art import archive_session, directory_index
 from edopro_hd_downloader.card_identity import refresh_anime_or_vg_ids, refresh_tbr_ids
 from edopro_hd_downloader.cli_prompt import command_chain, input_reader
 from edopro_hd_downloader.commands.setup import setup_commands, setup_folders
@@ -17,9 +18,26 @@ from edopro_hd_downloader.web_access.downloader import Outcome, download_batch
 from edopro_hd_downloader.web_access.request_helper import DownloadPaused
 
 
+def bulk_artwork_lookup(user_input):
+    words = user_input.split()
+    while words and words[0] in {"/force", "/silent"}:
+        words.pop(0)
+    if not words:
+        return False
+    command, *args = words
+    if command in {"/alt", "/altart", "/altarts", "/prerelease"}:
+        return not any(arg != "--yugipedia" for arg in args)
+    if command == "/sync":
+        return args[:1] != ["card"]
+    return not command.startswith("/") or command in {
+        "/all", "/allbase", "/allcards", "/allfields", "/allnoprerelease", "/alltokens",
+    }
+
+
 def run_command(db, user_input):
     command = user_input.partition(" ")[0] if user_input.startswith("/") else "deck lookup"
-    with command_console(command):
+    directory_index.cache_clear()
+    with command_console(command), archive_session(bulk=bulk_artwork_lookup(user_input)):
         refresh_tbr_ids()
         refresh_anime_or_vg_ids()
         result = handle_input(user_input)
