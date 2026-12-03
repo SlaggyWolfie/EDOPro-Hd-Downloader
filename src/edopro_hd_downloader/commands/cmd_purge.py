@@ -52,7 +52,7 @@ def counted(items, label):
     if not total:
         return
     completed = 0
-    last_update = monotonic()
+    start = last_update = monotonic()
 
     def status():
         return f"{label} {completed:,}/{total:,}"
@@ -64,10 +64,10 @@ def counted(items, label):
                 yield item
                 completed += 1
                 if not sys.stdout.isatty() and monotonic() - last_update >= 10:
-                    print(status(), flush=True)
+                    print(f"{status()}  {monotonic() - start:.1f}s elapsed", flush=True)
                     last_update = monotonic()
     finally:
-        print(status(), flush=True)
+        print(f"{status()} in {monotonic() - start:.1f}s.", flush=True)
 
 
 def cache_stock_hashes(db, urls, hashes):

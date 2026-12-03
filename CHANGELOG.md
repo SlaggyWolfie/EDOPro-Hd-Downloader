@@ -2,6 +2,10 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.6.8
+
+- Show elapsed time on live progress, compact batch summaries, and at the end of each command.
+
 ## 3.6.7
 
 - Match English Yugipedia errata entries against historical EDOPro text before ranking scans. Revisit previously installed images when a verified replacement is available.

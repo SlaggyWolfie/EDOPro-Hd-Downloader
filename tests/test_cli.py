@@ -173,7 +173,7 @@ class CliTest(unittest.TestCase):
             _, output = self.run_cli("/all")
         self.assertIn("image entries.\n\nImage detail from test batch.", output)
         self.assertIn("test batch.\n\nDownload batch: 1/2 handled", output)
-        self.assertIn("0 failed.\n\nDownload batch finished", output)
+        self.assertRegex(output, r"0 failed\. \d+\.\d+s elapsed\.\n\nDownload batch finished")
         self.assertIn("0 failed\n\nProcessing prerelease artwork...", output)
 
     def test_live_counter_does_not_replace_regular_terminal_messages(self):
@@ -199,7 +199,9 @@ class CliTest(unittest.TestCase):
         output = terminal.getvalue()
         self.assertIn("Download batch started.\n", output)
         self.assertIn("Missing image: test.jpg\n", output)
-        self.assertTrue(output.endswith("Download batch finished.\n"))
+        self.assertIn("Download batch finished.\n", output)
+        self.assertRegex(output, r"Downloading artwork  \d+\.\d+s elapsed")
+        self.assertRegex(output, r"/all elapsed time: \d+\.\d+s\.\n$")
 
     def test_targeted_help_does_not_run_the_command(self):
         events, output = self.run_cli("/help /all", "/manual allcards", "/help /unknown")
@@ -224,7 +226,9 @@ class CliTest(unittest.TestCase):
 
     def test_help_aliases_print_the_same_manual(self):
         _, help_output = self.run_cli("/help")
+        manual = [line for line in help_output.splitlines() if " elapsed time: " not in line]
         for alias in ("/man", "/manual"):
-            self.assertEqual(self.run_cli(alias)[1], help_output)
+            _, alias_output = self.run_cli(alias)
+            self.assertEqual([line for line in alias_output.splitlines() if " elapsed time: " not in line], manual)
         for command in ("/silent", "/clear", "/purgeheavy [preview]", "/errata [ID ...]", "/allbase", "/allnoprerelease", "/prerelease", "/sync", "/altarts", "/art use", "/cleanexif", "/checkupdate"):
             self.assertIn(command, help_output)

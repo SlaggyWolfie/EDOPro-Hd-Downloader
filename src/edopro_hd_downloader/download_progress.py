@@ -46,16 +46,16 @@ def report_downloads(results, total, label):
                     write(
                         f"{label}: {completed:,}/{total:,} handled, {saved:,} saved or replaced, "
                         f"{counts[Outcome.CACHED]:,} cached, {counts[Outcome.UNAVAILABLE]:,} unavailable, "
-                        f"{counts[Outcome.FAILED]:,} failed.",
+                        f"{counts[Outcome.FAILED]:,} failed. {now - start:.1f}s elapsed.",
                         group="progress",
                     )
                     last_update = now
     finally:
         completion = "finished" if completed == total else "stopped"
+        elapsed = monotonic() - start
         if compact:
-            write(f"{completed:,}/{total:,}  {action} ({completion})")
+            write(f"{completed:,}/{total:,}  {action} ({completion}) in {elapsed:.1f}s.")
         else:
-            elapsed = monotonic() - start
             breakdown = "\n".join(f"  {counts[outcome]:,} {status}" for outcome, status in STATUS_LABELS.items())
             write(f"{label} {completion}: {completed:,}/{total:,} handled in {elapsed:.1f}s.\n{breakdown}",
                   group="batch summary")

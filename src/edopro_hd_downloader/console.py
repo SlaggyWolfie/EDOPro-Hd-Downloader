@@ -31,7 +31,7 @@ def command_console(command=None):
 
     def status():
         label = console.activity or f"Running {command}"
-        return f"{label}  {monotonic() - start:.1f}s elapsed"
+        return label
 
     try:
         if command:
@@ -41,6 +41,8 @@ def command_console(command=None):
             yield
     finally:
         _current.reset(token)
+        if command:
+            print(f"{command} elapsed time: {monotonic() - start:.1f}s.", flush=True)
 
 
 def enable_silent():
@@ -120,7 +122,10 @@ class StatusLine:
                 if not self.at_line_start or monotonic() - self.last_output < 0.3:
                     continue
                 limit = max(1, get_terminal_size().columns - 1)
-                line = f"{frame} {self.status()}"[:limit]
+                label, separator, elapsed = self.status().rpartition("  ")
+                suffix = separator + elapsed
+                budget = limit - len(suffix) - 2
+                line = f"{frame} {label[:budget]}{suffix}" if budget > 0 else suffix.strip()[:limit]
                 self.stream.write("\r" + line.ljust(min(self.width, limit)))
                 self.stream.flush()
                 self.width = len(line)
@@ -135,18 +140,23 @@ class StatusLine:
 
 @contextmanager
 def spinner(status):
+    start = monotonic()
+
+    def timed_status():
+        return f"{status()}  {monotonic() - start:.1f}s elapsed"
+
     stream = sys.stdout
     if isinstance(stream, StatusLine):
         with stream.lock:
             previous = stream.status
-            stream.status = status
+            stream.status = timed_status
         try:
             yield
         finally:
             with stream.lock:
                 stream.status = previous
     elif stream.isatty():
-        line = StatusLine(stream, status)
+        line = StatusLine(stream, timed_status)
         with redirect_stdout(line):
             line.worker.start()
             try:
