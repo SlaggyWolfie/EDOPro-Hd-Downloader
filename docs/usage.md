@@ -15,6 +15,8 @@ Set `edopro_directory` if the launcher is stored elsewhere. You can use a relati
 
 ## Commands
 
+Press Tab in an interactive terminal to complete commands and supported arguments, such as `/help /pre` or `/alt --yu`. Completion works after a semicolon and inside `/force` or `/silent`. Hidden aliases are still accepted when typed.
+
 | Input | Action |
 | --- | --- |
 | Deck name without `.ydk` | Download images for card IDs in `deck/<name>.ydk`. |

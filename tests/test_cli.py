@@ -242,6 +242,28 @@ class CliTest(unittest.TestCase):
                 self.assertIn("Yugipedia artwork requests are disabled.", output)
                 self.assertIn("Yugipedia artwork requests are enabled.", output)
 
+    def test_tab_completion_uses_command_context(self):
+        from prompt_toolkit.completion import CompleteEvent
+        from prompt_toolkit.document import Document
+
+        from edopro_hd_downloader.cli_prompt import CommandCompleter
+        from edopro_hd_downloader.commands.setup import setup_commands
+
+        setup_commands()
+        completer = CommandCompleter()
+
+        def suggestions(value):
+            return {item.text for item in completer.get_completions(Document(value), CompleteEvent())}
+
+        self.assertIn("/alt", suggestions("/al"))
+        self.assertTrue({"/altart", "/altarts"}.isdisjoint(suggestions("/al")))
+        self.assertEqual(suggestions("/help /pre"), {"/prerelease"})
+        self.assertEqual(suggestions("/help pre"), {"prerelease"})
+        self.assertEqual(suggestions("/help; /silent /altarts --yu"), {"--yugipedia"})
+        self.assertEqual(suggestions("/yugipedia "), {"enable", "disable", "toggle", "status"})
+        self.assertEqual(suggestions(r"Example\; /alt"), set())
+        self.assertEqual(suggestions("/artsources add C:"), set())
+
     def test_targeted_help_does_not_run_the_command(self):
         events, output = self.run_cli("/help /all", "/manual allcards", "/help /unknown")
         self.assertEqual(events, [])

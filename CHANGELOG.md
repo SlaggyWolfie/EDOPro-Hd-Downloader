@@ -2,6 +2,10 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.6.12
+
+- Add Tab completion for canonical commands, modifiers, and supported arguments in the interactive prompt. Piped input continues to work.
+
 ## 3.6.11
 
 - Make `/alt` the canonical command and let `--yugipedia` override the saved setting for that run.

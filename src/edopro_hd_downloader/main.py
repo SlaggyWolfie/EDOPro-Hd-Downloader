@@ -1,9 +1,9 @@
 from contextlib import closing
-import re
 import sys
 from traceback import print_exc
 
 from edopro_hd_downloader.card_identity import refresh_anime_or_vg_ids, refresh_tbr_ids
+from edopro_hd_downloader.cli_prompt import command_chain, input_reader
 from edopro_hd_downloader.commands.setup import setup_commands, setup_folders
 from edopro_hd_downloader.commands.typing import download_stages
 from edopro_hd_downloader.config import configure_working_directory, state_path
@@ -15,15 +15,6 @@ from edopro_hd_downloader.prerelease import resolve_prerelease_batch
 from edopro_hd_downloader.tracker import image_path, open_manifest
 from edopro_hd_downloader.web_access.downloader import Outcome, download_batch
 from edopro_hd_downloader.web_access.request_helper import DownloadPaused
-
-
-def command_chain(user_input):
-    # A backslash before a semicolon keeps it in a deck name or argument.
-    return [
-        part.strip().replace(r"\;", ";")
-        for part in re.split(r"(?<!\\);", user_input)
-        if part.strip()
-    ] or [""]
 
 
 def run_command(db, user_input):
@@ -49,11 +40,12 @@ def main():
     setup_folders()
     setup_commands()
     print(INTRO_STRING)
+    read_input = input_reader()
 
     try:
         with closing(open_manifest()) as db:
             while True:
-                for command in command_chain(input(INPUT_STRING)):
+                for command in command_chain(read_input(INPUT_STRING)):
                     try:
                         if not run_command(db, command):
                             break
