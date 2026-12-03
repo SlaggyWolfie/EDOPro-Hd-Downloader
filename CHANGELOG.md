@@ -2,72 +2,76 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
-## 3.6.17
+## 3.7.0
+
+Adds recursive local artwork sources for regular downloads and alternate art, verifies English historical scans against EDOPro card text, and improves the interactive CLI with Tab completion and source-aware progress. [Release and downloads](https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/releases/tag/3.7.0) · [Changes since 3.6](https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/compare/3.6...3.7.0)
+
+### 3.6.17
 
 - Add `/errata --yugipedia` to enable Yugipedia for a single historical artwork lookup.
 
-## 3.6.16
+### 3.6.16
 
 - Use registered local artwork for bulk downloads, decks, Field Spell crops, and prerelease lookups when YGOPRODeck cannot supply a usable image.
 - Bulk commands temporarily unpack each needed archive once. Targeted requests read only matching members.
 
-## 3.6.15
+### 3.6.15
 
 - Recursively discover local artwork and supported archives in registered source folders.
 
-## 3.6.14
+### 3.6.14
 
 - Show the active artwork source and download step in live progress, including the catalogue, card, crop, and prerelease stages of `/all`.
 
-## 3.6.13
+### 3.6.13
 
 - Show minutes and hours in progress timers and elapsed-time summaries.
 
-## 3.6.12
+### 3.6.12
 
 - Add Tab completion for canonical commands, modifiers, and supported arguments in the interactive prompt. Piped input continues to work.
 
-## 3.6.11
+### 3.6.11
 
 - Make `/alt` the canonical command and let `--yugipedia` override the saved setting for that run.
 
-## 3.6.10
+### 3.6.10
 
 - Make Yugipedia opt-in for `/altarts`, add CLI settings for source paths and Yugipedia access, and hide command aliases from the main help list.
 
-## 3.6.9
+### 3.6.9
 
 - Use validated exact-ID JPEGs from the optional local artwork archive for missing or stock EDOPro alternate artwork.
 
-## 3.6.8
+### 3.6.8
 
 - Show elapsed time on live progress, compact batch summaries, and at the end of each command.
 
-## 3.6.7
+### 3.6.7
 
 - Match English Yugipedia errata entries against historical EDOPro text before ranking scans. Revisit previously installed images when a verified replacement is available.
 
-## 3.6.6
+### 3.6.6
 
 - Exclude anime and video-game cards and their local artwork aliases from download and cleanup commands.
 
-## 3.6.5
+### 3.6.5
 
 - Discover alternate and extended artwork from local EDOPro databases and YGOPRODeck even when neither image exists in `pics`. Explicit passcodes keep the scan targeted.
 
-## 3.6.4
+### 3.6.4
 
 - Check untracked alternate images against the official EDOPro image for the exact ID before attempting an HD replacement. Preserve unverified images and selected overrides.
 
-## 3.6.3
+### 3.6.3
 
 - Add `/help <command>` and card lookup links via `/ygoprodeck <ID> [more IDs]` and `/yugipedia <ID> [more IDs]`.
 
-## 3.6.2
+### 3.6.2
 
 - Run alternate and extended artwork discovery separately via `/altarts` to keep slow Yugipedia scans out of `/all` and `/allnoprerelease`.
 
-## 3.6.1
+### 3.6.1
 
 - Cache Yugipedia file metadata and use RecentChanges to expire changed artwork lookup entries ahead of their 30-day expiry.
 

@@ -1,4 +1,4 @@
-# EDOPro HD Downloader 3.6.17
+# EDOPro HD Downloader 3.7.0
 
 Silly fork of NiiMiyo’s Python downloader for Project Ignis: EDOPro. It downloads full-card JPEGs and cropped Field Spell artwork from YGOPRODeck and Yugipedia.
 
@@ -35,37 +35,13 @@ The Python package lives in `src/edopro_hd_downloader/` and tests live in `tests
 - Alternate-art discovery and printing overrides, with cleanup for card-back placeholders and Field Spell EXIF.
 - Portable configuration, existing EDOPro folder support, and a standalone Windows build.
 
-**New in 3.6.12** — Press Tab in the interactive prompt to complete commands and supported arguments.
+### Changes since 3.6
 
-**New in 3.6.11** — `/alt` is the canonical command. Its `--yugipedia` option overrides the saved setting for that run.
+- `/artsources` manages local folders and archives for bulk, deck, prerelease, and alternate artwork. Bulk commands temporarily unpack needed archives once.
+- `/alt` discovers missing variants from EDOPro databases and YGOPRODeck. `/errata` matches English historical text before selecting a scan. Both accept `--yugipedia` for one run.
+- Press Tab to complete commands and options. Live progress shows the current source, workflow step, and elapsed time.
 
-**New in 3.6.10** — Manage local artwork sources and Yugipedia access from the CLI. Use `/alt --yugipedia` for an alternate-art scan with Yugipedia.
-
-**New in 3.6.9** — `/altarts` can use locally imported Japanese artwork before Yugipedia.
-
-**New in 3.6.8** — Live progress, batch summaries, and command totals show elapsed time.
-
-**New in 3.6.7** — `/errata` matches English scans against the historical text in EDOPro before installing them.
-
-**New in 3.6.6** — Artwork commands skip anime and video-game cards identified by the local EDOPro databases.
-
-**New in 3.6.5** — `/altarts` discovers artwork families on an empty or partial `pics` folder.
-
-**New in 3.6.4** — `/altarts` can upgrade existing stock EDOPro artwork for alternate IDs.
-
-**New in 3.6.3** — Get command-specific help and print card links for YGOPRODeck and Yugipedia.
-
-**New in 3.6.2** — The bulk setup commands leave alternate-art discovery to `/altarts`.
-
-**New in 3.6.1** — Yugipedia file metadata is cached and refreshed on demand when the change feed identifies an update.
-
-### Changes since 3.5.0
-
-- Finds missing alternate scans in Yugipedia card pages and galleries and verifies them against Project Ignis artwork for the exact EDOPro alias.
-- Matches prerelease artwork by Japanese printing code when names have changed and finds confirmed extended scans under their variant IDs.
-- Overlaps independent YGOPRODeck requests and reuses the sync catalogue during bulk runs.
-
-[3.6.2 release and Windows download](https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/releases/tag/3.6.2)
+[3.7.0 release and Windows download](https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/releases/tag/3.7.0)
 
 [Read the full changelog since NiiMiyo v2.3](CHANGELOG.md).
 
