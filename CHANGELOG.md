@@ -2,6 +2,10 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.6.17
+
+- Add `/errata --yugipedia` to enable Yugipedia for a single historical artwork lookup.
+
 ## 3.6.16
 
 - Use registered local artwork for bulk downloads, decks, Field Spell crops, and prerelease lookups when YGOPRODeck cannot supply a usable image.

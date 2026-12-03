@@ -37,7 +37,7 @@ Press Tab in an interactive terminal to complete commands and supported argument
 | `/alt [--yugipedia] [ID ...]` | Download missing alternate art and refresh confirmed extended art from local EDOPro databases and YGOPRODeck, or for the specified card and image IDs. |
 | `/art list`, `/art use <set-code> <region>`, `/art reset <passcode>` | List, install, or reset a printing-specific override. |
 | `/prerelease [ID ...]` | Download artwork mapped from EDOPro's local prerelease card databases. |
-| `/errata [ID ...]` | Install verified historical images for local pre-errata and GOAT cards. |
+| `/errata [--yugipedia] [ID ...]` | Install verified historical images for local pre-errata and GOAT cards. Add `--yugipedia` to enable Yugipedia for this run. |
 | `/purge`, `/purge preview` | Remove obsolete provider-sourced prerelease images with usable replacements, or list the candidates. |
 | `/purgeheavy`, `/purgeheavy preview` | Also scan card and Field Spell folders for confirmed stock EDOPro artwork. |
 | `/auditpics` | Scan local card and Field Spell images and remove recognized card backs and HTML pages saved as images. |

@@ -262,14 +262,21 @@ def match_printings(db, unmatched, rejected_files):
 
 
 def run_pre_errata(user_input):
-    if not config.yugipedia_available():
-        print("Yugipedia is disabled in the downloader configuration.")
-        return []
     args = get_args(user_input).split()
-    if any(not code.isascii() or not code.isdecimal() or len(code) > 9 for code in args):
-        print("Use /errata [ID ...] with EDOPro pre-errata or GOAT passcodes.")
+    ids = [value for value in args if value != "--yugipedia"]
+    if any(not code.isascii() or not code.isdecimal() or len(code) > 9 for code in ids):
+        print("Use /errata [--yugipedia] [ID ...] with EDOPro pre-errata or GOAT passcodes.")
         return []
+    if "--yugipedia" in args:
+        with config.allow_yugipedia(True):
+            return download_errata(ids)
+    if not config.yugipedia_available():
+        print("Yugipedia is disabled. Run /errata --yugipedia to enable it for this run.")
+        return []
+    return download_errata(ids)
 
+
+def download_errata(args):
     cards = read_errata_cards(include_text=True)
     requested = {int(code) for code in args} if args else cards.keys()
     for code in sorted(requested - cards.keys()):
@@ -344,5 +351,5 @@ def run_pre_errata(user_input):
 
 COMMAND_PRE_ERRATA = DownloaderCommand(
     "errata", "finds Yugipedia scans and installs verified pre-errata and GOAT images",
-    run_pre_errata, "errata [ID ...]",
+    run_pre_errata, "errata [--yugipedia] [ID ...]",
 )

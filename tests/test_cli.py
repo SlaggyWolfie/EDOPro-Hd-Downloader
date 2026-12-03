@@ -270,6 +270,19 @@ class CliTest(unittest.TestCase):
             with self.subTest(seconds=seconds):
                 self.assertEqual(format_elapsed(seconds), expected)
 
+    def test_errata_yugipedia_override_is_scoped_to_one_command(self):
+        from edopro_hd_downloader import config
+
+        with (
+            patch.object(config, "YUGIPEDIA_ENABLED", False),
+            patch("edopro_hd_downloader.commands.cmd_pre_errata.download_errata",
+                  side_effect=lambda ids: self.assertTrue(config.yugipedia_available()) or []) as download,
+        ):
+            _, output = self.run_cli("/errata; /errata 96782896 --yugipedia; /yugipedia status")
+        download.assert_called_once_with(["96782896"])
+        self.assertIn("Run /errata --yugipedia", output)
+        self.assertIn("Yugipedia artwork requests are disabled.", output)
+
     def test_tab_completion_uses_command_context(self):
         from prompt_toolkit.completion import CompleteEvent
         from prompt_toolkit.document import Document
@@ -288,6 +301,7 @@ class CliTest(unittest.TestCase):
         self.assertEqual(suggestions("/help /pre"), {"/prerelease"})
         self.assertEqual(suggestions("/help pre"), {"prerelease"})
         self.assertEqual(suggestions("/help; /silent /altarts --yu"), {"--yugipedia"})
+        self.assertEqual(suggestions("/errata 96782896 --yu"), {"--yugipedia"})
         self.assertEqual(suggestions("/yugipedia "), {"enable", "disable", "toggle", "status"})
         self.assertEqual(suggestions(r"Example\; /alt"), set())
         self.assertEqual(suggestions("/artsources add C:"), set())
@@ -320,5 +334,5 @@ class CliTest(unittest.TestCase):
         for alias in ("/man", "/manual"):
             _, alias_output = self.run_cli(alias)
             self.assertEqual([line for line in alias_output.splitlines() if " elapsed time: " not in line], manual)
-        for command in ("/silent", "/clear", "/purgeheavy [preview]", "/errata [ID ...]", "/allbase", "/allnoprerelease", "/prerelease", "/sync", "/alt", "/art use", "/cleanexif", "/checkupdate"):
+        for command in ("/silent", "/clear", "/purgeheavy [preview]", "/errata [--yugipedia] [ID ...]", "/allbase", "/allnoprerelease", "/prerelease", "/sync", "/alt", "/art use", "/cleanexif", "/checkupdate"):
             self.assertIn(command, help_output)

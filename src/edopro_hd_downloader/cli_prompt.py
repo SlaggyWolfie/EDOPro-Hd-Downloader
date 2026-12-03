@@ -50,7 +50,7 @@ class CommandCompleter(Completer):
                 names -= {modifier[1:] for modifier in modifiers}
             slash = "/" if not prefix or prefix.startswith("/") or command is None else ""
             choices = (slash + name for name in sorted(names))
-        elif command == "alt" and "--yugipedia" not in words:
+        elif command in {"alt", "errata"} and "--yugipedia" not in words:
             choices = ("--yugipedia",)
         elif len(words) == 1:
             choices = SUBCOMMANDS.get(command, ())
