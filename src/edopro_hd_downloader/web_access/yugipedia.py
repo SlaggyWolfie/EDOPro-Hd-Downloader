@@ -310,7 +310,7 @@ def find_card_scan(db, name, *, field=False, expected=None, allow_small=False,
         not (preferred_set and f"-{preferred_set}-" in scan[0]),
         -(scan[2] * scan[3]), scan[0],
     ))
-    for _, url, _, _, small in progress_iter(eligible, "Checking Yugipedia scans"):
+    for _, url, _, _, small in progress_iter(eligible, "Yugipedia: checking scans"):
         try:
             response = make_request(url, headers=YUGIPEDIA_HEADERS, image=True)
             data = card_scan(response.content, field=field, allow_small=small)

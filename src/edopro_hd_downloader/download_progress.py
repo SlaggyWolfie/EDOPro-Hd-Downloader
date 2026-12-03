@@ -1,7 +1,7 @@
 from collections import Counter
 from time import monotonic
 
-from edopro_hd_downloader.console import activity_label, format_elapsed, is_silent, spinner, write
+from edopro_hd_downloader.console import activity_label, format_elapsed, is_silent, live_step, spinner, write
 
 from edopro_hd_downloader.web_access.downloader import Outcome
 
@@ -33,7 +33,8 @@ def report_downloads(results, total, label):
     counts = Counter()
     completed = 0
     action = activity_label("Checking queued images" if label == "Sync image checks" else "Downloading artwork")
-    animation = spinner(lambda: f"{completed:,}/{total:,}  {action}")
+    step = live_step("Checking local image cache")
+    animation = spinner(lambda: f"{completed:,}/{total:,}  {step()}")
     try:
         with animation:
             for result in results:

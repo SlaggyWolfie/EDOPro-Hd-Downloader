@@ -13,7 +13,7 @@ import requests
 
 from edopro_hd_downloader.commands.typing import DownloadCard
 from edopro_hd_downloader.card_identity import api_identity, card_name, is_anime_or_vg_id, is_ignored_id, is_rush_id, is_tbr_id
-from edopro_hd_downloader.console import detail
+from edopro_hd_downloader.console import detail, work_step
 from edopro_hd_downloader.id_conversor import convert_id
 from edopro_hd_downloader.tracker import RETIRED_REASON, image_path, image_record, image_url, mark_unavailable
 from edopro_hd_downloader.web_access.jpeg_metadata import strip_exif
@@ -219,10 +219,11 @@ def install_yugipedia_fallback(db, card, job, *, name=None, scan_options=None):
         if not explicitly_mapped:
             return None
     try:
-        scan = find_card_scan(
-            db, name or (identity[0] if identity else card_name(db, card.card_id)),
-            field=card.artwork, **(scan_options or {}),
-        )
+        with work_step("Yugipedia: looking up Field Spell crop" if card.artwork else "Yugipedia: looking up card scan"):
+            scan = find_card_scan(
+                db, name or (identity[0] if identity else card_name(db, card.card_id)),
+                field=card.artwork, **(scan_options or {}),
+            )
         if scan:
             source, data = scan
             if card.artwork:
@@ -284,8 +285,26 @@ def download_batch(db, cards, *, sources=None, refresh=False):
                 future.cancel()
 
 
+def transfer_status(pending):
+    providers = set()
+    artwork_types = set()
+    for card, job in pending.values():
+        artwork_types.add("Field Spell crops" if card.artwork else "full cards")
+        host = urlsplit(job.source).hostname
+        if host == "images.ygoprodeck.com":
+            providers.add("YGOPRODeck")
+        elif host == "img.yugipedia.com":
+            providers.add("Yugipedia")
+        else:
+            providers.add(host or "local files")
+    source = " + ".join(sorted(providers))
+    artwork = " and ".join(sorted(artwork_types, reverse=True))
+    return f"{source}: {artwork}"
+
+
 def finish_transfers(db, pending):
-    done, _ = wait(pending, return_when=FIRST_COMPLETED)
+    with work_step(transfer_status(pending)):
+        done, _ = wait(pending, return_when=FIRST_COMPLETED)
     for future in done:
         card, job = pending.pop(future)
         try:

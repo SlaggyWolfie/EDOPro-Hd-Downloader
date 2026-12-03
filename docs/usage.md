@@ -66,7 +66,7 @@ For an existing image, the downloader uses its ETag or Last-Modified header when
 
 ## Download progress
 
-Interactive terminals show a live elapsed timer, with a work counter when the total is known. Each command reports its total elapsed time, including individual commands in a chain. Regular logs stay visible. Redirected output contains the regular plain-text messages.
+Interactive terminals show a live elapsed timer, with a work counter when the total is known. The live line identifies the current source or step, such as YGOPRODeck full cards or Field Spell crops. Each command reports its total elapsed time, including individual commands in a chain. Regular logs stay visible. Redirected output contains the regular plain-text messages.
 
 Download and sync batches report the number of image entries handled and print a final breakdown with elapsed time. Saved and replaced images received new file contents. Cached images already matched the local manifest. Checked and unchanged images were revalidated without changing the file. The summary separates unavailable images, recently unavailable URLs, Rush Duel entries, duplicate destinations, and other failures. A paused batch reports a partial total.
 

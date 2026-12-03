@@ -242,6 +242,26 @@ class CliTest(unittest.TestCase):
                 self.assertIn("Yugipedia artwork requests are disabled.", output)
                 self.assertIn("Yugipedia artwork requests are enabled.", output)
 
+    def test_pending_transfers_label_source_and_artwork_types(self):
+        from edopro_hd_downloader.console import live_step
+        from edopro_hd_downloader.web_access.downloader import ImageRequest, finish_transfers
+
+        source = "https://images.ygoprodeck.com/example.jpg"
+        pending = {
+            1: (DownloadCard(10, False), ImageRequest(Path("pics/10.jpg"), source, None, {})),
+            2: (DownloadCard(20, True), ImageRequest(Path("pics/field/20.jpg"), source, None, {})),
+        }
+        with command_console():
+            status = live_step("Checking local image cache")
+
+            def wait_for_result(*args, **kwargs):
+                self.assertEqual(status(), "YGOPRODeck: full cards and Field Spell crops")
+                return (), ()
+
+            with patch("edopro_hd_downloader.web_access.downloader.wait", side_effect=wait_for_result):
+                self.assertEqual(list(finish_transfers(None, pending)), [])
+            self.assertEqual(status(), "Checking local image cache")
+
     def test_elapsed_time_uses_minutes_and_hours(self):
         for seconds, expected in (
             (12.4, "12.4s"), (59.99, "1m 00.0s"), (62.4, "1m 02.4s"),

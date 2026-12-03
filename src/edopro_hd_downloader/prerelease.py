@@ -177,7 +177,7 @@ def resolve_prerelease_batch(db, cards):
     sources = {}
     missing = superseded = refreshed = unchanged = failed = yugipedia = 0
     with db:
-        for card in progress_iter(cards, "Resolving prerelease artwork"):
+        for card in progress_iter(cards, "Prerelease: matching YGOPRODeck and local IDs"):
             entries = prerelease.get(card.card_id)
             if entries is None:
                 candidates.append(card)

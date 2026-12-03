@@ -120,7 +120,7 @@ def lookup_unknown(db, ids, catalogue_names):
             futures = {executor.submit(lookup_group, group, catalogue_names): group for group in groups}
             completed = as_completed(futures)
             # Wait for each result inside the progress context so it animates during network stalls.
-            for _ in progress_iter(groups, "Looking up alternate artwork batches"):
+            for _ in progress_iter(groups, "YGOPRODeck: looking up alternate artwork"):
                 future = next(completed)
                 group = futures[future]
                 matches, warning = future.result()

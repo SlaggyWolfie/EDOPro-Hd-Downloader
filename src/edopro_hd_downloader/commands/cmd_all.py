@@ -25,11 +25,11 @@ def all_stages(user_input, *, include_prerelease=True):
             "SELECT 1 FROM settings WHERE key = 'catalogue_version'"
         ).fetchone()
     if not has_baseline:
-        activity("Initializing the sync catalogue...")
+        activity("Initializing the sync catalogue...", live="YGOPRODeck: initializing sync catalogue")
         run_sync("/sync")
 
     if has_baseline:
-        activity("Checking the sync catalogue for updates...")
+        activity("Checking the sync catalogue for updates...", live="YGOPRODeck: checking catalogue updates")
     with closing(open_manifest()) as db:
         if has_baseline:
             try:
@@ -45,7 +45,7 @@ def all_stages(user_input, *, include_prerelease=True):
         yield bulk_cards(user_input)
 
     if include_prerelease:
-        activity("Processing prerelease artwork...")
+        activity("Processing prerelease artwork...", live="EDOPro: reading prerelease databases")
         yield download_prerelease("/prerelease")
 
 

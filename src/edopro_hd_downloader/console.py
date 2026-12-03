@@ -12,6 +12,7 @@ class Console:
         self.silent = False
         self.group = None
         self.activity = None
+        self.step = None
 
     def write(self, message, *, group=None):
         if group and group != self.group:
@@ -40,8 +41,7 @@ def command_console(command=None):
     start = monotonic()
 
     def status():
-        label = console.activity or f"Running {command}"
-        return label
+        return console.step or console.activity or f"Running {command}"
 
     try:
         if command:
@@ -74,10 +74,10 @@ def write(message, *, group=None):
         console.write(message, group=group)
 
 
-def activity(message):
+def activity(message, *, live=None):
     console = _current.get()
     if console is not None:
-        console.activity = message.rstrip(".")
+        console.activity = live or message.rstrip(".")
     write(message, group="activity")
     if console is not None:
         console.group = None
@@ -91,6 +91,25 @@ def detail(message):
 def activity_label(default):
     console = _current.get()
     return (console.activity or default) if console is not None else default
+
+
+@contextmanager
+def work_step(label):
+    console = _current.get()
+    if console is None:
+        yield
+        return
+    previous = console.step
+    console.step = label
+    try:
+        yield
+    finally:
+        console.step = previous
+
+
+def live_step(default):
+    console = _current.get()
+    return lambda: (console.step if console else None) or default
 
 
 class StatusLine:
@@ -180,7 +199,8 @@ def spinner(status):
 def progress_iter(items, label):
     total = len(items)
     completed = 0
-    with spinner(lambda: f"{label}  {completed:,}/{total:,}"):
+    step = live_step(label)
+    with spinner(lambda: f"{completed:,}/{total:,}  {step()}"):
         for item in items:
             yield item
             completed += 1

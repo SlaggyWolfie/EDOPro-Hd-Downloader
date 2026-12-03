@@ -177,7 +177,7 @@ def download_extended_art(requested):
                         urls[filename] = source
                 pending.update(files)
             urls.update({file: info[0] for file, info in resolve_file_info(db, pending - urls.keys()).items()})
-            for code, name in progress_iter(sorted(variants.items()), "Installing extended artwork"):
+            for code, name in progress_iter(sorted(variants.items()), "Yugipedia: installing extended artwork"):
                 path = paths[code]
                 if candidates[code] and any(
                     not replaceable_variant(db, code, existing)
