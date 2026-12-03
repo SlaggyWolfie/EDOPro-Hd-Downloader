@@ -37,6 +37,7 @@ def jpeg(image):
 
 class ImagePolicyTest(unittest.TestCase):
     def setUp(self):
+        self.enterContext(patch("edopro_hd_downloader.config.YUGIPEDIA_ENABLED", True))
         temporary = TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.addCleanup(os.chdir, Path.cwd())

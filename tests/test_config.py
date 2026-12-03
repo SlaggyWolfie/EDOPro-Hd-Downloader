@@ -10,7 +10,7 @@ from PIL import Image
 
 from edopro_hd_downloader.commands.setup import setup_folders
 from edopro_hd_downloader.commands.typing import DownloadCard
-from edopro_hd_downloader.config import CONFIG_NAME, configure_working_directory, state_path
+from edopro_hd_downloader.config import CONFIG_NAME, configure_working_directory, state_path, yugipedia_available
 from edopro_hd_downloader.deckread import get_deck
 from edopro_hd_downloader.tracker import open_manifest
 from edopro_hd_downloader.web_access.downloader import download_image
@@ -22,6 +22,7 @@ class ConfigTest(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.addCleanup(os.chdir, Path.cwd())
         self.enterContext(patch("edopro_hd_downloader.config.STATE_DIRECTORY", Path(".")))
+        self.enterContext(patch("edopro_hd_downloader.config.YUGIPEDIA_ENABLED", False))
         self.root = Path(temporary.name).resolve()
         self.program = self.root / "launcher" / "edopro-hd-downloader.exe"
         self.program.parent.mkdir()
@@ -35,6 +36,8 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual(Path.cwd(), self.program.parent)
         self.assertEqual(edopro, self.program.parent)
         self.assertTrue(self.config.is_file())
+        self.assertIn('yugipedia_enabled = false', self.config.read_text(encoding="utf-8"))
+        self.assertFalse(yugipedia_available())
 
         setup_folders()
         Path("deck").mkdir()
@@ -70,6 +73,7 @@ class ConfigTest(unittest.TestCase):
             self.assertEqual(configure_working_directory(self.program), self.program.parent)
             self.assertEqual(state_path("art_variants.json"), expected / "art_variants.json")
             self.assertEqual(self.config.read_text(encoding="utf-8"), settings)
+            self.assertFalse(yugipedia_available())
 
     def test_config_can_target_an_existing_edopro_directory(self):
         self.config.write_text(

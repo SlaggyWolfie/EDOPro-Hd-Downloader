@@ -17,11 +17,11 @@ edopro_directory = "."
 # List preferred sources first. Paths may point to folders or archive files.
 artwork_sources = []
 # Default for Yugipedia artwork requests. /alt --yugipedia overrides this.
-yugipedia_enabled = true
+yugipedia_enabled = false
 """
 STATE_DIRECTORY = Path(".")
 ARTWORK_SOURCES = ()
-YUGIPEDIA_ENABLED = True
+YUGIPEDIA_ENABLED = False
 CONFIG_PATH = None
 _yugipedia_allowed = ContextVar("yugipedia_allowed", default=None)
 
@@ -70,7 +70,7 @@ def configure_working_directory(program_path=None):
     if not isinstance(sources, list):
         raise ValueError(f"Set artwork_sources to a list of paths in {config_path}.")
     artwork_sources = tuple(configured_path({"source": source}, config_path, "source") for source in sources)
-    yugipedia_enabled = settings.get("yugipedia_enabled", True)
+    yugipedia_enabled = settings.get("yugipedia_enabled", False)
     if type(yugipedia_enabled) is not bool:
         raise ValueError(f"Set yugipedia_enabled to true or false in {config_path}.")
     state_directory.mkdir(parents=True, exist_ok=True)
