@@ -2,6 +2,10 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.6.13
+
+- Show minutes and hours in progress timers and elapsed-time summaries.
+
 ## 3.6.12
 
 - Add Tab completion for canonical commands, modifiers, and supported arguments in the interactive prompt. Piped input continues to work.

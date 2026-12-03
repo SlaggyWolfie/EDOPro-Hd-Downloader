@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from edopro_hd_downloader.commands.cmd_clear import clear
 from edopro_hd_downloader.commands.typing import DownloadCard
-from edopro_hd_downloader.console import command_console, detail, spinner
+from edopro_hd_downloader.console import command_console, detail, format_elapsed, spinner
 from edopro_hd_downloader.main import command_chain, main
 from edopro_hd_downloader.tracker import open_manifest
 from edopro_hd_downloader.web_access.downloader import DownloadResult, Outcome
@@ -241,6 +241,14 @@ class CliTest(unittest.TestCase):
                 self.assertIn(f"1. {source}", output)
                 self.assertIn("Yugipedia artwork requests are disabled.", output)
                 self.assertIn("Yugipedia artwork requests are enabled.", output)
+
+    def test_elapsed_time_uses_minutes_and_hours(self):
+        for seconds, expected in (
+            (12.4, "12.4s"), (59.99, "1m 00.0s"), (62.4, "1m 02.4s"),
+            (3599.99, "1h 00m 00.0s"), (3662.4, "1h 01m 02.4s"), (86400, "24h 00m 00.0s"),
+        ):
+            with self.subTest(seconds=seconds):
+                self.assertEqual(format_elapsed(seconds), expected)
 
     def test_tab_completion_uses_command_context(self):
         from prompt_toolkit.completion import CompleteEvent

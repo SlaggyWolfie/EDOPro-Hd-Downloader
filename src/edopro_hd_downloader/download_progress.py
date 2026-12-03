@@ -1,7 +1,7 @@
 from collections import Counter
 from time import monotonic
 
-from edopro_hd_downloader.console import activity_label, is_silent, spinner, write
+from edopro_hd_downloader.console import activity_label, format_elapsed, is_silent, spinner, write
 
 from edopro_hd_downloader.web_access.downloader import Outcome
 
@@ -46,16 +46,16 @@ def report_downloads(results, total, label):
                     write(
                         f"{label}: {completed:,}/{total:,} handled, {saved:,} saved or replaced, "
                         f"{counts[Outcome.CACHED]:,} cached, {counts[Outcome.UNAVAILABLE]:,} unavailable, "
-                        f"{counts[Outcome.FAILED]:,} failed. {now - start:.1f}s elapsed.",
+                        f"{counts[Outcome.FAILED]:,} failed. {format_elapsed(now - start)} elapsed.",
                         group="progress",
                     )
                     last_update = now
     finally:
         completion = "finished" if completed == total else "stopped"
-        elapsed = monotonic() - start
+        elapsed = format_elapsed(monotonic() - start)
         if compact:
-            write(f"{completed:,}/{total:,}  {action} ({completion}) in {elapsed:.1f}s.")
+            write(f"{completed:,}/{total:,}  {action} ({completion}) in {elapsed}.")
         else:
             breakdown = "\n".join(f"  {counts[outcome]:,} {status}" for outcome, status in STATUS_LABELS.items())
-            write(f"{label} {completion}: {completed:,}/{total:,} handled in {elapsed:.1f}s.\n{breakdown}",
+            write(f"{label} {completion}: {completed:,}/{total:,} handled in {elapsed}.\n{breakdown}",
                   group="batch summary")

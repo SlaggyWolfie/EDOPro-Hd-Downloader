@@ -14,7 +14,7 @@ import requests
 from edopro_hd_downloader.card_identity import card_name, is_rush_id, is_ignored_id
 from edopro_hd_downloader.commands.typing import DownloadCard, DownloaderCommand
 from edopro_hd_downloader.commands.utils import get_args
-from edopro_hd_downloader.console import spinner
+from edopro_hd_downloader.console import format_elapsed, spinner
 from edopro_hd_downloader.constants import EDOPRO_PICS
 from edopro_hd_downloader.prerelease_retirement import picture_index, released_image, retirement_mappings
 from edopro_hd_downloader.sync import read_catalogue, update_catalogue
@@ -64,10 +64,10 @@ def counted(items, label):
                 yield item
                 completed += 1
                 if not sys.stdout.isatty() and monotonic() - last_update >= 10:
-                    print(f"{status()}  {monotonic() - start:.1f}s elapsed", flush=True)
+                    print(f"{status()}  {format_elapsed(monotonic() - start)} elapsed", flush=True)
                     last_update = monotonic()
     finally:
-        print(f"{status()} in {monotonic() - start:.1f}s.", flush=True)
+        print(f"{status()} in {format_elapsed(monotonic() - start)}.", flush=True)
 
 
 def cache_stock_hashes(db, urls, hashes):

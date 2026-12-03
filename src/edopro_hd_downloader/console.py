@@ -23,6 +23,16 @@ class Console:
 _current = ContextVar("command_console", default=None)
 
 
+def format_elapsed(seconds):
+    minutes, tenths = divmod(round(seconds * 10), 600)
+    hours, minutes = divmod(minutes, 60)
+    if hours:
+        return f"{hours}h {minutes:02d}m {tenths / 10:04.1f}s"
+    if minutes:
+        return f"{minutes}m {tenths / 10:04.1f}s"
+    return f"{tenths / 10:.1f}s"
+
+
 @contextmanager
 def command_console(command=None):
     console = Console()
@@ -42,7 +52,7 @@ def command_console(command=None):
     finally:
         _current.reset(token)
         if command:
-            print(f"{command} elapsed time: {monotonic() - start:.1f}s.", flush=True)
+            print(f"{command} elapsed time: {format_elapsed(monotonic() - start)}.", flush=True)
 
 
 def enable_silent():
@@ -143,7 +153,7 @@ def spinner(status):
     start = monotonic()
 
     def timed_status():
-        return f"{status()}  {monotonic() - start:.1f}s elapsed"
+        return f"{status()}  {format_elapsed(monotonic() - start)} elapsed"
 
     stream = sys.stdout
     if isinstance(stream, StatusLine):
