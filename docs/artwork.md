@@ -30,7 +30,7 @@ artwork_sources = ['D:\Card Art\RV02.rar', 'D:\Card Art\484x700.rar', 'D:\Extra 
 yugipedia_enabled = false
 ```
 
-The default source list is empty. Yugipedia stays enabled unless switched off. Disabling it also disables `/errata`, which uses Yugipedia scans. A folder should contain flat JPEGs named by EDOPro ID. An archive can contain those files at its root or in `484x700/`. ZIP works directly. RAR and other archive formats require a compatible `tar` command, such as Windows' built-in BSD tar. Put newer packs first. Keep Field Spell crops separate.
+The default source list is empty. Use `/artsources add <path>`, `/artsources list`, and `/artsources remove <number or path>` to edit the list from the CLI. Yugipedia stays enabled for commands including `/errata` unless switched off with `/yugipedia disable`. For `/altarts`, add `--yugipedia` when you want to search there. A folder should contain flat JPEGs named by EDOPro ID. An archive can contain those files at its root or in `484x700/`. ZIP works directly. RAR and other archive formats require a compatible `tar` command, such as Windows' built-in BSD tar. Put newer packs first. Keep Field Spell crops separate.
 
 `/altarts` tries known YGOPRODeck image IDs first, then the local archive for eligible CDB aliases, then Yugipedia. Archive entries must decode as suitable full-card scans and pass the card-back check. The local pack supplies the exact-ID mapping, so verify your source before importing. Existing custom files and overrides are preserved. An exact stock EDOPro file can be replaced when the archive scan has higher resolution.
 

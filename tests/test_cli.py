@@ -115,7 +115,7 @@ class CliTest(unittest.TestCase):
                 os.chdir(previous)
 
     def test_altarts_runs_extended_art_after_normal_downloads(self):
-        events, output = self.run_cli("/altarts 501")
+        events, output = self.run_cli("/altarts --yugipedia 501")
         self.assertEqual(events, [{501}, (DownloadCard(11, False),), ("extended", {501})])
         _, output = self.run_cli("/overframe", "/extendedart")
         self.assertEqual(output.count("Deck or command not found."), 2)
@@ -203,6 +203,41 @@ class CliTest(unittest.TestCase):
         self.assertRegex(output, r"Downloading artwork  \d+\.\d+s elapsed")
         self.assertRegex(output, r"/all elapsed time: \d+\.\d+s\.\n$")
 
+    def test_altarts_aliases_and_yugipedia_opt_in(self):
+        events, output = self.run_cli("/alt 501", "/altart 502 --yugipedia")
+        self.assertEqual(events, [
+            {501}, (DownloadCard(11, False),), {502}, (DownloadCard(11, False),), ("extended", {502}),
+        ])
+        _, output = self.run_cli("/help /alt", "/help /man")
+        self.assertIn("/altarts [--yugipedia] [ID ...] -", output)
+        self.assertIn("/help [command] -", output)
+
+    def test_cli_changes_artwork_source_and_yugipedia_settings(self):
+        import tomllib
+        from edopro_hd_downloader import config
+
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / config.CONFIG_NAME
+            source = root / "Artwork  Folder"
+            source.mkdir()
+            path.write_text('artwork_sources = [\n] # sources\nworking_directory = "keep"\n')
+            with (
+                patch.object(config, "CONFIG_PATH", path),
+                patch.object(config, "ARTWORK_SOURCES", ()),
+                patch.object(config, "YUGIPEDIA_ENABLED", True),
+            ):
+                _, output = self.run_cli(
+                    '/artsources add "Artwork  Folder"', "/artsources list",
+                    "/yugipedia disable", "/yugipedia status", "/yugipedia toggle",
+                    "/artsources remove 1",
+                )
+                settings = tomllib.loads(path.read_text())
+                self.assertEqual(settings, {"working_directory": "keep", "artwork_sources": [], "yugipedia_enabled": True})
+                self.assertIn(f"1. {source}", output)
+                self.assertIn("Yugipedia artwork requests are disabled.", output)
+                self.assertIn("Yugipedia artwork requests are enabled.", output)
+
     def test_targeted_help_does_not_run_the_command(self):
         events, output = self.run_cli("/help /all", "/manual allcards", "/help /unknown")
         self.assertEqual(events, [])
@@ -226,6 +261,7 @@ class CliTest(unittest.TestCase):
 
     def test_help_aliases_print_the_same_manual(self):
         _, help_output = self.run_cli("/help")
+        self.assertNotRegex(help_output, r"(?m)^/(?:alt|altart|man|manual) ")
         manual = [line for line in help_output.splitlines() if " elapsed time: " not in line]
         for alias in ("/man", "/manual"):
             _, alias_output = self.run_cli(alias)

@@ -262,7 +262,7 @@ def match_printings(db, unmatched, rejected_files):
 
 
 def run_pre_errata(user_input):
-    if not config.YUGIPEDIA_ENABLED:
+    if not config.yugipedia_available():
         print("Yugipedia is disabled in the downloader configuration.")
         return []
     args = get_args(user_input).split()

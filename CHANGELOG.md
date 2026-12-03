@@ -2,6 +2,10 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.6.10
+
+- Make Yugipedia opt-in for `/altarts`, add CLI settings for source paths and Yugipedia access, and hide command aliases from the main help list.
+
 ## 3.6.9
 
 - Use validated exact-ID JPEGs from the optional local artwork archive for missing or stock EDOPro alternate artwork.

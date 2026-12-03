@@ -3,6 +3,9 @@ from edopro_hd_downloader.commands.typing import CommandReturn, DownloaderComman
 from edopro_hd_downloader.commands.utils import get_args, get_first_word
 
 
+ALIASES = {"alt": "altarts", "altart": "altarts", "man": "help", "manual": "help"}
+
+
 DETAILS = {
     "all": "Initializes or refreshes the sync catalogue, then downloads full cards, Field Spell crops, and local prerelease artwork. Run /altarts separately.",
     "allcards": "Downloads full-card images, including artwork IDs listed by YGOPRODeck. For crops, run /allfields. For local prerelease IDs, run /prerelease.",
@@ -12,6 +15,8 @@ DETAILS = {
     "sync": "Usage: /sync, /sync now, /sync card <ID>, or /sync set <name or code>.",
     "purge": "Use /purge preview to list obsolete files before deleting them.",
     "purgeheavy": "Use /purgeheavy preview to list obsolete and stock EDOPro images before deleting them.",
+    "artsources": "Use /artsources list, /artsources add <path>, or /artsources remove <number or path>.",
+    "yugipedia": "Use /yugipedia <ID> [more IDs] for links. Use /yugipedia enable, disable, toggle, or status for artwork access.",
     "clear": "Clears the downloader database, including sync history and artwork selections. Files in pics stay in place.",
 }
 
@@ -20,12 +25,10 @@ def show_help(user_input: str) -> CommandReturn:
     args = get_args(user_input)
     if args:
         name = get_first_word(args).removeprefix("/").casefold()
-        command = CommandHandler.find_command(f"/{name}")
+        command = CommandHandler.find_command("/" + ALIASES.get(name, name))
         if command is None:
             print(f"Unknown command /{name}. Use /help to list commands.")
             return []
-        if command.name in ("man", "manual"):
-            command = COMMAND_HELP
         print(f"/{command.get_shown_name()} - {command.help_text}")
         if detail := DETAILS.get(command.name):
             print(detail)
@@ -33,7 +36,8 @@ def show_help(user_input: str) -> CommandReturn:
 
     print("Enter a deck name without .ydk to download that deck's card images.")
     print("For a first-time bulk setup, run /all. Later, run /sync to check for changes.\n")
-    commands = sorted(CommandHandler.commands.values(), key=lambda cmd: cmd.name)
+    commands = sorted((cmd for cmd in CommandHandler.commands.values() if cmd.name not in ALIASES),
+                      key=lambda cmd: cmd.name)
     width = max(len(cmd.get_shown_name()) for cmd in commands)
     for command in commands:
         print(f"/{command.get_shown_name().ljust(width)} - {command.help_text}")

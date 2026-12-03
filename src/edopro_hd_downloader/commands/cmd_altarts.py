@@ -227,7 +227,7 @@ def finish_unmatched(unmatched, aliases):
                 continue
             parent = aliases.get(code)
             name = local_card_name(parent if parent is not None else code)
-            if config.YUGIPEDIA_ENABLED and name and name != "name unavailable":
+            if config.yugipedia_available() and name and name != "name unavailable":
                 previous = db.execute(
                     "SELECT reason FROM unavailable_images WHERE path = ?", (path.as_posix(),)
                 ).fetchone()
@@ -347,7 +347,7 @@ def find_stock_upgrade(db, code, parent, path, stock):
     if archived is not None and larger(archived[1]):
         return archived
 
-    if not config.YUGIPEDIA_ENABLED:
+    if not config.yugipedia_available():
         return None
     matcher = alias_artwork_matcher(code, parent, stock)
     if matcher is not None:
@@ -357,19 +357,26 @@ def find_stock_upgrade(db, code, parent, path, stock):
 
 def run_altarts(user_input):
     args = get_args(user_input).split()
-    if any(not is_passcode(value) for value in args):
-        print("Use /altarts or /altarts <card or artwork ID> [more IDs].")
+    use_yugipedia = "--yugipedia" in args
+    ids = [value for value in args if value != "--yugipedia"]
+    if any(not is_passcode(value) for value in ids):
+        print("Use /altarts [--yugipedia] [ID ...].")
         return
-    requested = {int(value) for value in args} if args else None
-    cards, unmatched, aliases = find_alternates(requested)
-    yield cards
-    install_missing_archive_aliases(requested, aliases)
-    upgrade_stock_aliases(requested, aliases)
-    download_extended_art(requested)
-    finish_unmatched(unmatched, aliases)
+    requested = {int(value) for value in ids} if ids else None
+    if use_yugipedia and not config.yugipedia_available():
+        print("Yugipedia is disabled. Run /yugipedia enable to allow requests.")
+    with config.allow_yugipedia(use_yugipedia):
+        cards, unmatched, aliases = find_alternates(requested)
+        yield cards
+        install_missing_archive_aliases(requested, aliases)
+        upgrade_stock_aliases(requested, aliases)
+        if config.yugipedia_available():
+            download_extended_art(requested)
+            finish_unmatched(unmatched, aliases)
 
 
 COMMAND_ALTARTS = DownloaderCommand(
-    "altarts", "downloads alternate and extended artwork from local card databases and YGOPRODeck, or for specified passcodes", run_altarts,
-    shown_name="altarts [ID ...]",
+    "altarts", "downloads alternate artwork from local sources and YGOPRODeck. Add --yugipedia to search Yugipedia",
+    run_altarts, shown_name="altarts [--yugipedia] [ID ...]",
 )
+ALTARTS_ALIASES = tuple(COMMAND_ALTARTS._replace(name=name) for name in ("alt", "altart"))

@@ -1,6 +1,7 @@
 from contextlib import closing
 from urllib.parse import urlencode
 
+from edopro_hd_downloader import config
 from edopro_hd_downloader.card_identity import api_identity, card_page, is_ignored_id, local_card_name
 from edopro_hd_downloader.commands.typing import DownloaderCommand
 from edopro_hd_downloader.commands.utils import get_args
@@ -31,12 +32,24 @@ def show_card_links(user_input, *, yugipedia=False):
 
 
 def show_yugipedia_links(user_input):
-    return show_card_links(user_input, yugipedia=True)
+    action = get_args(user_input).casefold()
+    if action not in {"enable", "disable", "toggle", "status"}:
+        return show_card_links(user_input, yugipedia=True)
+    if action != "status":
+        enabled = not config.YUGIPEDIA_ENABLED if action == "toggle" else action == "enable"
+        try:
+            config.write_setting("yugipedia_enabled", enabled)
+        except (OSError, ValueError) as error:
+            print(error)
+            return []
+        config.YUGIPEDIA_ENABLED = enabled
+    print(f"Yugipedia artwork requests are {'enabled' if config.YUGIPEDIA_ENABLED else 'disabled'}.")
+    return []
 
 
 COMMAND_YGOPRODECK = DownloaderCommand(
     "ygoprodeck", "prints YGOPRODeck card links for the given IDs", show_card_links, "ygoprodeck <ID> [more IDs]",
 )
 COMMAND_YUGIPEDIA = DownloaderCommand(
-    "yugipedia", "prints Yugipedia card lookup links for the given IDs", show_yugipedia_links, "yugipedia <ID> [more IDs]",
+    "yugipedia", "prints Yugipedia card links or manages artwork access", show_yugipedia_links, "yugipedia <ID> [more IDs]",
 )

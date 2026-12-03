@@ -1,6 +1,11 @@
+from contextlib import contextmanager
+from contextvars import ContextVar
+import json
 import os
 from pathlib import Path
+import re
 import sys
+from tempfile import NamedTemporaryFile
 import tomllib
 
 CONFIG_NAME = "edopro-hd-downloader-config.toml"
@@ -17,6 +22,8 @@ yugipedia_enabled = true
 STATE_DIRECTORY = Path(".")
 ARTWORK_SOURCES = ()
 YUGIPEDIA_ENABLED = True
+CONFIG_PATH = None
+_yugipedia_allowed = ContextVar("yugipedia_allowed", default=True)
 
 
 def state_path(filename):
@@ -31,7 +38,7 @@ def configured_path(settings, config_path, key, default=None):
 
 
 def configure_working_directory(program_path=None):
-    global STATE_DIRECTORY, ARTWORK_SOURCES, YUGIPEDIA_ENABLED
+    global STATE_DIRECTORY, ARTWORK_SOURCES, YUGIPEDIA_ENABLED, CONFIG_PATH
     if program_path is None:
         if getattr(sys, "frozen", False):
             program_path = Path(sys.executable)
@@ -68,7 +75,51 @@ def configure_working_directory(program_path=None):
         raise ValueError(f"Set yugipedia_enabled to true or false in {config_path}.")
     state_directory.mkdir(parents=True, exist_ok=True)
     os.chdir(edopro_directory)
+    CONFIG_PATH = config_path
     STATE_DIRECTORY = state_directory
     ARTWORK_SOURCES = artwork_sources
     YUGIPEDIA_ENABLED = yugipedia_enabled
     return edopro_directory
+
+
+def yugipedia_available():
+    return YUGIPEDIA_ENABLED and _yugipedia_allowed.get()
+
+
+@contextmanager
+def allow_yugipedia(allowed):
+    token = _yugipedia_allowed.set(allowed)
+    try:
+        yield
+    finally:
+        _yugipedia_allowed.reset(token)
+
+
+def write_setting(key, value):
+    if CONFIG_PATH is None:
+        raise ValueError("No downloader config file is loaded.")
+    original = CONFIG_PATH.read_text(encoding="utf-8")
+    setting = f"{key} = {json.dumps(value, ensure_ascii=False)}\n"
+    if key in tomllib.loads(original):
+        match = re.search(rf"(?m)^[ \t]*{re.escape(key)}[ \t]*=", original)
+        if match is None:
+            raise ValueError(f"Edit {key} as a plain top-level setting in {CONFIG_PATH}.")
+        end = match.start()
+        for line in original[match.start():].splitlines(keepends=True):
+            end += len(line)
+            try:
+                tomllib.loads(original[match.start():end])
+            except tomllib.TOMLDecodeError:
+                continue
+            break
+        updated = original[:match.start()] + setting + original[end:]
+    else:
+        updated = setting + original
+    tomllib.loads(updated)
+    with NamedTemporaryFile(mode="w", encoding="utf-8", dir=CONFIG_PATH.parent, delete=False) as handle:
+        temporary = Path(handle.name)
+        handle.write(updated)
+    try:
+        temporary.replace(CONFIG_PATH)
+    finally:
+        temporary.unlink(missing_ok=True)

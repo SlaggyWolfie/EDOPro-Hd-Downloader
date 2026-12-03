@@ -1,8 +1,9 @@
 from edopro_hd_downloader.command_handler import CommandHandler
 from edopro_hd_downloader.commands.cmd_allcards import COMMAND_ALLCARDS
 from edopro_hd_downloader.commands.cmd_all import COMMAND_ALL, COMMAND_ALLBASE, COMMAND_ALLNOPRERELEASE
-from edopro_hd_downloader.commands.cmd_altarts import COMMAND_ALTARTS
+from edopro_hd_downloader.commands.cmd_altarts import ALTARTS_ALIASES, COMMAND_ALTARTS
 from edopro_hd_downloader.commands.cmd_art import COMMAND_ART
+from edopro_hd_downloader.commands.cmd_art_sources import COMMAND_ART_SOURCES
 from edopro_hd_downloader.commands.cmd_auditpics import COMMAND_AUDITPICS
 from edopro_hd_downloader.commands.cmd_allfields import COMMAND_ALLFIELDS
 from edopro_hd_downloader.commands.cmd_alltokens import COMMAND_ALLTOKENS
@@ -37,7 +38,10 @@ def setup_commands():
 	CommandHandler.add_command(COMMAND_ALLTOKENS)
 	CommandHandler.add_command(COMMAND_SYNC)
 	CommandHandler.add_command(COMMAND_ART)
+	CommandHandler.add_command(COMMAND_ART_SOURCES)
 	CommandHandler.add_command(COMMAND_ALTARTS)
+	for alias in ALTARTS_ALIASES:
+		CommandHandler.add_command(alias)
 	CommandHandler.add_command(COMMAND_CLEANEXIF)
 	CommandHandler.add_command(COMMAND_CLEAR)
 	CommandHandler.add_command(COMMAND_AUDITPICS)

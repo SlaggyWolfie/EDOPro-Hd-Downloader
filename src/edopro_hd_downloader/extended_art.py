@@ -126,7 +126,7 @@ def replaceable_variant(db, code, path):
 
 
 def download_extended_art(requested):
-    if not config.YUGIPEDIA_ENABLED:
+    if not config.yugipedia_available():
         return
     installed = picture_index(Path("pics"))
     saved = current = missing = 0

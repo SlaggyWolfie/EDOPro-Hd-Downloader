@@ -144,7 +144,7 @@ def prerelease_gallery(db, card, entries, prerelease, matched_card):
     elif confirmed:
         options["excluded_file"] = confirmed
     options["preferred_set"] = prefix
-    if not matched_card and config.YUGIPEDIA_ENABLED:
+    if not matched_card and config.yugipedia_available():
         try:
             name = resolve_wiki_title(db, printing) or name
         except (DownloadPaused, OSError, ValueError, KeyError, requests.RequestException):
