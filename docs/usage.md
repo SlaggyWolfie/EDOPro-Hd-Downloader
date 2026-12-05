@@ -19,7 +19,7 @@ Press Tab in an interactive terminal to complete commands and supported argument
 
 | Input | Action |
 | --- | --- |
-| `deck <name>` | Download images for card IDs in `deck/<name>.ydk`. |
+| `deck <name or path>` | Download images for an EDOPro deck. Names are looked up in `deck/`. Relative file paths start at the configured EDOPro directory. |
 | `allcards`, `allfields`, `alltokens` | Download card images, cropped Field Spell art, or token images. |
 | `all` | Initialize sync on first use, download card images and Field Spell art, process local prerelease entries using `prerelease`. Run `alt` separately for alternate and extended artwork discovery. |
 | `allnoprerelease` | Run `all` with the dedicated prerelease stage omitted. |

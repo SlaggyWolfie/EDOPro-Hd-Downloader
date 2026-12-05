@@ -63,6 +63,16 @@ class ConfigTest(unittest.TestCase):
         self.assertFalse((state / "pics").exists())
         self.assertEqual(list(self.invocation_directory.iterdir()), [])
 
+    def test_deck_lookup_accepts_paths_outside_deck_folder(self):
+        configure_working_directory(self.program)
+        Path("incoming").mkdir()
+        relative = Path("incoming/My Deck.ydk")
+        relative.write_text("#main\n123\n123\n!side\n456\n", encoding="utf-8")
+        expected = [DownloadCard(123, False), DownloadCard(456, False)]
+        self.assertEqual(get_deck(str(relative)), expected)
+        self.assertEqual(get_deck(str(relative.resolve())), expected)
+        self.assertIsNone(get_deck(str(relative.with_name("Missing.ydk"))))
+
     def test_existing_config_preserves_relative_or_absolute_state_path(self):
         for value, expected in (
             ("../custom data", self.root / "custom data"),

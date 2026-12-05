@@ -36,7 +36,7 @@ def show_help(user_input: str) -> CommandReturn:
             print(detail)
         return []
 
-    print("Use deck <name> to download the images for an EDOPro deck.")
+    print("Use deck <name or path> to download the images for an EDOPro deck.")
     print("For a first-time bulk setup, run all. Later, run sync to check for changes.\n")
     commands = sorted((cmd for cmd in CommandHandler.commands.values() if cmd.name not in ALIASES),
                       key=lambda cmd: cmd.name)

@@ -1,8 +1,8 @@
-from os.path import exists as __exists, join as __join
+from pathlib import Path
 
 from edopro_hd_downloader.commands.typing import CommandReturn, DownloadCard
 
-deck_folder_path = "./deck/"
+DECK_DIRECTORY = Path("deck")
 
 
 def __filter_card_id(cards: list[str]) -> list[int]:
@@ -20,17 +20,25 @@ def __filter_card_id(cards: list[str]) -> list[int]:
     return ids
 
 
-def get_deck(deck_name: str) -> CommandReturn:
-    """Reads a deck file and returns the
-    ids of the cards in it"""
-
-    deck_path = __join(deck_folder_path, f"{deck_name}.ydk")
-    deck_exists = __exists(deck_path)
-    if not deck_exists:
+def get_deck(name_or_path: str) -> CommandReturn:
+    """Read an explicit YDK path or a name in EDOPro's deck folder."""
+    path = Path(name_or_path).expanduser()
+    if not path.name:
         return None
-    with open(deck_path, mode="r", encoding="utf8") as deck:
+    has_extension = path.suffix.casefold() == ".ydk"
+    if not has_extension:
+        path = path.with_name(path.name + ".ydk")
+
+    if path.is_absolute():
+        candidates = (path,)
+    elif has_extension or path.parent != Path("."):
+        candidates = (path, DECK_DIRECTORY / path)
+    else:
+        candidates = (DECK_DIRECTORY / path,)
+
+    deck_path = next((candidate for candidate in candidates if candidate.is_file()), None)
+    if deck_path is None:
+        return None
+    with deck_path.open(encoding="utf-8-sig") as deck:
         cards = __filter_card_id([line.strip() for line in deck])
-    return [
-        DownloadCard(c, False)
-        for c in cards
-    ]
+    return [DownloadCard(card_id, False) for card_id in cards]

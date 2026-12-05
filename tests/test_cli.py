@@ -88,7 +88,7 @@ class CliTest(unittest.TestCase):
         module = "edopro_hd_downloader.commands.cmd_deck"
         with patch(f"{module}.get_deck", return_value=[DownloadCard(10, False)]) as get_deck:
             events, output = self.run_cli('silent force deck "My  Deck.ydk"', "My Deck", "/all")
-        get_deck.assert_called_once_with("My  Deck")
+        get_deck.assert_called_once_with("My  Deck.ydk")
         self.assertEqual(events, [(DownloadCard(10, False, True),)])
         self.assertIn("Unknown command My.", output)
         self.assertIn("Unknown command /all.", output)
