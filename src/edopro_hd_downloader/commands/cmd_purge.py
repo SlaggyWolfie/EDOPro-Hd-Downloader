@@ -133,7 +133,7 @@ def purge(user_input, *, heavy=False):
     args = get_args(user_input)
     if args not in ("", "preview"):
         command = "purgeheavy" if heavy else "purge"
-        print(f"Use {command} or {command} preview.")
+        print(f"Use {command} or {command} --preview.")
         return []
     preview = args == "preview"
     retired = stock = skipped = 0
@@ -249,9 +249,9 @@ def purge(user_input, *, heavy=False):
 
 COMMAND_PURGE = DownloaderCommand(
     "purge", "deletes obsolete prerelease images with usable replacements, or previews them",
-    purge, "purge [preview]",
+    purge, "purge [--preview]",
 )
 COMMAND_PURGEHEAVY = DownloaderCommand(
     "purgeheavy", "also scans for and removes stock EDOPro images, or previews them",
-    lambda user_input: purge(user_input, heavy=True), "purgeheavy [preview]",
+    lambda user_input: purge(user_input, heavy=True), "purgeheavy [--preview]",
 )

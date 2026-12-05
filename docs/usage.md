@@ -38,8 +38,8 @@ Press Tab in an interactive terminal to complete commands and supported argument
 | `art list`, `art use <set-code> <region>`, `art reset <passcode>` | List, install, or reset a printing-specific override. |
 | `prerelease [ID ...]` | Download artwork mapped from EDOPro's local prerelease card databases. |
 | `errata [--yugipedia] [ID ...]` | Install verified historical images for local pre-errata and GOAT cards. Add `--yugipedia` to enable Yugipedia for this run. |
-| `purge`, `purge preview` | Remove obsolete provider-sourced prerelease images with usable replacements, or list the candidates. |
-| `purgeheavy`, `purgeheavy preview` | Also scan card and Field Spell folders for confirmed stock EDOPro artwork. |
+| `purge`, `purge --preview` | Remove obsolete provider-sourced prerelease images with usable replacements, or list the candidates. |
+| `purgeheavy`, `purgeheavy --preview` | Also scan card and Field Spell folders for confirmed stock EDOPro artwork. |
 | `auditpics` | Scan local card and Field Spell images and remove recognized card backs and HTML pages saved as images. |
 | `clear` | Reset all downloader database state. Keep image and configuration files. |
 | `cleanexif` | Remove EXIF from existing Field Spell JPEGs. |
@@ -48,11 +48,17 @@ Press Tab in an interactive terminal to complete commands and supported argument
 
 Use `why <ID> [more IDs]` to inspect installed artwork, EDOPro aliases, and recorded provider results offline. Per-provider results are recorded as lookups run. Earlier runs may only have a saved source or an unavailable reason.
 
-Use `artsources check <ID>` to validate which local image would win. Without an ID it lists readable indexes, unreadable sources, and duplicate candidates. Use `errata preview --yugipedia [ID ...]` to review historical candidates without writing images. For a manually verified exception, use `errata pin <ID> <Yugipedia filename>`, then run `errata` with Yugipedia enabled. Use `errata unpin <ID>` to resume automatic selection. Pins are marked as user selections in `why`.
+Use `artsources check <ID>` to validate which local image would win. Without an ID it lists readable indexes, unreadable sources, and duplicate candidates. Use `errata --preview --yugipedia [ID ...]` to review historical candidates without writing images. For a manually verified exception, use `errata pin <ID> <Yugipedia filename>`, then run `errata` with Yugipedia enabled. Use `errata unpin <ID>` to resume automatic selection. Pins are marked as user selections in `why`.
 
 Chain commands with `;`, for example `sync; silent allbase`. Commands run left to right with their own modifiers. A command or deck that the CLI cannot find, a download pause reported by the CLI, or `exit` stops the remaining chain. Use `\;` for a literal semicolon in a name.
 
 Run `clear` to discard catalogue and sync history, download records, cached lookups, and selected artwork overrides. The next `sync` or `all` initializes a new baseline. Existing files in `pics/` and `art_variants.json` stay on disk. A later download command may recheck or replace the images because their saved tracking records are gone.
+
+## Preview a command
+
+Use `--preview`, `--dry-run`, or `-dry` with `deck`, `all`, `allbase`, `allcards`, `allfields`, `allnoprerelease`, `alt`, and `prerelease` to plan without downloading or inspecting remote images. The plan uses local files, CDBs and the saved catalogue. It lists missing paths and possible local sources. It cannot confirm which candidates will download or which archives will be needed. Examples include `force deck "My Deck" --preview` and `alt 47910941 -dry`.
+
+`purge`, `purgeheavy`, and `errata` also accept the same flags and keep their original preview behavior, which can read providers and update lookup caches. Existing scripts using the bare `preview` argument still work for these commands.
 
 ## Run without the prompt
 

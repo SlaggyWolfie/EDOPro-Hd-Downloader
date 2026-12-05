@@ -2,6 +2,10 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.7.5
+
+- Add `--preview`, `--dry-run`, and `-dry` to deck, bulk, alternate, prerelease, purge, and historical artwork workflows.
+
 ## 3.7.4
 
 - Run a command or command chain from executable arguments without entering the interactive prompt.

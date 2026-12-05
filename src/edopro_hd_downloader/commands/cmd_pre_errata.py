@@ -448,5 +448,5 @@ def download_errata(args, *, preview=False):
 
 COMMAND_PRE_ERRATA = DownloaderCommand(
     "errata", "finds Yugipedia scans and installs verified pre-errata and GOAT images",
-    run_pre_errata, "errata [--yugipedia] [ID ...]",
+    run_pre_errata, "errata [--preview] [--yugipedia] [ID ...]",
 )

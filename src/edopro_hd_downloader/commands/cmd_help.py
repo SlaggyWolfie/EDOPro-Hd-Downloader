@@ -14,10 +14,10 @@ DETAILS = {
     "allbase": "Downloads full-card images and Field Spell crops directly from the bulk catalogue.",
     "art": "Usage: art list, art use <set code> <region>, or art reset <ID>.",
     "sync": "Usage: sync, sync now, sync card <ID>, or sync set <name or code>.",
-    "purge": "Use purge preview to list obsolete files before deleting them.",
-    "purgeheavy": "Use purgeheavy preview to list obsolete and stock EDOPro images before deleting them.",
+    "purge": "Use purge --preview to list obsolete files before deleting them.",
+    "purgeheavy": "Use purgeheavy --preview to list obsolete and stock EDOPro images before deleting them.",
     "artsources": ARTWORK_SOURCE_HELP,
-    "errata": "Use errata preview [--yugipedia] [ID ...] to review candidates, errata pin <ID> <Yugipedia filename> to select a printing, or errata unpin <ID> to restore automatic selection.",
+    "errata": "Use errata --preview [--yugipedia] [ID ...] to review candidates, errata pin <ID> <Yugipedia filename> to select a printing, or errata unpin <ID> to restore automatic selection.",
     "yugipedia": "Use yugipedia <ID> [more IDs] for links. Use yugipedia enable, disable, toggle, or status for artwork access.",
     "clear": "Clears the downloader database, including sync history and artwork selections. Files in pics stay in place.",
 }
@@ -44,6 +44,7 @@ def show_help(user_input: str) -> CommandReturn:
     for command in commands:
         print(f"{command.get_shown_name().ljust(width)} - {command.help_text}")
 
+    print("Use --preview (also --dry-run or -dry) to plan supported commands without changing images.")
     print("""
 Examples
   deck "My Deck"                  download images for a deck

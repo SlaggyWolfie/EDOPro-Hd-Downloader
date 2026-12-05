@@ -8,13 +8,15 @@ from edopro_hd_downloader.command_handler import CommandHandler
 from edopro_hd_downloader.commands.cmd_help import ALIASES
 from edopro_hd_downloader.commands.cmd_silent import DOWNLOAD_COMMANDS
 
+from edopro_hd_downloader.preview import NATIVE_PREVIEWS, PLANNED_PREVIEWS, PREVIEW_FLAGS
+
 
 CHAIN_SEPARATOR = re.compile(r"(?<!\\);")
 SUBCOMMANDS = {
     "art": ("list", "use", "reset"),
     "artsources": ("list", "add", "remove", "check"),
-    "purge": ("preview",),
-    "purgeheavy": ("preview",),
+    "purge": ("--preview",),
+    "purgeheavy": ("--preview",),
     "sync": ("now", "card", "set"),
     "yugipedia": ("enable", "disable", "toggle", "status"),
 }
@@ -48,13 +50,15 @@ class CommandCompleter(Completer):
                 names -= modifiers
             choices = sorted(names)
         elif command in {"alt", "errata"} and "--yugipedia" not in words:
-            choices = ("--yugipedia", "preview", "pin", "unpin") if command == "errata" and len(words) == 1 else ("--yugipedia",)
+            choices = ("--yugipedia", "--preview", "pin", "unpin") if command == "errata" and len(words) == 1 else ("--yugipedia",)
         elif len(words) == 1:
             choices = SUBCOMMANDS.get(command, ())
         else:
-            return
+            choices = ()
 
-        for choice in choices:
+        if command in NATIVE_PREVIEWS | PLANNED_PREVIEWS and prefix.startswith("-") and not set(words).intersection(PREVIEW_FLAGS):
+            choices = tuple(choices) + PREVIEW_FLAGS
+        for choice in dict.fromkeys(choices):
             if choice.startswith(prefix.casefold()):
                 yield Completion(choice, start_position=-len(prefix))
 

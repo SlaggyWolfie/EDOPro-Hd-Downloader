@@ -14,6 +14,7 @@ from edopro_hd_downloader.console import command_console, detail
 from edopro_hd_downloader.constants import INPUT_STRING, INTRO_STRING
 from edopro_hd_downloader.download_progress import report_downloads
 from edopro_hd_downloader.input_handler import handle_input
+from edopro_hd_downloader.preview import NATIVE_PREVIEWS, PLANNED_PREVIEWS, preview_input, report_plan
 from edopro_hd_downloader.prerelease import resolve_prerelease_batch
 from edopro_hd_downloader.tracker import image_path, open_manifest
 from edopro_hd_downloader.web_access.downloader import Outcome, download_batch
@@ -49,6 +50,15 @@ def run_command(db, user_input):
     with command_console(command, report_timings=bulk), archive_session(bulk=bulk):
         refresh_tbr_ids()
         refresh_anime_or_vg_ids()
+        preview = preview_input(user_input)
+        if preview is not None:
+            target, args, force = preview
+            if target in PLANNED_PREVIEWS:
+                return report_plan(db, target, args, force)
+            if target not in NATIVE_PREVIEWS:
+                print(f"{target or 'This command'} does not support --preview.")
+                return False
+            user_input = f"{target} preview {args}".rstrip()
         result = handle_input(user_input)
         if result is None:
             return False

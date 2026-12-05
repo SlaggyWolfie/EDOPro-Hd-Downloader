@@ -66,6 +66,41 @@ class CliTest(unittest.TestCase):
                 os.chdir(previous)
         return events, output.getvalue()
 
+    def test_preview_aliases_plan_without_executing_downloads(self):
+        module = "edopro_hd_downloader.commands.cmd_deck"
+        with patch(f"{module}.get_deck", return_value=[DownloadCard(10, False)]) as deck:
+            events, output = self.run_cli(
+                'deck "My --preview Deck" --preview',
+                'force silent deck "My --preview Deck" --dry-run',
+                'deck "My --preview Deck" -dry',
+            )
+        self.assertEqual(events, [])
+        self.assertEqual([call.args for call in deck.call_args_list], [("My --preview Deck",)] * 3)
+        self.assertEqual(output.count("Preview for deck: 1 image paths"), 3)
+        self.assertIn("pics/10.jpg", output)
+
+    def test_preview_guards_mutating_and_existing_commands(self):
+        with patch("edopro_hd_downloader.main.handle_input", return_value=[]) as action:
+            from contextlib import closing
+            from tempfile import TemporaryDirectory
+            from edopro_hd_downloader.main import run_command
+
+            previous = Path.cwd()
+            with TemporaryDirectory() as directory:
+                os.chdir(directory)
+                try:
+                    from edopro_hd_downloader.commands.setup import setup_commands
+                    setup_commands()
+                    with closing(open_manifest()) as db, redirect_stdout(StringIO()):
+                        self.assertTrue(run_command(db, "purge --dry-run"))
+                        self.assertTrue(run_command(db, "errata --yugipedia -dry 77"))
+                        self.assertFalse(run_command(db, "clear --preview"))
+                finally:
+                    os.chdir(previous)
+        self.assertEqual([call.args[0] for call in action.call_args_list], [
+            "purge preview", "errata preview --yugipedia  77",
+        ])
+
     def test_executable_arguments_run_without_reading_stdin(self):
         from edopro_hd_downloader.main import argument_commands
 
@@ -380,5 +415,5 @@ class CliTest(unittest.TestCase):
         for alias in ("man", "manual"):
             _, alias_output = self.run_cli(alias)
             self.assertEqual([line for line in alias_output.splitlines() if " elapsed time: " not in line], manual)
-        for command in ("silent", "clear", "purgeheavy [preview]", "errata [--yugipedia] [ID ...]", "allbase", "allnoprerelease", "prerelease", "sync", "alt", "art use", "cleanexif", "checkupdate"):
+        for command in ("silent", "clear", "purgeheavy [--preview]", "errata [--preview] [--yugipedia] [ID ...]", "allbase", "allnoprerelease", "prerelease", "sync", "alt", "art use", "cleanexif", "checkupdate"):
             self.assertIn(command, help_output)
