@@ -443,7 +443,7 @@ def download_errata(args, *, preview=False):
         return []
     print(f"Errata artwork: {saved} installed, {current} already present, "
           f"{unverified} unverified, {failed} failed.")
-    return []
+    return None if failed else []
 
 
 COMMAND_PRE_ERRATA = DownloaderCommand(

@@ -101,6 +101,32 @@ class CliTest(unittest.TestCase):
             "purge preview", "errata preview --yugipedia  77",
         ])
 
+    def test_json_results_report_failures_and_keep_stdout_machine_readable(self):
+        from contextlib import redirect_stderr
+        from edopro_hd_downloader.main import run
+        from edopro_hd_downloader.run_results import image_result
+
+        def fail(argv):
+            print("human log")
+            image_result(Path("pics/77.jpg"), "failed", error="broken scan")
+            raise SystemExit(75)
+
+        with (
+            patch("sys.argv", ["edopro", "--json", "all"]),
+            patch("edopro_hd_downloader.main.run_configured", side_effect=fail) as launch,
+            redirect_stdout(StringIO()) as output,
+            redirect_stderr(StringIO()) as errors,
+            self.assertRaises(SystemExit) as failure,
+        ):
+            run()
+        launch.assert_called_once_with(["all"])
+        self.assertEqual(failure.exception.code, 75)
+        self.assertIn("human log", errors.getvalue())
+        result = json.loads(output.getvalue())
+        self.assertEqual(result["exit_code"], 75)
+        self.assertEqual(result["counts"], {"failed": 1})
+        self.assertEqual(result["images"][0]["id"], 77)
+
     def test_executable_arguments_run_without_reading_stdin(self):
         from edopro_hd_downloader.main import argument_commands
 

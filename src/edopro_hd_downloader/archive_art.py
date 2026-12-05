@@ -178,3 +178,13 @@ def is_archive_source(source, code):
     if member_code(member if separator else path.name) != code:
         return False
     return any(path == root or (root.is_dir() and path.is_relative_to(root)) for root in config.ARTWORK_SOURCES)
+
+
+def archive_revision(source):
+    location, separator, _ = source.rpartition("!")
+    path = Path(location if separator else source)
+    try:
+        stat = path.stat()
+        return f"{stat.st_size}:{stat.st_mtime_ns}"
+    except OSError:
+        return None

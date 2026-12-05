@@ -14,7 +14,7 @@ from edopro_hd_downloader.preview import NATIVE_PREVIEWS, PLANNED_PREVIEWS, PREV
 CHAIN_SEPARATOR = re.compile(r"(?<!\\);")
 SUBCOMMANDS = {
     "art": ("list", "use", "reset"),
-    "artsources": ("list", "add", "remove", "check"),
+    "artsources": ("list", "add", "remove", "check", "sync"),
     "purge": ("--preview",),
     "purgeheavy": ("--preview",),
     "sync": ("now", "card", "set"),

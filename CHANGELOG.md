@@ -2,6 +2,12 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.7.6
+
+- Add JSON image results and exit status handling for unattended runs.
+- Add incremental refresh of installed artwork from changed local sources with `artsources sync`.
+- Add a Windows release workflow that builds from a tag, tests the package, and stages the executable and SHA-256 checksum.
+
 ## 3.7.5
 
 - Add `--preview`, `--dry-run`, and `-dry` to deck, bulk, alternate, prerelease, purge, and historical artwork workflows.

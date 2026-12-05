@@ -236,6 +236,32 @@ class ImagePolicyTest(unittest.TestCase):
             self.assertEqual(primary.call_count, 2)
             wiki.assert_not_called()
 
+    def test_local_source_sync_replaces_changed_tracked_scans_only(self):
+        from edopro_hd_downloader import config
+        from edopro_hd_downloader.commands.cmd_art_sources import sync_sources
+        from edopro_hd_downloader.web_access.downloader import ImageRequest, save_image
+
+        root = Path("collection").resolve()
+        root.mkdir()
+        old = jpeg(Image.new("RGB", (484, 700), "orange"))
+        new = jpeg(Image.new("RGB", (484, 700), "blue"))
+        for code in (77, 78):
+            (root / f"{code}.jpg").write_bytes(old)
+        with patch.object(config, "ARTWORK_SOURCES", (root,)), closing(open_manifest()) as db, db:
+            for code in (77, 78):
+                path = Path(f"pics/{code}.jpg")
+                save_image(db, ImageRequest(path, str(root / f"{code}.jpg"), None, {}), (old, None, None))
+        (root / "77.jpg").write_bytes(new)
+        (root / "78.jpg").write_bytes(new)
+        Path("pics/78.jpg").write_bytes(self.front)
+        with patch.object(config, "ARTWORK_SOURCES", (root,)), redirect_stdout(StringIO()) as output:
+            sync_sources("")
+            sync_sources("77")
+        self.assertEqual(Path("pics/77.jpg").read_bytes(), new)
+        self.assertEqual(Path("pics/78.jpg").read_bytes(), self.front)
+        self.assertIn("1 updated, 0 unchanged, 1 kept", output.getvalue())
+        self.assertIn("0 updated, 1 unchanged, 0 kept", output.getvalue())
+
     def test_bulk_archive_is_unpacked_once_and_cleaned_up(self):
         from zipfile import ZipFile
 

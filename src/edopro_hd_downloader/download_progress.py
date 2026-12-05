@@ -3,6 +3,8 @@ from time import monotonic
 
 from edopro_hd_downloader.console import activity_label, format_elapsed, is_silent, live_step, spinner, write
 
+from edopro_hd_downloader.run_results import collecting_results, image_result
+from edopro_hd_downloader.tracker import image_path, image_record
 from edopro_hd_downloader.web_access.downloader import Outcome
 
 STATUS_LABELS = {
@@ -22,7 +24,7 @@ STATUS_LABELS = {
 UPDATE_INTERVAL = 15
 
 
-def report_downloads(results, total, label):
+def report_downloads(results, total, label, *, db=None):
     if not total:
         return
     compact = is_silent()
@@ -40,6 +42,13 @@ def report_downloads(results, total, label):
             for result in results:
                 completed += 1
                 counts[result.outcome] += 1
+                if collecting_results() and result.outcome is not Outcome.DUPLICATE:
+                    path = image_path(result.card)
+                    record = image_record(db, path) if db is not None and result.outcome in {
+                        Outcome.SAVED, Outcome.REPLACED, Outcome.UNCHANGED, Outcome.CACHED,
+                    } else None
+                    image_result(path, result.outcome.name.lower(), card_id=result.card.card_id,
+                                 source=record["url"] if record else None, error=result.error)
                 yield result
                 now = monotonic()
                 if not compact and completed < total and now - last_update >= UPDATE_INTERVAL:

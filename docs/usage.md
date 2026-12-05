@@ -72,6 +72,14 @@ Pass a command and its arguments to the executable. It runs the command and exit
 
 Quote an entire command chain or pass each separator as a quoted `';'` argument so the shell keeps it. Relative deck paths still resolve from the configured EDOPro directory. Without arguments, the executable reads commands from the prompt or standard input.
 
+Use `--json` before a command or quoted chain for one JSON document on standard output. Human-readable messages go to standard error. The report counts the last recorded outcome for each image path and includes the ID, source, and error where available. Non-interactive commands exit with `0` on success, `1` on command or download failure, `75` when a download pause stops the run, or `130` on Ctrl+C. Expected unavailable artwork does not by itself fail the run.
+
+```powershell
+.\edopro-hd-downloader.exe --json 'all; alt' > results.json
+```
+
+Run `artsources sync [ID ...]` after replacing a local archive or editing loose images. It rechecks images already tracked as coming from changed registered sources. If an archive changed, its tracked entries are checked individually and only different validated image bytes are written. It keeps existing images when the replacement is unavailable or the local file no longer matches the tracked hash. Run `alt` or the normal download commands to discover new IDs.
+
 ## Card formats and unavailable images
 
 Regular commands exclude Rush Duel by YGOPRODeck format metadata and Project Ignis passcodes. Existing Rush Duel images stay in place. Artwork commands skip anime and video-game cards and their local artwork aliases based on EDOPro CDB flags and labels. The downloader also skips local EDOPro IDs marked TBR (To Be Removed), including compound labels, and leaves their existing files alone. [YGOPRODeck API guide](https://ygoprodeck.com/api-guide/) · [Project Ignis passcode conventions](https://github.com/ProjectIgnis/BabelCDB#guidelines-for-passcodes)

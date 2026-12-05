@@ -1,4 +1,4 @@
-from contextlib import closing
+from contextlib import closing, nullcontext
 import sys
 from traceback import print_exc
 
@@ -16,6 +16,7 @@ from edopro_hd_downloader.download_progress import report_downloads
 from edopro_hd_downloader.input_handler import handle_input
 from edopro_hd_downloader.preview import NATIVE_PREVIEWS, PLANNED_PREVIEWS, preview_input, report_plan
 from edopro_hd_downloader.prerelease import resolve_prerelease_batch
+from edopro_hd_downloader.run_results import json_results
 from edopro_hd_downloader.tracker import image_path, open_manifest
 from edopro_hd_downloader.web_access.downloader import Outcome, download_batch
 from edopro_hd_downloader.web_access.request_helper import DownloadPaused
@@ -38,7 +39,7 @@ def bulk_artwork_lookup(user_input):
     }
 
 
-def run_command(db, user_input):
+def run_command(db, user_input, *, fail_on_download_error=False):
     command = get_first_word(user_input)
     if not command:
         return True
@@ -62,14 +63,16 @@ def run_command(db, user_input):
         result = handle_input(user_input)
         if result is None:
             return False
+        failed = False
         for cards in download_stages(result):
             cards, sources = resolve_prerelease_batch(db, cards)
             results = download_batch(db, cards, sources=sources)
-            for item in report_downloads(results, len(cards), "Download batch"):
+            for item in report_downloads(results, len(cards), "Download batch", db=db):
+                path = image_path(item.card)
                 if item.outcome is Outcome.FAILED:
-                    print_path = image_path(item.card).as_posix()
-                    detail(f"{print_path} (ID {item.card.card_id}) - {item.error}")
-    return True
+                    failed = True
+                    detail(f"{path.as_posix()} (ID {item.card.card_id}) - {item.error}")
+    return not (failed and fail_on_download_error)
 
 
 def argument_commands(argv):
@@ -89,13 +92,15 @@ def argument_commands(argv):
     return commands
 
 
-def run_commands(db, commands):
+def run_commands(db, commands, *, unattended=False):
     for command in commands:
         try:
-            if not run_command(db, command):
+            if not run_command(db, command, fail_on_download_error=unattended):
                 return False
         except DownloadPaused as error:
             print(f"Download paused. {error}")
+            if unattended:
+                raise SystemExit(75)
             return False
         finally:
             print()
@@ -110,7 +115,7 @@ def main(argv=()):
     try:
         with closing(open_manifest()) as db:
             if argv:
-                if not run_commands(db, argument_commands(argv)):
+                if not run_commands(db, argument_commands(argv), unattended=True):
                     raise SystemExit(1)
                 return
             read_input = input_reader()
@@ -128,6 +133,18 @@ def main(argv=()):
 
 
 def run():
+    argv = sys.argv[1:]
+    json_mode = bool(argv and argv[0] == "--json")
+    if json_mode:
+        argv = argv[1:]
+    with json_results() if json_mode else nullcontext():
+        if json_mode and not argv:
+            print("Supply a command after --json.", file=sys.stderr)
+            raise SystemExit(1)
+        run_configured(argv)
+
+
+def run_configured(argv):
     try:
         directory = configure_working_directory()
     except (OSError, ValueError) as error:
@@ -135,4 +152,4 @@ def run():
         raise SystemExit(1) from error
     print(f"EDOPro directory: {directory}")
     print(f"Downloader data: {state_path('.')}")
-    main(sys.argv[1:])
+    main(argv)

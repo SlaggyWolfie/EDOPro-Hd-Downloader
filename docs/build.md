@@ -41,3 +41,7 @@ Keep the resulting `dist/edopro-hd-downloader` in a writable folder. Its config 
 ## Artwork icon
 
 The Windows executable embeds cropped Conduction Warrior Plasma Magnum artwork. The PNG can also be used as a desktop launcher icon. macOS and Linux command-line binaries do not embed a desktop icon. PyInstaller supports macOS icons for app bundles. The Yu-Gi-Oh! card artwork belongs to its respective rights holders and is separate from the downloader's MIT-licensed code. [Artwork source on YGOPRODeck](https://images.ygoprodeck.com/images/cards_cropped/47247792.jpg) · [PyInstaller icon options](https://pyinstaller.org/en/stable/usage.html)
+
+## Windows release workflow
+
+After pushing an existing `x.y.z` tag, run **Build Windows release** from the repository's Actions tab and supply the tag. The workflow tests and builds the tagged source on Windows, checks the executable version and unattended CLI, and stages the executable and its SHA-256 file in a draft release. Review and publish the draft from GitHub Releases. The workflow leaves published releases untouched.

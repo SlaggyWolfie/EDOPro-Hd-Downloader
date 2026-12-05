@@ -12,11 +12,12 @@ from PIL import Image, UnidentifiedImageError
 import requests
 
 from edopro_hd_downloader import config
-from edopro_hd_downloader.archive_art import archive_scan, is_archive_source
+from edopro_hd_downloader.archive_art import archive_revision, archive_scan, is_archive_source
 from edopro_hd_downloader.commands.typing import DownloadCard
 from edopro_hd_downloader.card_identity import api_identity, card_name, is_anime_or_vg_id, is_ignored_id, is_rush_id, is_tbr_id
 from edopro_hd_downloader.console import detail, measure_step, work_step
 from edopro_hd_downloader.id_conversor import convert_id
+from edopro_hd_downloader.run_results import image_result
 from edopro_hd_downloader.tracker import RETIRED_REASON, image_path, image_record, image_url, mark_unavailable, record_artwork_attempt
 from edopro_hd_downloader.web_access.jpeg_metadata import strip_exif
 from edopro_hd_downloader.web_access.placeholders import is_card_back
@@ -170,6 +171,14 @@ def save_image(db, job, result):
     provider = {"images.ygoprodeck.com": "YGOPRODeck", "img.yugipedia.com": "Yugipedia"}.get(host)
     record_artwork_attempt(db, job.path, provider or host or "Local artwork",
                            "installed" if digest != job.digest else "already present")
+    if (job.path.stem.isdecimal() and is_archive_source(job.source, int(job.path.stem))
+            and (revision := archive_revision(job.source))):
+        db.execute("INSERT OR REPLACE INTO artwork_revisions VALUES (?, ?, ?)",
+                   (job.path.as_posix(), job.source, revision))
+    else:
+        db.execute("DELETE FROM artwork_revisions WHERE path = ?", (job.path.as_posix(),))
+    outcome = ("replaced" if job.digest else "saved") if digest != job.digest else "unchanged"
+    image_result(job.path, outcome, source=job.source)
     return digest != job.digest
 
 

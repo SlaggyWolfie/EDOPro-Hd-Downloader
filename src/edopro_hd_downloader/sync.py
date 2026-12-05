@@ -141,13 +141,15 @@ def process_pending(db, now):
     }
     if not cards:
         print("No queued image checks due.")
-        return
+        return True
     results = download_batch(db, cards, sources=sources, refresh=True)
-    for card, outcome, error in report_downloads(results, len(cards), "Sync image checks"):
+    failed = False
+    for card, outcome, error in report_downloads(results, len(cards), "Sync image checks", db=db):
         key = (card.card_id, card.artwork)
         with db:
             if error:
                 if outcome is Outcome.FAILED:
+                    failed = True
                     detail(f"{image_path(card).as_posix()} (ID {card.card_id}) - {error}.")
                 detail(f"Card {card.card_id} queued for retry.")
                 db.execute("UPDATE pending SET due = ? WHERE id = ? AND artwork = ?", (now + DAY, *key))
@@ -158,6 +160,8 @@ def process_pending(db, now):
                     "UPDATE pending SET followup = 1, due = ? WHERE id = ? AND artwork = ?",
                     (now + FOLLOWUP_DELAY, *key),
                 )
+
+    return not failed
 
 
 def run_sync(user_input):
@@ -193,9 +197,11 @@ def run_sync(user_input):
                     return []
                 with db:
                     enqueue(db, (card for record in records for card in cards_for(record)), now)
-            process_pending(db, now)
+            if not process_pending(db, now):
+                return None
     except (OSError, ValueError, KeyError, IndexError, requests.RequestException) as error:
         print(f"Sync failed: {error}")
+        return None
     return []
 
 

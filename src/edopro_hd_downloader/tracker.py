@@ -4,6 +4,7 @@ from time import time
 from urllib.parse import urlsplit
 
 from edopro_hd_downloader.console import detail
+from edopro_hd_downloader.run_results import image_result
 from edopro_hd_downloader.card_identity import api_identity, card_page, local_card_name
 
 from edopro_hd_downloader.commands.typing import DownloadCard
@@ -44,6 +45,9 @@ def open_manifest():
         CREATE TABLE IF NOT EXISTS artwork_attempts (
             path TEXT NOT NULL, provider TEXT NOT NULL, result TEXT NOT NULL, checked_at INTEGER NOT NULL,
             PRIMARY KEY (path, provider)
+        );
+        CREATE TABLE IF NOT EXISTS artwork_revisions (
+            path TEXT PRIMARY KEY, source TEXT NOT NULL, revision TEXT NOT NULL
         );
         CREATE TABLE IF NOT EXISTS historical_verification (
             path TEXT PRIMARY KEY, digest TEXT NOT NULL, lore_digest TEXT NOT NULL, method TEXT NOT NULL
@@ -125,6 +129,7 @@ def mark_unavailable(db, path, card_id, reason, source=None, *, remove=False, ap
     if remove and not existing:
         outcome = "Removed local file. Image unavailable."
     link = f" YGOPRODeck: {card_page(identity[1])}" if identity and not reason.startswith(RETIRED_REASON) else ""
+    image_result(path, "unavailable", card_id=card_id, source=source, error=reason)
     detail(f"{path.as_posix()} - {name} (ID {card_id}) - {reason}. {outcome}{link}")
 
 

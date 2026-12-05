@@ -1,3 +1,10 @@
+from contextlib import closing
+from hashlib import sha256
+from io import BytesIO
+from pathlib import Path
+
+from PIL import Image
+
 from collections import defaultdict
 import subprocess
 from pathlib import PurePosixPath
@@ -5,13 +12,19 @@ from shutil import which
 from zipfile import BadZipFile
 
 from edopro_hd_downloader import config
-from edopro_hd_downloader.archive_art import archive_index, archive_scan, directory_index, field_archive, field_location, source_order
+from edopro_hd_downloader.archive_art import archive_index, archive_revision, archive_scan, archive_session, directory_index, field_archive, field_location, is_archive_source, source_order
 from edopro_hd_downloader.console import progress_iter
 from edopro_hd_downloader.commands.typing import DownloaderCommand
 
 
+from edopro_hd_downloader.card_identity import is_ignored_id, is_rush_id
+from edopro_hd_downloader.tracker import open_manifest
+from edopro_hd_downloader.web_access.downloader import ImageRequest, save_image
+from edopro_hd_downloader.web_access.jpeg_metadata import strip_exif
+
+
 ARTWORK_SOURCE_HELP = (
-    "Use artsources check [ID], artsources list, artsources add <path>, or artsources remove <number or path>.\n"
+    "Use artsources sync [ID ...], artsources check [ID], artsources list, artsources add <path>, or artsources remove <number or path>.\n"
     "Folders are searched recursively for images and archives.\n"
     "One possible source for Japanese artwork is Duelists Unite's Japanese Card Pics thread.\n"
     "Download the archive separately, then add its local path.\n"
@@ -73,6 +86,67 @@ def check_sources(sources, value):
     return []
 
 
+def sync_sources(value):
+    args = value.split()
+    if any(not arg.isascii() or not arg.isdecimal() or len(arg) > 9 for arg in args):
+        print("Use artsources sync [ID ...].")
+        return None
+    ids = set(map(int, args))
+    updated = current = kept = failed = 0
+    with closing(open_manifest()) as db, archive_session(bulk=not ids):
+        rows = db.execute("""
+            SELECT i.path, i.url, i.digest, r.revision
+            FROM images i LEFT JOIN artwork_revisions r ON r.path = i.path AND r.source = i.url
+        """).fetchall()
+        pending = []
+        revisions = {}
+        for row in rows:
+            path = Path(row["path"])
+            if path.parent not in (Path("pics"), Path("pics/field")) or not path.stem.isdecimal():
+                continue
+            code = int(path.stem)
+            if (ids and code not in ids) or is_ignored_id(code) or is_rush_id(code) or not is_archive_source(row["url"], code):
+                continue
+            container = row["url"].rsplit("!", 1)[0]
+            if container not in revisions:
+                revisions[container] = archive_revision(row["url"])
+            revision = revisions[container]
+            if revision != row["revision"] or revision is None:
+                pending.append((path, code, row))
+            else:
+                current += 1
+        for path, code, row in progress_iter(pending, "Rechecking changed local artwork"):
+            try:
+                if not path.is_file() or path.is_symlink() or sha256(path.read_bytes()).hexdigest() != row["digest"]:
+                    kept += 1
+                    continue
+                field = path.parent == Path("pics/field")
+                scan = archive_scan(code, field=field)
+                if scan is None:
+                    kept += 1
+                    continue
+                source, data = scan
+                if field:
+                    data = strip_exif(data)
+                if path.suffix.casefold() == ".png":
+                    output = BytesIO()
+                    with Image.open(BytesIO(data)) as image:
+                        image.save(output, format="PNG")
+                    data = output.getvalue()
+                if not path.is_file() or sha256(path.read_bytes()).hexdigest() != row["digest"]:
+                    kept += 1
+                    continue
+                with db:
+                    changed = save_image(db, ImageRequest(path, source, row["digest"], {}), (data, None, None))
+                updated += changed
+                current += not changed
+            except (OSError, ValueError) as error:
+                failed += 1
+                print(f"{path.as_posix()} - {error}")
+    print(f"Local artwork sync: {updated} updated, {current} unchanged, {kept} kept without replacement, {failed} failed.")
+    return None if failed else []
+
+
 def artwork_sources(user_input):
     _, _, args = user_input.partition(" ")
     args = args.lstrip()
@@ -87,6 +161,8 @@ def artwork_sources(user_input):
         for index, source in enumerate(sources, 1):
             print(f"{index}. {source}")
         return []
+    if action == "sync":
+        return sync_sources(value)
     if action == "check":
         return check_sources(sources, value)
     if action not in ("add", "remove") or not value:
@@ -121,6 +197,6 @@ def artwork_sources(user_input):
 
 
 COMMAND_ART_SOURCES = DownloaderCommand(
-    "artsources", "checks, lists, adds, or removes local artwork folders and archives", artwork_sources,
-    "artsources [list|add|remove|check]",
+    "artsources", "checks, refreshes, lists, adds, or removes local artwork folders and archives", artwork_sources,
+    "artsources [list|add|remove|check|sync]",
 )
