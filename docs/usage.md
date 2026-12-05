@@ -54,6 +54,18 @@ Chain commands with `;`, for example `sync; silent allbase`. Commands run left t
 
 Run `clear` to discard catalogue and sync history, download records, cached lookups, and selected artwork overrides. The next `sync` or `all` initializes a new baseline. Existing files in `pics/` and `art_variants.json` stay on disk. A later download command may recheck or replace the images because their saved tracking records are gone.
 
+## Run without the prompt
+
+Pass a command and its arguments to the executable. It runs the command and exits. In PowerShell, use:
+
+```powershell
+.\edopro-hd-downloader.exe deck "D:\Decks\My Deck.ydk"
+.\edopro-hd-downloader.exe 'silent all; alt --yugipedia'
+.\edopro-hd-downloader.exe help deck ';' why 1861629
+```
+
+Quote an entire command chain or pass each separator as a quoted `';'` argument so the shell keeps it. Relative deck paths still resolve from the configured EDOPro directory. Without arguments, the executable reads commands from the prompt or standard input.
+
 ## Card formats and unavailable images
 
 Regular commands exclude Rush Duel by YGOPRODeck format metadata and Project Ignis passcodes. Existing Rush Duel images stay in place. Artwork commands skip anime and video-game cards and their local artwork aliases based on EDOPro CDB flags and labels. The downloader also skips local EDOPro IDs marked TBR (To Be Removed), including compound labels, and leaves their existing files alone. [YGOPRODeck API guide](https://ygoprodeck.com/api-guide/) · [Project Ignis passcode conventions](https://github.com/ProjectIgnis/BabelCDB#guidelines-for-passcodes)

@@ -62,25 +62,55 @@ def run_command(db, user_input):
     return True
 
 
-def main():
+def argument_commands(argv):
+    if len(argv) == 1:
+        return command_chain(argv[0])
+    commands = []
+    words = []
+    for arg in argv:
+        if arg == ";":
+            if words:
+                commands.append(" ".join(words))
+                words.clear()
+        else:
+            words.append(arg)
+    if words:
+        commands.append(" ".join(words))
+    return commands
+
+
+def run_commands(db, commands):
+    for command in commands:
+        try:
+            if not run_command(db, command):
+                return False
+        except DownloadPaused as error:
+            print(f"Download paused. {error}")
+            return False
+        finally:
+            print()
+    return True
+
+
+def main(argv=()):
     setup_folders()
     setup_commands()
     print(INTRO_STRING)
-    read_input = input_reader()
 
     try:
         with closing(open_manifest()) as db:
+            if argv:
+                if not run_commands(db, argument_commands(argv)):
+                    raise SystemExit(1)
+                return
+            read_input = input_reader()
             while True:
-                for command in command_chain(read_input(INPUT_STRING)):
-                    try:
-                        if not run_command(db, command):
-                            break
-                    except DownloadPaused as error:
-                        print(f"Download paused. {error}")
-                        break
-                    finally:
-                        print()
-    except (EOFError, KeyboardInterrupt):
+                run_commands(db, command_chain(read_input(INPUT_STRING)))
+    except KeyboardInterrupt:
+        print()
+        if argv:
+            raise SystemExit(130)
+    except EOFError:
         print()
     except Exception:
         print_exc()
@@ -95,4 +125,4 @@ def run():
         raise SystemExit(1) from error
     print(f"EDOPro directory: {directory}")
     print(f"Downloader data: {state_path('.')}")
-    main()
+    main(sys.argv[1:])

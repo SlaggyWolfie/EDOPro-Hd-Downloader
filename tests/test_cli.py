@@ -66,6 +66,31 @@ class CliTest(unittest.TestCase):
                 os.chdir(previous)
         return events, output.getvalue()
 
+    def test_executable_arguments_run_without_reading_stdin(self):
+        from edopro_hd_downloader.main import argument_commands
+
+        self.assertEqual(argument_commands(["help deck; why 77"]), ["help deck", "why 77"])
+        self.assertEqual(argument_commands(["deck", "A; B.ydk", ";", "help", "deck"]),
+                         ["deck A; B.ydk", "help deck"])
+        previous = Path.cwd()
+        with TemporaryDirectory() as directory:
+            os.chdir(directory)
+            try:
+                with (
+                    patch("edopro_hd_downloader.main.input_reader", side_effect=AssertionError("interactive prompt")),
+                    patch("edopro_hd_downloader.commands.cmd_deck.get_deck", return_value=[]) as deck,
+                    redirect_stdout(StringIO()) as output,
+                ):
+                    main(["deck", "A; B.ydk", ";", "help", "deck"])
+                    deck.assert_called_once_with("A; B.ydk")
+                    self.assertIn("deck <name or path>", output.getvalue())
+                    with self.assertRaises(SystemExit) as failure:
+                        main(["unknown", ";", "deck", "Never"])
+                    self.assertEqual(failure.exception.code, 1)
+                    deck.assert_called_once()
+            finally:
+                os.chdir(previous)
+
     def test_all_stages_and_bulk_only(self):
         base = (DownloadCard(10, False), DownloadCard(20, True))
         prerelease = (DownloadCard(12, False),)
