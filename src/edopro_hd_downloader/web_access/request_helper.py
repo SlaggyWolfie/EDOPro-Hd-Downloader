@@ -7,6 +7,9 @@ from urllib.parse import urlsplit
 
 import requests
 
+from contextlib import nullcontext
+
+from edopro_hd_downloader.console import measure_step
 from edopro_hd_downloader.constants import REQUEST_HEADERS
 
 THREAD = local()
@@ -67,6 +70,17 @@ def wait_for_request_slot(image, url=""):
 
 
 def make_request(url, params=None, *, headers=None, image=False):
+    host = urlsplit(url).hostname
+    timing = None
+    if host in {"yugipedia.com", "img.yugipedia.com"}:
+        timing = "Yugipedia requests"
+    elif host == "db.ygoprodeck.com":
+        timing = "YGOPRODeck catalogue"
+    with measure_step(timing) if timing else nullcontext():
+        return request(url, params, headers=headers, image=image)
+
+
+def request(url, params, *, headers, image):
     client = session()
     bucket = wait_for_request_slot(image, url)
     # Check the status as soon as headers arrive, even if a body is slow.

@@ -11,7 +11,7 @@ from zipfile import BadZipFile, ZipFile
 from PIL import Image
 
 from edopro_hd_downloader import config
-from edopro_hd_downloader.console import work_step
+from edopro_hd_downloader.console import measure_step, work_step
 from edopro_hd_downloader.web_access.yugipedia import card_scan
 
 
@@ -100,7 +100,7 @@ def unpack_archive(source, entries, cleanup):
     root = Path(cleanup.enter_context(TemporaryDirectory(prefix="edopro-artwork-")))
     unpacked = root / "images"
     unpacked.mkdir()
-    with work_step(f"Local artwork: unpacking {source.name}"):
+    with work_step(f"Local artwork: unpacking {source.name}"), measure_step("archive unpacking"):
         if source.suffix.casefold() == ".zip":
             with ZipFile(source) as archive:
                 for member in entries:

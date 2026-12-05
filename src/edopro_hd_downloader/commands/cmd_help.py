@@ -17,6 +17,7 @@ DETAILS = {
     "purge": "Use /purge preview to list obsolete files before deleting them.",
     "purgeheavy": "Use /purgeheavy preview to list obsolete and stock EDOPro images before deleting them.",
     "artsources": ARTWORK_SOURCE_HELP,
+    "errata": "Use /errata preview [--yugipedia] [ID ...] to review candidates, /errata pin <ID> <Yugipedia filename> to select a printing, or /errata unpin <ID> to restore automatic selection.",
     "yugipedia": "Use /yugipedia <ID> [more IDs] for links. Use /yugipedia enable, disable, toggle, or status for artwork access.",
     "clear": "Clears the downloader database, including sync history and artwork selections. Files in pics stay in place.",
 }

@@ -12,7 +12,7 @@ from edopro_hd_downloader.commands.cmd_silent import DOWNLOAD_COMMANDS
 CHAIN_SEPARATOR = re.compile(r"(?<!\\);")
 SUBCOMMANDS = {
     "art": ("list", "use", "reset"),
-    "artsources": ("list", "add", "remove"),
+    "artsources": ("list", "add", "remove", "check"),
     "purge": ("preview",),
     "purgeheavy": ("preview",),
     "sync": ("now", "card", "set"),
@@ -51,7 +51,7 @@ class CommandCompleter(Completer):
             slash = "/" if not prefix or prefix.startswith("/") or command is None else ""
             choices = (slash + name for name in sorted(names))
         elif command in {"alt", "errata"} and "--yugipedia" not in words:
-            choices = ("--yugipedia",)
+            choices = ("--yugipedia", "preview", "pin", "unpin") if command == "errata" and len(words) == 1 else ("--yugipedia",)
         elif len(words) == 1:
             choices = SUBCOMMANDS.get(command, ())
         else:

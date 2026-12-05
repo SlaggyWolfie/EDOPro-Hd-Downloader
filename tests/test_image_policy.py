@@ -400,6 +400,36 @@ class ImagePolicyTest(unittest.TestCase):
             primary.assert_called_once()
             fallback.assert_called_once()
 
+    def test_errata_preview_and_manual_pin_preserve_and_track_artwork(self):
+        module = "edopro_hd_downloader.commands.cmd_pre_errata"
+        path = Path("pics/77.jpg")
+        path.write_bytes(self.front)
+        old = path.read_bytes()
+        scan = jpeg(Image.new("RGB", (480, 700), "orange"))
+        file = "File:Example-LON-NA-C-1E.jpg"
+        url = "https://img.yugipedia.com/example.jpg"
+        with (
+            patch(f"{module}.read_errata_cards", side_effect=lambda include_text=False: {
+                77: {(76, "Example (GOAT)", "Draw 1 card.") if include_text else (76, "Example (GOAT)")}
+            }),
+            patch(f"{module}.resolve_file_info", return_value={file: (url, 480, 700)}) as lookup,
+            patch(f"{module}.make_request", return_value=SimpleNamespace(content=scan)),
+            redirect_stdout(StringIO()) as log,
+        ):
+            run_pre_errata("/errata pin 77 " + file)
+            run_pre_errata("/errata preview 77")
+            self.assertEqual(path.read_bytes(), old)
+            lookup.assert_not_called()
+            self.assertIn("Would replace", log.getvalue())
+            run_pre_errata("/errata 77")
+            self.assertEqual(path.read_bytes(), scan)
+            with closing(open_manifest()) as db:
+                row = db.execute("SELECT digest, method FROM historical_verification").fetchone()
+                self.assertEqual(tuple(row), (sha256(scan).hexdigest(), "user-pinned printing"))
+            run_pre_errata("/errata unpin 77")
+            with closing(open_manifest()) as db:
+                self.assertIsNone(db.execute("SELECT id FROM historical_pins").fetchone())
+
     def test_unmatched_errata_preserves_existing_artwork(self):
         module = "edopro_hd_downloader.commands.cmd_pre_errata"
         path = Path("pics/77.jpg")

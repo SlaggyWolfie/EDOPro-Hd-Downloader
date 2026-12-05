@@ -2,6 +2,12 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.7.1
+
+- Add offline artwork diagnostics with `/why` and local source checks with `/artsources check`.
+- Track historical verification and add `/errata preview`, `pin`, and `unpin`.
+- Report time by step for bulk commands.
+
 ## 3.7.0
 
 Adds recursive local artwork sources for regular downloads and alternate art, verifies English historical scans against EDOPro card text, and improves the interactive CLI with Tab completion and source-aware progress. [Release and downloads](https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/releases/tag/3.7.0) · [Changes since 3.6](https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/compare/3.6...3.7.0)

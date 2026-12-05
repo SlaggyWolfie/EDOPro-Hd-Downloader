@@ -31,7 +31,7 @@ Press Tab in an interactive terminal to complete commands and supported argument
 | `/sync set <name or code>` | Refresh cards in an exact set name or printing code. |
 | `/help [command]` | Show the command list or help for one command, such as `/help /allcards`. `/man` and `/manual` also work. |
 | `/ygoprodeck <ID> [more IDs]` | Print YGOPRODeck card links. |
-| `/artsources [list\|add\|remove]` | Manage local artwork paths. Use `/artsources remove <number>` with the list output. |
+| `/artsources [list\|add\|remove\|check]` | Manage local artwork paths or check archive readability and duplicate IDs. Use `/artsources remove <number>` with the list output. |
 | `/yugipedia enable`, `disable`, `toggle`, `status` | Manage Yugipedia artwork requests. |
 | `/yugipedia <ID> [more IDs]` | Print Yugipedia lookup links using a known card name or the supplied ID. |
 | `/alt [--yugipedia] [ID ...]` | Download missing alternate art and refresh confirmed extended art from local EDOPro databases and YGOPRODeck, or for the specified card and image IDs. |
@@ -45,6 +45,10 @@ Press Tab in an interactive terminal to complete commands and supported argument
 | `/cleanexif` | Remove EXIF from existing Field Spell JPEGs. |
 | `/checkupdate` | Compare the running version with the latest published GitHub release and show its link if newer. |
 | `/exit` | Exit. |
+
+Use `/why <ID> [more IDs]` to inspect installed artwork, EDOPro aliases, and recorded provider results offline. Per-provider results are recorded as lookups run. Earlier runs may only have a saved source or an unavailable reason.
+
+Use `/artsources check <ID>` to validate which local image would win. Without an ID it lists readable indexes, unreadable sources, and duplicate candidates. Use `/errata preview --yugipedia [ID ...]` to review historical candidates without writing images. For a manually verified exception, use `/errata pin <ID> <Yugipedia filename>`, then run `/errata` with Yugipedia enabled. Use `/errata unpin <ID>` to resume automatic selection. Pins are marked as user selections in `/why`.
 
 Chain commands or deck names with `;`, for example `/sync; /silent /allbase`. Commands run left to right with their own modifiers. A command or deck that the CLI cannot find, a download pause reported by the CLI, or `/exit` stops the remaining chain. Use `\;` for a literal semicolon in a name.
 
@@ -66,7 +70,7 @@ For an existing image, the downloader uses its ETag or Last-Modified header when
 
 ## Download progress
 
-Interactive terminals show a live elapsed timer, with a work counter when the total is known. The live line identifies the current source or step, such as YGOPRODeck full cards or Field Spell crops. Each command reports its total elapsed time, including individual commands in a chain. Regular logs stay visible. Redirected output contains the regular plain-text messages.
+Interactive terminals show a live elapsed timer, with a work counter when the total is known. The live line identifies the current source or step, such as YGOPRODeck full cards or Field Spell crops. Bulk commands also show elapsed time for measured steps, including cache checks, transfer waits, archive unpacking, or Yugipedia requests. Each command reports its total elapsed time, including individual commands in a chain. Regular logs stay visible. Redirected output contains the regular plain-text messages.
 
 Download and sync batches report the number of image entries handled and print a final breakdown with elapsed time. Saved and replaced images received new file contents. Cached images already matched the local manifest. Checked and unchanged images were revalidated without changing the file. The summary separates unavailable images, recently unavailable URLs, Rush Duel entries, duplicate destinations, and other failures. A paused batch reports a partial total.
 

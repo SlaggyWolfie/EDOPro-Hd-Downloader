@@ -41,6 +41,16 @@ def open_manifest():
         CREATE TABLE IF NOT EXISTS art_lookups (
             id INTEGER PRIMARY KEY, version TEXT NOT NULL, record TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS artwork_attempts (
+            path TEXT NOT NULL, provider TEXT NOT NULL, result TEXT NOT NULL, checked_at INTEGER NOT NULL,
+            PRIMARY KEY (path, provider)
+        );
+        CREATE TABLE IF NOT EXISTS historical_verification (
+            path TEXT PRIMARY KEY, digest TEXT NOT NULL, lore_digest TEXT NOT NULL, method TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS historical_pins (
+            id INTEGER PRIMARY KEY, file TEXT NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS overrides (
             passcode INTEGER PRIMARY KEY, variant TEXT NOT NULL, source TEXT NOT NULL
         );
@@ -116,3 +126,8 @@ def mark_unavailable(db, path, card_id, reason, source=None, *, remove=False, ap
         outcome = "Removed local file. Image unavailable."
     link = f" YGOPRODeck: {card_page(identity[1])}" if identity and not reason.startswith(RETIRED_REASON) else ""
     detail(f"{path.as_posix()} - {name} (ID {card_id}) - {reason}. {outcome}{link}")
+
+
+def record_artwork_attempt(db, path, provider, result):
+    db.execute("INSERT OR REPLACE INTO artwork_attempts VALUES (?, ?, ?, ?)",
+               (path.as_posix(), provider, result, int(time())))

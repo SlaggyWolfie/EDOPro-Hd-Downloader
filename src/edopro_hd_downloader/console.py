@@ -1,3 +1,4 @@
+from collections import Counter
 from contextlib import contextmanager, redirect_stdout
 from contextvars import ContextVar
 from itertools import cycle
@@ -13,6 +14,8 @@ class Console:
         self.group = None
         self.activity = None
         self.step = None
+        self.timings = Counter()
+        self.measured_total = 0.0
 
     def write(self, message, *, group=None):
         if group and group != self.group:
@@ -35,7 +38,7 @@ def format_elapsed(seconds):
 
 
 @contextmanager
-def command_console(command=None):
+def command_console(command=None, *, report_timings=False):
     console = Console()
     token = _current.set(console)
     start = monotonic()
@@ -52,6 +55,9 @@ def command_console(command=None):
     finally:
         _current.reset(token)
         if command:
+            if report_timings and console.timings:
+                breakdown = ", ".join(f"{name} {format_elapsed(duration)}" for name, duration in console.timings.most_common())
+                print(f"Time by step: {breakdown}.", flush=True)
             print(f"{command} elapsed time: {format_elapsed(monotonic() - start)}.", flush=True)
 
 
@@ -91,6 +97,22 @@ def detail(message):
 def activity_label(default):
     console = _current.get()
     return (console.activity or default) if console is not None else default
+
+
+@contextmanager
+def measure_step(name):
+    console = _current.get()
+    if console is None:
+        yield
+        return
+    start = monotonic()
+    nested_before = console.measured_total
+    try:
+        yield
+    finally:
+        exclusive = max(0, monotonic() - start - (console.measured_total - nested_before))
+        console.timings[name] += exclusive
+        console.measured_total += exclusive
 
 
 @contextmanager

@@ -23,7 +23,7 @@ from edopro_hd_downloader.constants import ID_CONVERSION, YGOPRODECK_CARDS_URL
 from edopro_hd_downloader.extended_art import download_extended_art
 from edopro_hd_downloader.prerelease_retirement import picture_index
 from edopro_hd_downloader.sync import read_catalogue, update_catalogue
-from edopro_hd_downloader.tracker import RETIRED_REASON, image_path, image_url, mark_unavailable, open_manifest
+from edopro_hd_downloader.tracker import RETIRED_REASON, image_path, image_url, mark_unavailable, open_manifest, record_artwork_attempt
 from edopro_hd_downloader.web_access.downloader import (
     ImageRequest, Outcome, card_request, install_yugipedia_fallback, save_image, transfer_image,
 )
@@ -207,6 +207,10 @@ def find_alternates(requested):
             update_catalogue(db, int(time()))
             aliases = local_aliases()
             cards, unmatched = missing_alternates(db, requested, installed, aliases, historical)
+            with db:
+                for code in unmatched:
+                    record_artwork_attempt(db, image_path(DownloadCard(code, False)), "YGOPRODeck",
+                                           "no exact artwork ID in catalogue or passcode lookup")
             print(f"Found {len(cards)} missing YGOPRODeck image IDs for these card families.")
             return cards, unmatched, aliases
     except (OSError, ValueError, KeyError, IndexError, requests.RequestException) as error:
@@ -237,6 +241,9 @@ def finish_unmatched(unmatched, aliases):
                     continue
                 if isinstance(job, ImageRequest):
                     matcher = alias_artwork_matcher(code, parent) if parent is not None else None
+                    if parent is not None and matcher is None:
+                        with db:
+                            record_artwork_attempt(db, path, "Project Ignis", "missing or inconclusive reference artwork")
                     if parent is None or matcher is not None:
                         if install_yugipedia_fallback(
                             db, card, job, name=name, scan_options={"matches_artwork": matcher}
@@ -273,7 +280,11 @@ def install_missing_archive_aliases(requested, aliases):
             if previous and previous["reason"].startswith(RETIRED_REASON):
                 continue
             scan = archive_scan(code)
-            if scan is None or path.exists() or path.is_symlink():
+            if scan is None:
+                with db:
+                    record_artwork_attempt(db, path, "Local artwork", "no usable image for this alternate ID")
+                continue
+            if path.exists() or path.is_symlink():
                 continue
             source, data = scan
             with db:

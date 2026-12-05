@@ -262,6 +262,19 @@ class CliTest(unittest.TestCase):
                 self.assertEqual(list(finish_transfers(None, pending)), [])
             self.assertEqual(status(), "Checking local image cache")
 
+    def test_nested_steps_do_not_double_count_elapsed_time(self):
+        from edopro_hd_downloader.console import measure_step
+
+        with (
+            redirect_stdout(StringIO()) as output,
+            patch("edopro_hd_downloader.console.monotonic", side_effect=[0, 0, 0, 1, 3, 5, 5]),
+            command_console("/all", report_timings=True),
+        ):
+            with measure_step("local artwork"):
+                with measure_step("unpacking"):
+                    pass
+        self.assertIn("Time by step: local artwork 3.0s, unpacking 2.0s.", output.getvalue())
+
     def test_elapsed_time_uses_minutes_and_hours(self):
         for seconds, expected in (
             (12.4, "12.4s"), (59.99, "1m 00.0s"), (62.4, "1m 02.4s"),

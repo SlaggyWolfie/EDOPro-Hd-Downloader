@@ -25,7 +25,7 @@ def bulk_artwork_lookup(user_input):
     if not words:
         return False
     command, *args = words
-    if command in {"/alt", "/altart", "/altarts", "/prerelease"}:
+    if command in {"/alt", "/altart", "/altarts", "/prerelease", "/errata"}:
         return not any(arg != "--yugipedia" for arg in args)
     if command == "/sync":
         return args[:1] != ["card"]
@@ -37,7 +37,8 @@ def bulk_artwork_lookup(user_input):
 def run_command(db, user_input):
     command = user_input.partition(" ")[0] if user_input.startswith("/") else "deck lookup"
     directory_index.cache_clear()
-    with command_console(command), archive_session(bulk=bulk_artwork_lookup(user_input)):
+    bulk = bulk_artwork_lookup(user_input)
+    with command_console(command, report_timings=bulk), archive_session(bulk=bulk):
         refresh_tbr_ids()
         refresh_anime_or_vg_ids()
         result = handle_input(user_input)

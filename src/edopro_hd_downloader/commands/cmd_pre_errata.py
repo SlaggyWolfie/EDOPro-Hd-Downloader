@@ -20,7 +20,7 @@ from edopro_hd_downloader.console import progress_iter
 from edopro_hd_downloader.card_identity import card_page, install_databases, is_ignored_id
 from edopro_hd_downloader.commands.typing import DownloaderCommand
 from edopro_hd_downloader.commands.utils import get_args
-from edopro_hd_downloader.tracker import image_record, open_manifest
+from edopro_hd_downloader.tracker import image_record, open_manifest, record_artwork_attempt
 from edopro_hd_downloader.web_access.downloader import ImageRequest, UnavailableImage, save_image
 from edopro_hd_downloader.web_access.placeholders import is_card_back
 from edopro_hd_downloader.web_access.request_helper import DownloadPaused, make_request
@@ -161,7 +161,23 @@ def ranked_printings(files, *, goat, dates=None):
     return [file for _, file in sorted(eligible)]
 
 
-def install_printings(db, selections):
+def historical_status(db, path, description):
+    row = db.execute("SELECT * FROM historical_verification WHERE path = ?", (path.as_posix(),)).fetchone()
+    if (row and path.is_file() and row["digest"] == sha256(path.read_bytes()).hexdigest()
+            and row["lore_digest"] == sha256(normalized_lore(description).encode()).hexdigest()):
+        return row["method"]
+    return None
+
+
+def verify_historical(db, path, description, method):
+    with db:
+        db.execute("INSERT OR REPLACE INTO historical_verification VALUES (?, ?, ?, ?)", (
+            path.as_posix(), sha256(path.read_bytes()).hexdigest(),
+            sha256(normalized_lore(description).encode()).hexdigest(), method,
+        ))
+
+
+def install_printings(db, selections, descriptions):
     if not selections:
         return 0, 0, 0
     urls = {}
@@ -193,7 +209,9 @@ def install_printings(db, selections):
                     if not source:
                         raise UnavailableImage(f"No Yugipedia image URL for {file}.")
                     set_code = printing_set(file)
-                    if fetch_scan(db, path, source):
+                    changed = fetch_scan(db, path, source)
+                    verify_historical(db, path, descriptions[path], kind)
+                    if changed:
                         saved += 1
                         print(f"{label} - installed {kind} from set {set_code}. {source}")
                     else:
@@ -240,7 +258,23 @@ def matching_errata_files(wikitext, description):
     return files
 
 
-def match_printings(db, unmatched, rejected_files):
+def preview_printing(db, path, label, description, candidate, *, source_url=None):
+    status = historical_status(db, path, description) or "unverified"
+    previous = image_record(db, path)
+    existing = path.is_file()
+    if not existing:
+        action = "would install"
+    elif previous and (
+        previous["url"] == source_url
+        or candidate == "File:" + unquote(urlsplit(previous["url"]).path.rsplit("/", 1)[-1]).replace("_", " ")
+    ) and previous["digest"] == sha256(path.read_bytes()).hexdigest():
+        action = "would verify existing image"
+    else:
+        action = "would replace"
+    print(f"{label} - {status}. {action.capitalize()} using {candidate}, if available.")
+
+
+def match_printings(db, unmatched, rejected_files, *, preview=False):
     if not unmatched:
         return 0, 0, 0
     titles = {title for _, _, _, title, _, _ in unmatched}
@@ -251,32 +285,69 @@ def match_printings(db, unmatched, rejected_files):
         for path, label, alias, title, goat, desc in unmatched
     ]
     dates = load_set_dates(db) if any(files and not goat for _, _, _, _, goat, files in matches) else {}
+    descriptions = {path: desc for path, _, _, _, _, desc in unmatched}
     for path, label, alias, title, goat, files in matches:
         ranked = ranked_printings(files - {rejected_files.get(path)}, goat=goat, dates=dates)
         if ranked:
             selections.append((path, label, ranked, goat))
+            if preview:
+                preview_printing(db, path, label, descriptions[path], ranked[0])
         else:
+            if not preview:
+                with db:
+                    record_artwork_attempt(db, path, "Yugipedia errata", "no eligible scan matches historical text")
             print(f"{label} - no eligible English scan matches the local historical text. "
                   f"Existing image kept if present. {wiki_page(title)} | {card_page(alias)}")
-    return install_printings(db, selections)
+    if preview:
+        print(f"{len(selections)} possible matches, {len(matches) - len(selections)} for manual review.")
+        return 0, 0, 0
+    return install_printings(db, selections, descriptions)
 
 
 def run_pre_errata(user_input):
-    args = get_args(user_input).split()
-    ids = [value for value in args if value != "--yugipedia"]
+    raw = get_args(user_input)
+    action, _, rest = raw.partition(" ")
+    if action in {"pin", "unpin"}:
+        return change_historical_pin(action, rest)
+    args = raw.split()
+    preview = bool(args and args[0] == "preview")
+    ids = [value for value in (args[1:] if preview else args) if value != "--yugipedia"]
     if any(not code.isascii() or not code.isdecimal() or len(code) > 9 for code in ids):
         print("Use /errata [--yugipedia] [ID ...] with EDOPro pre-errata or GOAT passcodes.")
         return []
     if "--yugipedia" in args:
         with config.allow_yugipedia(True):
-            return download_errata(ids)
+            return download_errata(ids, preview=True) if preview else download_errata(ids)
     if not config.yugipedia_available():
         print("Yugipedia is disabled. Run /errata --yugipedia to enable it for this run.")
         return []
-    return download_errata(ids)
+    return download_errata(ids, preview=True) if preview else download_errata(ids)
 
 
-def download_errata(args):
+def change_historical_pin(action, args):
+    raw_id, _, filename = args.partition(" ")
+    filename = filename.strip().removeprefix("File:").replace("_", " ")
+    if not raw_id.isascii() or not raw_id.isdecimal() or len(raw_id) > 9:
+        print("Use /errata pin <ID> <Yugipedia filename> or /errata unpin <ID>.")
+        return []
+    code = int(raw_id)
+    if code not in read_errata_cards():
+        print(f"ID {code} is absent from the local historical entries.")
+        return []
+    if action == "pin" and not re.fullmatch(r"[^/\\|:]+\.(?:jpe?g|png|webp)", filename, re.IGNORECASE):
+        print("Supply the exact Yugipedia image filename.")
+        return []
+    with closing(open_manifest()) as db, db:
+        if action == "pin":
+            db.execute("INSERT OR REPLACE INTO historical_pins VALUES (?, ?)", (code, "File:" + filename))
+        else:
+            db.execute("DELETE FROM historical_pins WHERE id = ?", (code,))
+        db.execute("DELETE FROM historical_verification WHERE path = ?", (f"pics/{code}.jpg",))
+    print(f"Historical artwork pin {'saved' if action == 'pin' else 'removed'} for {code}.")
+    return []
+
+
+def download_errata(args, *, preview=False):
     cards = read_errata_cards(include_text=True)
     requested = {int(code) for code in args} if args else cards.keys()
     for code in sorted(requested - cards.keys()):
@@ -309,7 +380,29 @@ def download_errata(args):
                 alias, name, description = next(iter(entries))
                 path = Path("pics") / f"{code}.jpg"
                 label = f"{path.as_posix()} - {name} (ID {code})"
+                pinned = db.execute("SELECT file FROM historical_pins WHERE id = ?", (code,)).fetchone()
+                if pinned:
+                    file = pinned["file"]
+                    if preview:
+                        preview_printing(db, path, label, description, file)
+                        continue
+                    try:
+                        source = resolve_file_info(db, {file}).get(file, (None,))[0]
+                        if not source:
+                            raise UnavailableImage(f"No Yugipedia image URL for {file}.")
+                        changed = fetch_scan(db, path, source)
+                        verify_historical(db, path, description, "user-pinned printing")
+                        saved += changed
+                        current += not changed
+                        print(f"{label} - user-pinned printing {'installed' if changed else 'already present'}. {source}")
+                    except (DownloadPaused, OSError, ValueError, KeyError, requests.RequestException) as error:
+                        failed += 1
+                        print(f"{label} - pinned scan unavailable. {error}")
+                    continue
                 verified = VERIFIED_IMAGES.get((code, alias))
+                if verified and preview:
+                    preview_printing(db, path, label, description, verified[0], source_url=verified[0])
+                    continue
                 if verified is None:
                     unverified += 1
                     title = "Card Errata:" + name.rsplit(" (", 1)[0]
@@ -317,7 +410,9 @@ def download_errata(args):
                     continue
                 try:
                     source, digest = verified
-                    if fetch_scan(db, path, source, digest):
+                    changed = fetch_scan(db, path, source, digest)
+                    verify_historical(db, path, description, "checksum-reviewed printing")
+                    if changed:
                         saved += 1
                         set_code = printing_set(urlsplit(source).path)
                         print(f"{label} - installed verified Yugipedia scan from set {set_code}. {source}")
@@ -339,11 +434,13 @@ def download_errata(args):
                 except (OSError, ValueError, requests.RequestException) as error:
                     failed += 1
                     print(f"{label} - {error}")
-            ranked_saved, ranked_current, ranked_failed = match_printings(db, unmatched, rejected_files)
+            ranked_saved, ranked_current, ranked_failed = match_printings(db, unmatched, rejected_files, preview=preview)
             saved += ranked_saved
             current += ranked_current
             failed += ranked_failed
             unverified -= ranked_saved + ranked_current + ranked_failed
+    if preview:
+        return []
     print(f"Errata artwork: {saved} installed, {current} already present, "
           f"{unverified} unverified, {failed} failed.")
     return []
