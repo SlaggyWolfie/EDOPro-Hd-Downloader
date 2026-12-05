@@ -366,7 +366,7 @@ class CliTest(unittest.TestCase):
                 )
                 settings = tomllib.loads(path.read_text())
                 self.assertEqual(settings, {"working_directory": "keep", "artwork_sources": [], "yugipedia_enabled": True})
-                self.assertIn(f"1. {source}", output)
+                self.assertIn(f"1. {source.resolve()}", output)
                 self.assertIn("Yugipedia artwork requests are disabled.", output)
                 self.assertIn("Yugipedia artwork requests are enabled.", output)
 
