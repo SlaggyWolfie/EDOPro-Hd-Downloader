@@ -223,6 +223,7 @@ class ImagePolicyTest(unittest.TestCase):
                 self.assertEqual(refresh.headers, {"If-None-Match": "etag"})
 
             path.write_bytes(self.placeholder)
+            self.assertIs(prepare_image(db, path, source, 77), Outcome.RECENTLY_UNAVAILABLE)
             job = prepare_image(db, path, source, 77, force=True)
             self.assertIsNone(job.digest)
             self.assertEqual(job.headers, {})
