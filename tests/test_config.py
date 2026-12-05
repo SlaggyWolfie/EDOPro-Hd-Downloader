@@ -23,6 +23,7 @@ class ConfigTest(unittest.TestCase):
         self.addCleanup(os.chdir, Path.cwd())
         self.enterContext(patch("edopro_hd_downloader.config.STATE_DIRECTORY", Path(".")))
         self.enterContext(patch("edopro_hd_downloader.config.YUGIPEDIA_ENABLED", False))
+        self.enterContext(patch("edopro_hd_downloader.config.LOGGING_ENABLED", True))
         self.root = Path(temporary.name).resolve()
         self.program = self.root / "launcher" / "edopro-hd-downloader.exe"
         self.program.parent.mkdir()
@@ -72,6 +73,16 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual(get_deck(str(relative)), expected)
         self.assertEqual(get_deck(str(relative.resolve())), expected)
         self.assertIsNone(get_deck(str(relative.with_name("Missing.ydk"))))
+
+    def test_logging_defaults_to_enabled_and_accepts_explicit_false(self):
+        from edopro_hd_downloader import config
+
+        self.config.write_text('working_directory = "state"\n', encoding="utf-8")
+        configure_working_directory(self.program)
+        self.assertTrue(config.LOGGING_ENABLED)
+        self.config.write_text('working_directory = "state"\nlogging_enabled = false\n', encoding="utf-8")
+        configure_working_directory(self.program)
+        self.assertFalse(config.LOGGING_ENABLED)
 
     def test_existing_config_preserves_relative_or_absolute_state_path(self):
         for value, expected in (

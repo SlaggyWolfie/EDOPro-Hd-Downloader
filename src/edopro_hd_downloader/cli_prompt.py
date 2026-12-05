@@ -3,6 +3,11 @@ import sys
 
 from prompt_toolkit import PromptSession
 from prompt_toolkit.completion import Completer, Completion
+from prompt_toolkit.output import create_output
+
+from edopro_hd_downloader import config
+from edopro_hd_downloader.commands.cmd_config import BOOLEAN_ACTIONS
+from edopro_hd_downloader.session_log import log_input, logging_active, terminal_stream
 
 from edopro_hd_downloader.command_handler import CommandHandler
 from edopro_hd_downloader.commands.cmd_help import ALIASES
@@ -51,6 +56,8 @@ class CommandCompleter(Completer):
             choices = sorted(names)
         elif command in {"alt", "errata"} and "--yugipedia" not in words:
             choices = ("--yugipedia", "--preview", "pin", "unpin") if command == "errata" and len(words) == 1 else ("--yugipedia",)
+        elif command == "config":
+            choices = config.BOOLEAN_SETTINGS if len(words) == 1 else BOOLEAN_ACTIONS if len(words) == 2 else ()
         elif len(words) == 1:
             choices = SUBCOMMANDS.get(command, ())
         else:
@@ -64,6 +71,20 @@ class CommandCompleter(Completer):
 
 
 def input_reader():
-    if sys.stdin.isatty() and sys.stdout.isatty():
-        return PromptSession(completer=CommandCompleter(), complete_while_typing=False).prompt
-    return input
+    terminal = terminal_stream(sys.stdout)
+    if sys.stdin.isatty() and terminal.isatty():
+        reader = PromptSession(completer=CommandCompleter(), complete_while_typing=False,
+                               output=create_output(stdout=terminal)).prompt
+    elif logging_active():
+        def reader(prompt):
+            print(prompt, end="", file=terminal, flush=True)
+            return input()
+    else:
+        return input
+
+    def read(prompt):
+        entered = reader(prompt)
+        log_input(prompt + entered)
+        return entered
+
+    return read

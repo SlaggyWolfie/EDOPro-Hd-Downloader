@@ -8,6 +8,9 @@ from threading import Event, Lock, Thread
 from time import monotonic
 
 
+from edopro_hd_downloader.session_log import terminal_stream
+
+
 class Console:
     def __init__(self):
         self.silent = False
@@ -137,6 +140,7 @@ def live_step(default):
 class StatusLine:
     def __init__(self, stream, status):
         self.stream = stream
+        self.terminal = terminal_stream(stream)
         self.status = status
         self.lock = Lock()
         self.width = 0
@@ -150,7 +154,7 @@ class StatusLine:
 
     def clear(self):
         if self.width:
-            self.stream.write("\r" + " " * self.width + "\r")
+            self.terminal.write("\r" + " " * self.width + "\r")
             self.width = 0
 
     def write(self, text):
@@ -177,7 +181,7 @@ class StatusLine:
                 suffix = separator + elapsed
                 budget = limit - len(suffix) - 2
                 line = f"{frame} {label[:budget]}{suffix}" if budget > 0 else suffix.strip()[:limit]
-                self.stream.write("\r" + line.ljust(min(self.width, limit)))
+                self.terminal.write("\r" + line.ljust(min(self.width, limit)))
                 self.stream.flush()
                 self.width = len(line)
 

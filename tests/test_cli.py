@@ -101,6 +101,39 @@ class CliTest(unittest.TestCase):
             "purge preview", "errata preview --yugipedia  77",
         ])
 
+    def test_session_log_keeps_text_and_excludes_live_terminal_frames(self):
+        from contextlib import redirect_stderr
+        from datetime import datetime
+        import sys
+
+        from edopro_hd_downloader import config
+        from edopro_hd_downloader.session_log import log_input, session_log, terminal_stream
+
+        with TemporaryDirectory() as directory:
+            state = Path(directory)
+            with (
+                patch.object(config, "STATE_DIRECTORY", state),
+                patch.object(config, "LOGGING_ENABLED", False),
+                session_log(datetime(2026, 12, 6, 10)),
+            ):
+                self.assertFalse((state / "logs").exists())
+            with (
+                patch.object(config, "STATE_DIRECTORY", state),
+                patch.object(config, "LOGGING_ENABLED", True),
+                redirect_stdout(StringIO()) as terminal,
+                redirect_stderr(StringIO()),
+                session_log(datetime(2026, 12, 6, 10)),
+            ):
+                log_input("Enter command: help")
+                print("summary")
+                print("diagnostic", file=sys.stderr)
+                terminal_stream(sys.stdout).write("\rspinner")
+            path, = (state / "logs").glob("edopro-hd-downloader-log-*.txt")
+            transcript = path.read_text(encoding="utf-8")
+            self.assertIn("Enter command: help\nsummary\ndiagnostic", transcript)
+            self.assertNotIn("spinner", transcript)
+            self.assertIn("spinner", terminal.getvalue())
+
     def test_json_results_report_failures_and_keep_stdout_machine_readable(self):
         from contextlib import redirect_stderr
         from edopro_hd_downloader.main import run

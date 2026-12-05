@@ -13,6 +13,12 @@ Both values are relative to the config file. With the default settings, a copy o
 
 Set `edopro_directory` if the launcher is stored elsewhere. You can use a relative path or an absolute path like `"C:/ProjectIgnis"`. Use forward slashes in Windows TOML paths. Restart to apply the change. Configs from 3.2.3 that omit `edopro_directory` use `"."`. Pictures previously downloaded to a nested data folder stay where they are. Run one downloader instance per EDOPro installation.
 
+## Session logs
+
+Each session writes a UTF-8 transcript of entered commands and normal console output to `logs/edopro-hd-downloader-log-YYYY-MM-DD_HH-MM-SS-ffffff.txt` under `working_directory`, alongside the downloader database. The timestamp is the local session start time. The name follows the executable if you rename it. Live spinner redraws stay on screen. The text log keeps ordinary progress messages, errors, and summaries.
+
+Logging defaults to on, including when an older config omits the setting. Set `logging_enabled = false` in the TOML file or run `config logging_enabled disable`. Changes apply on the next launch. Run `config` to list Boolean settings or `config <setting> [status|enable|disable|toggle]` to manage one.
+
 ## Commands
 
 Press Tab in an interactive terminal to complete commands and supported arguments, such as `help pre` or `alt --yu`. Completion works after a semicolon and inside `force` or `silent`. Hidden aliases are still accepted when typed.

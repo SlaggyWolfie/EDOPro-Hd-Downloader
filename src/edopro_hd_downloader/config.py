@@ -18,10 +18,17 @@ edopro_directory = "."
 artwork_sources = []
 # Default for Yugipedia artwork requests. alt --yugipedia overrides this.
 yugipedia_enabled = false
+# Write a text transcript to the logs folder inside working_directory.
+logging_enabled = true
 """
 STATE_DIRECTORY = Path(".")
 ARTWORK_SOURCES = ()
 YUGIPEDIA_ENABLED = False
+LOGGING_ENABLED = True
+BOOLEAN_SETTINGS = {
+    "yugipedia_enabled": ("YUGIPEDIA_ENABLED", False, "Yugipedia artwork requests"),
+    "logging_enabled": ("LOGGING_ENABLED", True, "Session logging"),
+}
 CONFIG_PATH = None
 _yugipedia_allowed = ContextVar("yugipedia_allowed", default=None)
 
@@ -38,7 +45,7 @@ def configured_path(settings, config_path, key, default=None):
 
 
 def configure_working_directory(program_path=None):
-    global STATE_DIRECTORY, ARTWORK_SOURCES, YUGIPEDIA_ENABLED, CONFIG_PATH
+    global STATE_DIRECTORY, ARTWORK_SOURCES, CONFIG_PATH
     if program_path is None:
         if getattr(sys, "frozen", False):
             program_path = Path(sys.executable)
@@ -70,15 +77,18 @@ def configure_working_directory(program_path=None):
     if not isinstance(sources, list):
         raise ValueError(f"Set artwork_sources to a list of paths in {config_path}.")
     artwork_sources = tuple(configured_path({"source": source}, config_path, "source") for source in sources)
-    yugipedia_enabled = settings.get("yugipedia_enabled", False)
-    if type(yugipedia_enabled) is not bool:
-        raise ValueError(f"Set yugipedia_enabled to true or false in {config_path}.")
+    boolean_values = {}
+    for key, (attribute, default, _) in BOOLEAN_SETTINGS.items():
+        value = settings.get(key, default)
+        if type(value) is not bool:
+            raise ValueError(f"Set {key} to true or false in {config_path}.")
+        boolean_values[attribute] = value
     state_directory.mkdir(parents=True, exist_ok=True)
     os.chdir(edopro_directory)
     CONFIG_PATH = config_path
     STATE_DIRECTORY = state_directory
     ARTWORK_SOURCES = artwork_sources
-    YUGIPEDIA_ENABLED = yugipedia_enabled
+    globals().update(boolean_values)
     return edopro_directory
 
 
@@ -94,6 +104,16 @@ def allow_yugipedia(allowed):
         yield
     finally:
         _yugipedia_allowed.reset(token)
+
+
+def update_boolean_setting(key, action):
+    attribute, _, label = BOOLEAN_SETTINGS[key]
+    enabled = globals()[attribute]
+    if action != "status":
+        enabled = not enabled if action == "toggle" else action == "enable"
+        write_setting(key, enabled)
+        globals()[attribute] = enabled
+    return label, enabled
 
 
 def write_setting(key, value):

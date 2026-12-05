@@ -1,4 +1,5 @@
 from contextlib import closing, nullcontext
+from datetime import datetime
 import sys
 from traceback import print_exc
 
@@ -17,6 +18,7 @@ from edopro_hd_downloader.input_handler import handle_input
 from edopro_hd_downloader.preview import NATIVE_PREVIEWS, PLANNED_PREVIEWS, preview_input, report_plan
 from edopro_hd_downloader.prerelease import resolve_prerelease_batch
 from edopro_hd_downloader.run_results import json_results
+from edopro_hd_downloader.session_log import log_input, session_log
 from edopro_hd_downloader.tracker import image_path, open_manifest
 from edopro_hd_downloader.web_access.downloader import Outcome, download_batch
 from edopro_hd_downloader.web_access.request_helper import DownloadPaused
@@ -94,6 +96,8 @@ def argument_commands(argv):
 
 def run_commands(db, commands, *, unattended=False):
     for command in commands:
+        if unattended:
+            log_input(INPUT_STRING + command)
         try:
             if not run_command(db, command, fail_on_download_error=unattended):
                 return False
@@ -145,11 +149,13 @@ def run():
 
 
 def run_configured(argv):
+    started = datetime.now().astimezone()
     try:
         directory = configure_working_directory()
     except (OSError, ValueError) as error:
         print(f"Could not configure the working directory: {error}", file=sys.stderr)
         raise SystemExit(1) from error
-    print(f"EDOPro directory: {directory}")
-    print(f"Downloader data: {state_path('.')}")
-    main(argv)
+    with session_log(started):
+        print(f"EDOPro directory: {directory}")
+        print(f"Downloader data: {state_path('.')}")
+        main(argv)
