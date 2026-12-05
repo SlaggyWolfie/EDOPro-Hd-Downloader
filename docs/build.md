@@ -35,7 +35,7 @@ Keep the resulting `dist/edopro-hd-downloader` in a writable folder. Its config 
 ## Choose how to run or share it
 
 - **For your own use**, install the project from a trusted checkout with `python -m pip install -e .` in a local virtual environment, then use `python -m edopro_hd_downloader`. This runs the source you can inspect and avoids a separate packaging step. Run it as a regular user.
-- **For people without Python**, share a build from the same tagged commit for their OS and architecture. Smoke-test `/help` and `/exit` using a copy of the executable in a disposable directory. Ship the executable, the MIT license and applicable dependency notices, and a link to the tagged source. Publish SHA-256 checksums alongside the artifacts and sign builds if you have a signing identity. Checksums help recipients verify the file against the published build.
+- **For people without Python**, share a build from the same tagged commit for their OS and architecture. Smoke-test `help` and `exit` using a copy of the executable in a disposable directory. Ship the executable, the MIT license and applicable dependency notices, and a link to the tagged source. Publish SHA-256 checksums alongside the artifacts and sign builds if you have a signing identity. Checksums help recipients verify the file against the published build.
 - Keep your `deck`, `pics`, `art_variants.json`, `hd_downloader.sqlite3`, and your generated TOML config out of distribution archives. Recipients can download their own images and keep their local settings.
 
 ## Artwork icon

@@ -33,17 +33,17 @@ class DownloaderCommand(NamedTuple):
     """The name of the command, should be unique"""
 
     help_text: str
-    """Text the command shows on `/help`"""
+    """Text the command shows on `help`"""
 
     action: CommandAction
     """Function that defines command execution"""
 
     shown_name: Optional[str] = None
-    """Name that will be shown on `/help`. If it's `None` then shows `name`"""
+    """Name that will be shown on `help`. If it's `None` then shows `name`"""
 
     def match_string(self) -> str:
-        """Returns `/command.name`"""
-        return f"/{self.name}"
+        """Returns the command name"""
+        return self.name
 
     def get_shown_name(self) -> str:
         """Returns `command.shown_name` if it's not None. Otherwise returns

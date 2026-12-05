@@ -6,6 +6,8 @@ from edopro_hd_downloader.archive_art import archive_session, directory_index
 from edopro_hd_downloader.card_identity import refresh_anime_or_vg_ids, refresh_tbr_ids
 from edopro_hd_downloader.cli_prompt import command_chain, input_reader
 from edopro_hd_downloader.commands.setup import setup_commands, setup_folders
+from edopro_hd_downloader.command_handler import CommandHandler
+from edopro_hd_downloader.commands.utils import get_first_word
 from edopro_hd_downloader.commands.typing import download_stages
 from edopro_hd_downloader.config import configure_working_directory, state_path
 from edopro_hd_downloader.console import command_console, detail
@@ -19,23 +21,29 @@ from edopro_hd_downloader.web_access.request_helper import DownloadPaused
 
 
 def bulk_artwork_lookup(user_input):
-    words = user_input.split()
-    while words and words[0] in {"/force", "/silent"}:
+    words = user_input.casefold().split()
+    while words and words[0] in {"force", "silent"}:
         words.pop(0)
     if not words:
         return False
     command, *args = words
-    if command in {"/alt", "/altart", "/altarts", "/prerelease", "/errata"}:
+    if command in {"alt", "altart", "altarts", "prerelease", "errata"}:
         return not any(arg != "--yugipedia" for arg in args)
-    if command == "/sync":
+    if command == "sync":
         return args[:1] != ["card"]
-    return not command.startswith("/") or command in {
-        "/all", "/allbase", "/allcards", "/allfields", "/allnoprerelease", "/alltokens",
+    return command in {
+        "deck",
+        "all", "allbase", "allcards", "allfields", "allnoprerelease", "alltokens",
     }
 
 
 def run_command(db, user_input):
-    command = user_input.partition(" ")[0] if user_input.startswith("/") else "deck lookup"
+    command = get_first_word(user_input)
+    if not command:
+        return True
+    if CommandHandler.find_command(user_input) is None:
+        print(f"Unknown command {command}. Type help to list commands.")
+        return False
     directory_index.cache_clear()
     bulk = bulk_artwork_lookup(user_input)
     with command_console(command, report_timings=bulk), archive_session(bulk=bulk):
@@ -43,7 +51,6 @@ def run_command(db, user_input):
         refresh_anime_or_vg_ids()
         result = handle_input(user_input)
         if result is None:
-            print("Deck or command not found.")
             return False
         for cards in download_stages(result):
             cards, sources = resolve_prerelease_batch(db, cards)

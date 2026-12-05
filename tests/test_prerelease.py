@@ -93,7 +93,7 @@ class PrereleaseTest(unittest.TestCase):
         self.assertEqual(source_for(DownloadCard(BETA + 2, False)), source(14))
         for offset in (3, 4, 5):
             self.assertIsNone(source_for(DownloadCard(BETA + offset, False)))
-        self.assertEqual(download_prerelease(f"/prerelease {BETA + 1}"), [
+        self.assertEqual(download_prerelease(f"prerelease {BETA + 1}"), [
             DownloadCard(BETA + 1, False), DownloadCard(BETA + 1, True),
         ])
 

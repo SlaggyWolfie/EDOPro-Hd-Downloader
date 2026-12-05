@@ -7,35 +7,31 @@ from edopro_hd_downloader.input_handler import handle_input
 
 DOWNLOAD_COMMANDS = {
     "all", "allbase", "allcards", "allfields", "allnoprerelease", "alltokens",
-    "altarts", "alt", "altart", "prerelease", "sync",
+    "altarts", "alt", "altart", "prerelease", "sync", "deck",
 }
 
 
 def silent(user_input):
     target = get_args(user_input)
     command = target
-    while get_first_word(command) in ("/force", "/silent"):
+    while get_first_word(command).casefold() in ("force", "silent"):
         command = get_args(command)
-    if not command or (
-        command.startswith("/") and (
-            (action := CommandHandler.find_command(command)) is None
-            or action.name not in DOWNLOAD_COMMANDS
-        )
-    ):
-        print("Use /silent <deck or download command> (example: /silent /all).")
+    action = CommandHandler.find_command(command)
+    if action is None or action.name not in DOWNLOAD_COMMANDS:
+        print("Use silent <download command> (example: silent all).")
         return []
     enable_silent()
-    if get_first_word(command) not in ("/all", "/allnoprerelease"):
+    if get_first_word(command).casefold() not in ("all", "allnoprerelease"):
         activity({
-            "/alt": "Looking for missing alternate artwork...",
-            "/altart": "Looking for missing alternate artwork...",
-            "/altarts": "Looking for missing alternate artwork...",
-            "/prerelease": "Processing prerelease artwork...",
-            "/sync": "Checking for artwork updates...",
-        }.get(get_first_word(command), "Downloading artwork..."))
+            "alt": "Looking for missing alternate artwork...",
+            "altart": "Looking for missing alternate artwork...",
+            "altarts": "Looking for missing alternate artwork...",
+            "prerelease": "Processing prerelease artwork...",
+            "sync": "Checking for artwork updates...",
+        }.get(get_first_word(command).casefold(), "Downloading artwork..."))
     return handle_input(target)
 
 
 COMMAND_SILENT = DownloaderCommand(
-    "silent", "shows compact progress for a deck or download command", silent, "silent <input>",
+    "silent", "shows compact progress for a download command", silent, "silent <input>",
 )

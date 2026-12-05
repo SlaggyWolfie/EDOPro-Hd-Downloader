@@ -45,7 +45,7 @@ def clean_crops(_):
     if skipped:
         print(f"Skipped {skipped} unreadable or invalid crop files.")
     if html_files:
-        print("Run /auditpics to remove recognized card backs and HTML files saved as images.")
+        print("Run auditpics to remove recognized card backs and HTML files saved as images.")
     return []
 
 

@@ -371,7 +371,7 @@ def run_altarts(user_input):
     use_yugipedia = "--yugipedia" in args
     ids = [value for value in args if value != "--yugipedia"]
     if any(not is_passcode(value) for value in ids):
-        print("Use /alt [--yugipedia] [ID ...].")
+        print("Use alt [--yugipedia] [ID ...].")
         return
     requested = {int(value) for value in ids} if ids else None
     with config.allow_yugipedia(use_yugipedia):

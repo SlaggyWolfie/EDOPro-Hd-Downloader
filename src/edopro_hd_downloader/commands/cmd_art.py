@@ -92,7 +92,7 @@ def run_art(user_input):
             elif len(args) == 2 and args[0] == "reset":
                 reset_variant(db, args[1])
             else:
-                print("Use /art list, /art use <set-code> <region>, or /art reset <passcode>.")
+                print("Use art list, art use <set-code> <region>, or art reset <passcode>.")
     except (OSError, KeyError, TypeError, ValueError, requests.RequestException) as error:
         print(f"Artwork command failed: {error}")
     return []

@@ -17,7 +17,7 @@ class CheckUpdateTest(unittest.TestCase):
             patch.object(cmd_checkupdate.requests, "get", return_value=response),
             redirect_stdout(StringIO()) as output,
         ):
-            self.assertEqual(cmd_checkupdate.check_update("/checkupdate"), [])
+            self.assertEqual(cmd_checkupdate.check_update("checkupdate"), [])
         return output.getvalue()
 
     def test_update_compares_version_numbers(self):
@@ -37,5 +37,5 @@ class CheckUpdateTest(unittest.TestCase):
             patch.object(cmd_checkupdate.requests, "get", side_effect=requests.Timeout("request timed out")),
             redirect_stdout(StringIO()) as output,
         ):
-            self.assertEqual(cmd_checkupdate.check_update("/checkupdate"), [])
+            self.assertEqual(cmd_checkupdate.check_update("checkupdate"), [])
         self.assertIn("Could not check for updates.", output.getvalue())

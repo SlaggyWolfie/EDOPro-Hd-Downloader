@@ -11,7 +11,7 @@ from edopro_hd_downloader.commands.typing import DownloaderCommand
 
 
 ARTWORK_SOURCE_HELP = (
-    "Use /artsources check [ID], /artsources list, /artsources add <path>, or /artsources remove <number or path>.\n"
+    "Use artsources check [ID], artsources list, artsources add <path>, or artsources remove <number or path>.\n"
     "Folders are searched recursively for images and archives.\n"
     "One possible source for Japanese artwork is Duelists Unite's Japanese Card Pics thread.\n"
     "Download the archive separately, then add its local path.\n"
@@ -21,7 +21,7 @@ ARTWORK_SOURCE_HELP = (
 
 def check_sources(sources, value):
     if value and (not value.isascii() or not value.isdecimal() or len(value) > 9):
-        print("Use /artsources check [ID].")
+        print("Use artsources check [ID].")
         return []
     if not sources:
         print("No local artwork sources configured.")
@@ -69,7 +69,7 @@ def check_sources(sources, value):
         for (code, field), paths in duplicates[:10]:
             print(f"  {code}{' crop' if field else ''}: {len(paths)} candidates; first indexed: {paths[0]}")
         if duplicates:
-            print("Use /artsources check <ID> to validate the winning image for a specific ID.")
+            print("Use artsources check <ID> to validate the winning image for a specific ID.")
     return []
 
 
@@ -98,7 +98,7 @@ def artwork_sources(user_input):
         if action == "remove" and value.isascii() and value.isdecimal():
             index = int(value) - 1
             if not 0 <= index < len(sources):
-                raise ValueError("Choose a source number from /artsources list.")
+                raise ValueError("Choose a source number from artsources list.")
             source = sources[index]
         else:
             source = config.configured_path({"source": value}, config.CONFIG_PATH, "source")

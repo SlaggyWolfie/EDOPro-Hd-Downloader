@@ -72,11 +72,11 @@ class PurgeTest(unittest.TestCase):
             )) as request,
             redirect_stdout(StringIO()) as log,
         ):
-            purge("/purge")
+            purge("purge")
             self.assertTrue(ordinary_stock.is_file())
             self.assertNotIn("other stock EDOPro image files", log.getvalue())
             self.assertFalse(any(call.args[0].endswith("/99.jpg") for call in request.call_args_list))
-            purge("/purgeheavy preview", heavy=True)
+            purge("purgeheavy preview", heavy=True)
             self.assertIn("EDOPro source, replacement pics/11.jpg", log.getvalue())
             self.assertIn("custom or unverified source. Skipped.", log.getvalue())
             self.assertIn("YGOPRODeck source, replacement pics/13.jpg", log.getvalue())
@@ -86,7 +86,7 @@ class PurgeTest(unittest.TestCase):
             self.assertIn("Caching stock EDOPro hashes", log.getvalue())
             self.assertIn("Checking artwork sources", log.getvalue())
             self.assertTrue(ordinary_stock.is_file())
-            purge("/purgeheavy", heavy=True)
+            purge("purgeheavy", heavy=True)
             custom_url = f"https://pics.projectignis.org:2096/pics/{custom}.jpg"
             self.assertEqual(sum(call.args[0] == custom_url for call in request.call_args_list), 1)
         self.assertFalse(Path(f"pics/{stock}.jpg").exists())
@@ -137,10 +137,10 @@ class PurgeTest(unittest.TestCase):
             patch("edopro_hd_downloader.commands.cmd_purge.find_card_scan", return_value=None),
             redirect_stdout(StringIO()) as log,
         ):
-            purge("/purge preview")
+            purge("purge preview")
             self.assertIn("Would remove 1 obsolete prerelease image files.", log.getvalue())
             self.assertTrue(Path(f"pics/{first}.jpg").is_file())
-            purge("/purge")
+            purge("purge")
         self.assertFalse(Path(f"pics/{first}.jpg").exists())
         self.assertTrue(Path("pics/11.jpg").is_file())
         self.assertTrue(Path(f"pics/field/{first}.jpg").is_file())

@@ -9,7 +9,7 @@ from edopro_hd_downloader.tracker import clear_manifest, open_manifest
 
 def clear(user_input):
     if get_args(user_input):
-        print("Use /clear to reset downloader data and keep image files.")
+        print("Use clear to reset downloader data and keep image files.")
         return []
     try:
         with closing(open_manifest()) as db:

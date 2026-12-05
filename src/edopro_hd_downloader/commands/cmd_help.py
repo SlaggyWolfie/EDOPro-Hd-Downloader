@@ -8,17 +8,17 @@ ALIASES = {"altart": "alt", "altarts": "alt", "man": "help", "manual": "help"}
 
 
 DETAILS = {
-    "all": "Initializes or refreshes the sync catalogue, then downloads full cards, Field Spell crops, and local prerelease artwork. Run /alt separately.",
-    "allcards": "Downloads full-card images, including artwork IDs listed by YGOPRODeck. For crops, run /allfields. For local prerelease IDs, run /prerelease.",
-    "allnoprerelease": "Runs the catalogue and bulk image stages of /all. For prerelease artwork, run /prerelease separately.",
+    "all": "Initializes or refreshes the sync catalogue, then downloads full cards, Field Spell crops, and local prerelease artwork. Run alt separately.",
+    "allcards": "Downloads full-card images, including artwork IDs listed by YGOPRODeck. For crops, run allfields. For local prerelease IDs, run prerelease.",
+    "allnoprerelease": "Runs the catalogue and bulk image stages of all. For prerelease artwork, run prerelease separately.",
     "allbase": "Downloads full-card images and Field Spell crops directly from the bulk catalogue.",
-    "art": "Usage: /art list, /art use <set code> <region>, or /art reset <ID>.",
-    "sync": "Usage: /sync, /sync now, /sync card <ID>, or /sync set <name or code>.",
-    "purge": "Use /purge preview to list obsolete files before deleting them.",
-    "purgeheavy": "Use /purgeheavy preview to list obsolete and stock EDOPro images before deleting them.",
+    "art": "Usage: art list, art use <set code> <region>, or art reset <ID>.",
+    "sync": "Usage: sync, sync now, sync card <ID>, or sync set <name or code>.",
+    "purge": "Use purge preview to list obsolete files before deleting them.",
+    "purgeheavy": "Use purgeheavy preview to list obsolete and stock EDOPro images before deleting them.",
     "artsources": ARTWORK_SOURCE_HELP,
-    "errata": "Use /errata preview [--yugipedia] [ID ...] to review candidates, /errata pin <ID> <Yugipedia filename> to select a printing, or /errata unpin <ID> to restore automatic selection.",
-    "yugipedia": "Use /yugipedia <ID> [more IDs] for links. Use /yugipedia enable, disable, toggle, or status for artwork access.",
+    "errata": "Use errata preview [--yugipedia] [ID ...] to review candidates, errata pin <ID> <Yugipedia filename> to select a printing, or errata unpin <ID> to restore automatic selection.",
+    "yugipedia": "Use yugipedia <ID> [more IDs] for links. Use yugipedia enable, disable, toggle, or status for artwork access.",
     "clear": "Clears the downloader database, including sync history and artwork selections. Files in pics stay in place.",
 }
 
@@ -26,41 +26,42 @@ DETAILS = {
 def show_help(user_input: str) -> CommandReturn:
     args = get_args(user_input)
     if args:
-        name = get_first_word(args).removeprefix("/").casefold()
-        command = CommandHandler.find_command("/" + ALIASES.get(name, name))
+        name = get_first_word(args).casefold()
+        command = CommandHandler.find_command(ALIASES.get(name, name))
         if command is None:
-            print(f"Unknown command /{name}. Use /help to list commands.")
+            print(f"Unknown command {name}. Use help to list commands.")
             return []
-        print(f"/{command.get_shown_name()} - {command.help_text}")
+        print(f"{command.get_shown_name()} - {command.help_text}")
         if detail := DETAILS.get(command.name):
             print(detail)
         return []
 
-    print("Enter a deck name without .ydk to download that deck's card images.")
-    print("For a first-time bulk setup, run /all. Later, run /sync to check for changes.\n")
+    print("Use deck <name> to download the images for an EDOPro deck.")
+    print("For a first-time bulk setup, run all. Later, run sync to check for changes.\n")
     commands = sorted((cmd for cmd in CommandHandler.commands.values() if cmd.name not in ALIASES),
                       key=lambda cmd: cmd.name)
     width = max(len(cmd.get_shown_name()) for cmd in commands)
     for command in commands:
-        print(f"/{command.get_shown_name().ljust(width)} - {command.help_text}")
+        print(f"{command.get_shown_name().ljust(width)} - {command.help_text}")
 
     print("""
 Examples
-  /help /sync                     show help for a command
-  /sync; /errata                  run commands in sequence
-  /silent /all                    show compact progress for bulk setup
-  /alt 1861629                 find missing Decode Talker artwork
-  /sync card 1861629                revalidate Decode Talker images
-  /sync set BLGG-EN137              revalidate images for a printing
-  /art list                         list configurable printing overrides
-  /art use BLGG-EN137 TCG-EN         install a matching verified JPEG from art_variants.json
-  /art reset 12381100               restore the default image for that passcode
+  deck "My Deck"                  download images for a deck
+  help sync                     show help for a command
+  sync; errata                  run commands in sequence
+  silent all                    show compact progress for bulk setup
+  alt 1861629                 find missing Decode Talker artwork
+  sync card 1861629                revalidate Decode Talker images
+  sync set BLGG-EN137              revalidate images for a printing
+  art list                         list configurable printing overrides
+  art use BLGG-EN137 TCG-EN         install a matching verified JPEG from art_variants.json
+  art reset 12381100               restore the default image for that passcode
 """.rstrip())
     return []
 
 
 COMMAND_HELP = DownloaderCommand("help", "show all commands or help for one command", show_help, "help [command]")
 HELP_ALIASES = tuple(
-    COMMAND_HELP._replace(name=name, help_text="same as /help", shown_name=f"{name} [command]")
+    COMMAND_HELP._replace(name=name, help_text="same as help", shown_name=f"{name} [command]")
     for name in ("man", "manual")
 )

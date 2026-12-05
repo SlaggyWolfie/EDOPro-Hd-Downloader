@@ -313,13 +313,13 @@ def run_pre_errata(user_input):
     preview = bool(args and args[0] == "preview")
     ids = [value for value in (args[1:] if preview else args) if value != "--yugipedia"]
     if any(not code.isascii() or not code.isdecimal() or len(code) > 9 for code in ids):
-        print("Use /errata [--yugipedia] [ID ...] with EDOPro pre-errata or GOAT passcodes.")
+        print("Use errata [--yugipedia] [ID ...] with EDOPro pre-errata or GOAT passcodes.")
         return []
     if "--yugipedia" in args:
         with config.allow_yugipedia(True):
             return download_errata(ids, preview=True) if preview else download_errata(ids)
     if not config.yugipedia_available():
-        print("Yugipedia is disabled. Run /errata --yugipedia to enable it for this run.")
+        print("Yugipedia is disabled. Run errata --yugipedia to enable it for this run.")
         return []
     return download_errata(ids, preview=True) if preview else download_errata(ids)
 
@@ -328,7 +328,7 @@ def change_historical_pin(action, args):
     raw_id, _, filename = args.partition(" ")
     filename = filename.strip().removeprefix("File:").replace("_", " ")
     if not raw_id.isascii() or not raw_id.isdecimal() or len(raw_id) > 9:
-        print("Use /errata pin <ID> <Yugipedia filename> or /errata unpin <ID>.")
+        print("Use errata pin <ID> <Yugipedia filename> or errata unpin <ID>.")
         return []
     code = int(raw_id)
     if code not in read_errata_cards():

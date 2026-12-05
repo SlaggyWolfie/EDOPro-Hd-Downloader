@@ -35,21 +35,18 @@ class CommandCompleter(Completer):
         words = segment.split()
         prefix = "" if not segment or segment[-1].isspace() else words.pop()
         modifiers = set()
-        while words and words[0] in ("/force", "/silent"):
-            modifiers.add(words.pop(0))
+        while words and words[0].casefold() in ("force", "silent"):
+            modifiers.add(words.pop(0).casefold())
 
-        command = words[0].removeprefix("/") if words else None
+        command = words[0].casefold() if words else None
         command = ALIASES.get(command, command)
-        if words and not words[0].startswith("/"):
-            return
 
         if command is None or (command == "help" and len(words) == 1):
             names = set(CommandHandler.commands) - ALIASES.keys()
             if command is None and modifiers:
                 names &= DOWNLOAD_COMMANDS | {"force", "silent"}
-                names -= {modifier[1:] for modifier in modifiers}
-            slash = "/" if not prefix or prefix.startswith("/") or command is None else ""
-            choices = (slash + name for name in sorted(names))
+                names -= modifiers
+            choices = sorted(names)
         elif command in {"alt", "errata"} and "--yugipedia" not in words:
             choices = ("--yugipedia", "preview", "pin", "unpin") if command == "errata" and len(words) == 1 else ("--yugipedia",)
         elif len(words) == 1:
@@ -58,7 +55,7 @@ class CommandCompleter(Completer):
             return
 
         for choice in choices:
-            if choice.startswith(prefix):
+            if choice.startswith(prefix.casefold()):
                 yield Completion(choice, start_position=-len(prefix))
 
 

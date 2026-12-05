@@ -13,7 +13,7 @@ from edopro_hd_downloader.tracker import image_record, open_manifest
 def explain_artwork(user_input):
     ids = get_args(user_input).split()
     if not ids or not all(is_passcode(code) for code in ids):
-        print("Use /why <ID> [more IDs].")
+        print("Use why <ID> [more IDs].")
         return []
     aliases = local_aliases()
     with closing(open_manifest()) as db:

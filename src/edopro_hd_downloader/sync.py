@@ -165,7 +165,7 @@ def run_sync(user_input):
     mode, _, value = args.partition(" ")
     value = value.strip()
     if args and args != "now" and (mode not in ("card", "set") or not value):
-        print("Use /sync, /sync now, /sync card <ID>, or /sync set <name or code>.")
+        print("Use sync, sync now, sync card <ID>, or sync set <name or code>.")
         return []
 
     try:

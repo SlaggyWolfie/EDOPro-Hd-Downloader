@@ -16,7 +16,7 @@ working_directory = "edopro-hd-downloader"
 edopro_directory = "."
 # List preferred sources first. Paths may point to folders or archive files.
 artwork_sources = []
-# Default for Yugipedia artwork requests. /alt --yugipedia overrides this.
+# Default for Yugipedia artwork requests. alt --yugipedia overrides this.
 yugipedia_enabled = false
 """
 STATE_DIRECTORY = Path(".")

@@ -1,4 +1,4 @@
-DOWNLOADER_VERSION = "3.7.1"
+DOWNLOADER_VERSION = "3.7.2"
 """Program version"""
 
 EDOPRO_PICS = "https://pics.projectignis.org:2096/pics/{}.jpg"
@@ -10,10 +10,10 @@ REQUEST_HEADERS    = {
 
 INTRO_STRING = f"""EDOPro HD Downloader v{DOWNLOADER_VERSION}
 Silly fork of NiiMiyo's downloader
-Type "/help" for help"""
+Type "help" for help"""
 """String to be used when starting the program"""
 
-INPUT_STRING = "Insert deck name (without .ydk) or command: "
+INPUT_STRING = "Enter command: "
 """String that appears at user input"""
 
 YGOPRODECK_CARDS_URL = "https://db.ygoprodeck.com/api/v7/cardinfo.php"

@@ -13,7 +13,7 @@ def show_card_links(user_input, *, yugipedia=False):
     if not args or any(not value.isascii() or not value.isdecimal() or len(value) > 9 or int(value) == 0
                        for value in args):
         command = "yugipedia" if yugipedia else "ygoprodeck"
-        print(f"Use /{command} <ID> [more IDs].")
+        print(f"Use {command} <ID> [more IDs].")
         return []
 
     with closing(open_manifest()) as db:

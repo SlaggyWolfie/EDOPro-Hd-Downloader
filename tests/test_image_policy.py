@@ -416,17 +416,17 @@ class ImagePolicyTest(unittest.TestCase):
             patch(f"{module}.make_request", return_value=SimpleNamespace(content=scan)),
             redirect_stdout(StringIO()) as log,
         ):
-            run_pre_errata("/errata pin 77 " + file)
-            run_pre_errata("/errata preview 77")
+            run_pre_errata("errata pin 77 " + file)
+            run_pre_errata("errata preview 77")
             self.assertEqual(path.read_bytes(), old)
             lookup.assert_not_called()
             self.assertIn("Would replace", log.getvalue())
-            run_pre_errata("/errata 77")
+            run_pre_errata("errata 77")
             self.assertEqual(path.read_bytes(), scan)
             with closing(open_manifest()) as db:
                 row = db.execute("SELECT digest, method FROM historical_verification").fetchone()
                 self.assertEqual(tuple(row), (sha256(scan).hexdigest(), "user-pinned printing"))
-            run_pre_errata("/errata unpin 77")
+            run_pre_errata("errata unpin 77")
             with closing(open_manifest()) as db:
                 self.assertIsNone(db.execute("SELECT id FROM historical_pins").fetchone())
 
@@ -440,7 +440,7 @@ class ImagePolicyTest(unittest.TestCase):
             patch(f"{module}.resolve_file_info") as lookup,
             redirect_stdout(StringIO()) as log,
         ):
-            run_pre_errata("/errata 77")
+            run_pre_errata("errata 77")
         lookup.assert_not_called()
         self.assertEqual(path.read_bytes(), self.front)
         self.assertIn("1 unverified", log.getvalue())
@@ -474,7 +474,7 @@ class ImagePolicyTest(unittest.TestCase):
             ]) as request,
             redirect_stdout(StringIO()) as log,
         ):
-            run_pre_errata("/errata 77")
+            run_pre_errata("errata 77")
             self.assertEqual(lookup.call_args.args[1], {candidate})
             self.assertEqual([call.args[0] for call in request.call_args_list], [old, source])
             self.assertEqual(Path("pics/77.jpg").read_bytes(), self.front)
@@ -509,13 +509,13 @@ class ImagePolicyTest(unittest.TestCase):
             # Start with a valid local image other than the reviewed render.
             path.write_bytes(jpeg(Image.new("RGB", (120, 180), "red")))
             previous = path.read_bytes()
-            run_pre_errata("/errata 77")
+            run_pre_errata("errata 77")
             self.assertEqual(path.read_bytes(), previous)
             self.assertIn("changed since verification", log.getvalue())
             response.content = old
-            run_pre_errata("/errata 77")
+            run_pre_errata("errata 77")
             self.assertEqual(path.read_bytes(), old)
-            run_pre_errata("/errata 77")
+            run_pre_errata("errata 77")
             self.assertEqual(request.call_count, 2)
             self.assertTrue(request.call_args.kwargs["image"])
             self.assertIn("github.com/SlaggyWolfie", request.call_args.kwargs["headers"]["User-Agent"])
@@ -526,7 +526,7 @@ class ImagePolicyTest(unittest.TestCase):
         with closing(open_manifest()) as db, db:
             db.execute("INSERT INTO images (path, url) VALUES ('pics/77.jpg', 'example')")
         with redirect_stdout(StringIO()):
-            audit_pictures("/auditpics")
+            audit_pictures("auditpics")
         with closing(open_manifest()) as db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM images").fetchone()[0], 0)
             self.assertEqual(db.execute("SELECT card_id FROM unavailable_images").fetchone()[0], 77)
@@ -541,12 +541,12 @@ class ImagePolicyTest(unittest.TestCase):
         with closing(open_manifest()) as db, db:
             db.execute("INSERT INTO images (path, url) VALUES (?, ?)", (invalid.as_posix(), "example"))
         with redirect_stdout(StringIO()) as log:
-            clean_crops("/cleanexif")
+            clean_crops("cleanexif")
         self.assertIn("contains an HTML page saved as an image", log.getvalue())
         self.assertIn("Skipped 1 unreadable or invalid crop files.", log.getvalue())
         self.assertTrue(invalid.is_file())
         with redirect_stdout(StringIO()) as log:
-            audit_pictures("/auditpics")
+            audit_pictures("auditpics")
         self.assertIn("1 HTML files saved as images", log.getvalue())
         self.assertFalse(invalid.exists())
         self.assertEqual(valid.read_bytes(), self.front)
@@ -580,8 +580,8 @@ class ImagePolicyTest(unittest.TestCase):
             cards = [DownloadCard(77, False, force=True), DownloadCard(78, True), DownloadCard(79, False)]
             self.assertEqual(list(download_batch(db, cards)), [DownloadResult(card, Outcome.TBR) for card in cards])
             request.assert_not_called()
-            audit_pictures("/auditpics")
-            clean_crops("/cleanexif")
+            audit_pictures("auditpics")
+            clean_crops("cleanexif")
             self.assertTrue(card_path.exists())
             self.assertTrue(crop_path.exists())
             self.assertEqual(db.execute("SELECT COUNT(*) FROM unavailable_images").fetchone()[0], 0)

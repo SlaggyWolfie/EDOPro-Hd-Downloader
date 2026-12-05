@@ -132,7 +132,7 @@ def purge_candidates(catalogue, today, *, selected=()):
 def purge(user_input, *, heavy=False):
     args = get_args(user_input)
     if args not in ("", "preview"):
-        command = "/purgeheavy" if heavy else "/purge"
+        command = "purgeheavy" if heavy else "purge"
         print(f"Use {command} or {command} preview.")
         return []
     preview = args == "preview"

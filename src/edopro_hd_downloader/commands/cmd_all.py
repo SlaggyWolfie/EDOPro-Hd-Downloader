@@ -26,7 +26,7 @@ def all_stages(user_input, *, include_prerelease=True):
         ).fetchone()
     if not has_baseline:
         activity("Initializing the sync catalogue...", live="YGOPRODeck: initializing sync catalogue")
-        run_sync("/sync")
+        run_sync("sync")
 
     if has_baseline:
         activity("Checking the sync catalogue for updates...", live="YGOPRODeck: checking catalogue updates")
@@ -46,7 +46,7 @@ def all_stages(user_input, *, include_prerelease=True):
 
     if include_prerelease:
         activity("Processing prerelease artwork...", live="EDOPro: reading prerelease databases")
-        yield download_prerelease("/prerelease")
+        yield download_prerelease("prerelease")
 
 
 def all_without_prerelease(user_input):
@@ -58,7 +58,7 @@ COMMAND_ALL = DownloaderCommand(
     all_stages,
 )
 COMMAND_ALLNOPRERELEASE = DownloaderCommand(
-    "allnoprerelease", "runs /all without the dedicated prerelease artwork scan", all_without_prerelease,
+    "allnoprerelease", "runs all without the dedicated prerelease artwork scan", all_without_prerelease,
 )
 COMMAND_ALLBASE = DownloaderCommand(
     "allbase", "downloads all cards and fields with no sync initialization or follow-up scan", bulk_cards,

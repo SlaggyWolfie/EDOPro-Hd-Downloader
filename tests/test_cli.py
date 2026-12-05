@@ -36,7 +36,7 @@ class CliTest(unittest.TestCase):
                 yield DownloadResult(card, Outcome.SAVED)
 
         def altarts(requested):
-            events.append('/altarts' if requested is None else requested)
+            events.append('altarts' if requested is None else requested)
             return [DownloadCard(11, False)], set(), {}
 
         def prerelease(command):
@@ -49,7 +49,7 @@ class CliTest(unittest.TestCase):
             os.chdir(directory)
             try:
                 with (
-                    patch("builtins.input", side_effect=[*commands, "/exit"]),
+                    patch("builtins.input", side_effect=[*commands, "exit"]),
                     patch("edopro_hd_downloader.commands.cmd_all.run_sync", side_effect=sync),
                     patch("edopro_hd_downloader.commands.cmd_all.get_all_cards_and_fields", return_value=([10], [20])),
                     patch("edopro_hd_downloader.commands.cmd_all.update_catalogue"),
@@ -69,9 +69,9 @@ class CliTest(unittest.TestCase):
     def test_all_stages_and_bulk_only(self):
         base = (DownloadCard(10, False), DownloadCard(20, True))
         prerelease = (DownloadCard(12, False),)
-        events, output = self.run_cli("/allbase", "/all", "/allnoprerelease")
+        events, output = self.run_cli("allbase", "all", "allnoprerelease")
         self.assertEqual(events, [
-            base, "/sync", base, "/prerelease", prerelease, base,
+            base, "sync", base, "prerelease", prerelease, base,
         ])
         self.assertIn("Download batch finished: 2/2 handled", output)
         self.assertIn("2 new images saved", output)
@@ -79,15 +79,24 @@ class CliTest(unittest.TestCase):
     def test_chained_commands_run_in_order_with_independent_modifiers(self):
         forced = (DownloadCard(10, False, True), DownloadCard(20, True, True))
         normal = (DownloadCard(10, False), DownloadCard(20, True))
-        events, output = self.run_cli("/silent /force /allbase; /allbase; /exit; /allbase")
+        events, output = self.run_cli("silent force allbase; allbase; exit; allbase")
         self.assertEqual(events, [forced, normal])
         self.assertEqual(output.count("Image detail from test batch."), 1)
-        self.assertEqual(command_chain(r" Deck\; Variant ; ; /help "), ["Deck; Variant", "/help"])
+        self.assertEqual(command_chain(r" Deck\; Variant ; ; help "), ["Deck; Variant", "help"])
+
+    def test_deck_is_an_explicit_command(self):
+        module = "edopro_hd_downloader.commands.cmd_deck"
+        with patch(f"{module}.get_deck", return_value=[DownloadCard(10, False)]) as get_deck:
+            events, output = self.run_cli('silent force deck "My  Deck.ydk"', "My Deck", "/all")
+        get_deck.assert_called_once_with("My  Deck")
+        self.assertEqual(events, [(DownloadCard(10, False, True),)])
+        self.assertIn("Unknown command My.", output)
+        self.assertIn("Unknown command /all.", output)
 
     def test_chain_stops_on_unknown_command_or_download_pause(self):
-        self.assertEqual(self.run_cli("/unknown; /allbase")[0], [])
+        self.assertEqual(self.run_cli("/unknown; allbase")[0], [])
         base = (DownloadCard(10, False), DownloadCard(20, True))
-        events, output = self.run_cli("/allbase; /allbase", paused=True)
+        events, output = self.run_cli("allbase; allbase", paused=True)
         self.assertEqual(events, [base])
         self.assertIn("Download paused.", output)
 
@@ -106,7 +115,7 @@ class CliTest(unittest.TestCase):
                     patch("edopro_hd_downloader.commands.cmd_all.get_all_cards_and_fields") as remote,
                     redirect_stdout(StringIO()),
                 ):
-                    self.assertEqual(list(all_stages("/all", include_prerelease=False)), [
+                    self.assertEqual(list(all_stages("all", include_prerelease=False)), [
                         [DownloadCard(20, False), DownloadCard(20, True)],
                     ])
                     refresh.assert_called_once()
@@ -115,14 +124,14 @@ class CliTest(unittest.TestCase):
                 os.chdir(previous)
 
     def test_altarts_runs_extended_art_after_normal_downloads(self):
-        events, output = self.run_cli("/altarts --yugipedia 501")
+        events, output = self.run_cli("altarts --yugipedia 501")
         self.assertEqual(events, [{501}, (DownloadCard(11, False),), ("extended", {501})])
-        _, output = self.run_cli("/overframe", "/extendedart")
-        self.assertEqual(output.count("Deck or command not found."), 2)
+        _, output = self.run_cli("overframe", "extendedart")
+        self.assertEqual(output.count("Unknown command "), 2)
 
     def test_clear_allows_all_to_initialize_sync_again(self):
-        events, output = self.run_cli("/all; /clear; /all")
-        self.assertEqual(events.count("/sync"), 2)
+        events, output = self.run_cli("all; clear; all")
+        self.assertEqual(events.count("sync"), 2)
         self.assertIn("Downloader database reset.", output)
 
     def test_clear_keeps_images_and_does_not_reimport_legacy_history(self):
@@ -140,7 +149,7 @@ class CliTest(unittest.TestCase):
                     already_open.execute("CREATE TABLE example_cache (value TEXT)")
                     already_open.execute("INSERT INTO example_cache VALUES ('cached')")
                 with redirect_stdout(StringIO()):
-                    clear("/clear")
+                    clear("clear")
                 with closing(open_manifest()) as db:
                     for table in ("images", "catalogue", "pending", "overrides", "example_cache"):
                         self.assertEqual(db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0], 0)
@@ -152,16 +161,16 @@ class CliTest(unittest.TestCase):
 
     def test_force_all_and_pause(self):
         base = (DownloadCard(10, False, True), DownloadCard(20, True, True))
-        events, _ = self.run_cli("/force /all")
-        self.assertEqual(events, ["/sync", base, "/prerelease", (DownloadCard(12, False, True),)])
-        events, output = self.run_cli("/all", paused=True)
-        self.assertEqual(events, ["/sync", (DownloadCard(10, False), DownloadCard(20, True))])
+        events, _ = self.run_cli("force all")
+        self.assertEqual(events, ["sync", base, "prerelease", (DownloadCard(12, False, True),)])
+        events, output = self.run_cli("all", paused=True)
+        self.assertEqual(events, ["sync", (DownloadCard(10, False), DownloadCard(20, True))])
         self.assertIn("Download paused.", output)
         self.assertIn("Download batch stopped: 0/2 handled", output)
 
     def test_silent_can_combine_with_force_and_resets_after_the_command(self):
-        for command in ("/silent /force /allbase", "/force /silent /allbase"):
-            events, output = self.run_cli(command, "/allbase")
+        for command in ("silent force allbase", "force silent allbase"):
+            events, output = self.run_cli(command, "allbase")
             self.assertTrue(all(card.force for card in events[0]))
             self.assertTrue(all(not card.force for card in events[1]))
             self.assertIn("2/2  Downloading artwork (finished)", output)
@@ -170,7 +179,7 @@ class CliTest(unittest.TestCase):
 
     def test_verbose_output_separates_details_progress_and_stages(self):
         with patch("edopro_hd_downloader.download_progress.UPDATE_INTERVAL", 0):
-            _, output = self.run_cli("/all")
+            _, output = self.run_cli("all")
         self.assertIn("image entries.\n\nImage detail from test batch.", output)
         self.assertIn("test batch.\n\nDownload batch: 1/2 handled", output)
         self.assertRegex(output, r"0 failed\. \d+\.\d+s elapsed\.\n\nDownload batch finished")
@@ -190,7 +199,7 @@ class CliTest(unittest.TestCase):
                 return result
 
         terminal = Terminal()
-        with redirect_stdout(terminal), command_console("/all"):
+        with redirect_stdout(terminal), command_console("all"):
             print("Download batch started.")
             with spinner(lambda: "0/2  Downloading artwork"):
                 self.assertTrue(terminal.saw_counter.wait(3))
@@ -201,20 +210,20 @@ class CliTest(unittest.TestCase):
         self.assertIn("Missing image: test.jpg\n", output)
         self.assertIn("Download batch finished.\n", output)
         self.assertRegex(output, r"Downloading artwork  \d+\.\d+s elapsed")
-        self.assertRegex(output, r"/all elapsed time: \d+\.\d+s\.\n$")
+        self.assertRegex(output, r"all elapsed time: \d+\.\d+s\.\n$")
 
     def test_altarts_aliases_and_yugipedia_opt_in(self):
         from edopro_hd_downloader import config
 
         with patch.object(config, "YUGIPEDIA_ENABLED", False):
-            events, output = self.run_cli("/alt 501", "/altart 502 --yugipedia")
+            events, output = self.run_cli("alt 501", "altart 502 --yugipedia")
             self.assertFalse(config.yugipedia_available())
         self.assertEqual(events, [
             {501}, (DownloadCard(11, False),), {502}, (DownloadCard(11, False),), ("extended", {502}),
         ])
-        _, output = self.run_cli("/help /altarts", "/help /man")
-        self.assertIn("/alt [--yugipedia] [ID ...] -", output)
-        self.assertIn("/help [command] -", output)
+        _, output = self.run_cli("help altarts", "help man")
+        self.assertIn("alt [--yugipedia] [ID ...] -", output)
+        self.assertIn("help [command] -", output)
 
     def test_cli_changes_artwork_source_and_yugipedia_settings(self):
         import tomllib
@@ -232,9 +241,9 @@ class CliTest(unittest.TestCase):
                 patch.object(config, "YUGIPEDIA_ENABLED", True),
             ):
                 _, output = self.run_cli(
-                    '/artsources add "Artwork  Folder"', "/artsources list",
-                    "/yugipedia disable", "/yugipedia status", "/yugipedia toggle",
-                    "/artsources remove 1",
+                    'artsources add "Artwork  Folder"', "artsources list",
+                    "yugipedia disable", "yugipedia status", "yugipedia toggle",
+                    "artsources remove 1",
                 )
                 settings = tomllib.loads(path.read_text())
                 self.assertEqual(settings, {"working_directory": "keep", "artwork_sources": [], "yugipedia_enabled": True})
@@ -268,7 +277,7 @@ class CliTest(unittest.TestCase):
         with (
             redirect_stdout(StringIO()) as output,
             patch("edopro_hd_downloader.console.monotonic", side_effect=[0, 0, 0, 1, 3, 5, 5]),
-            command_console("/all", report_timings=True),
+            command_console("all", report_timings=True),
         ):
             with measure_step("local artwork"):
                 with measure_step("unpacking"):
@@ -291,9 +300,9 @@ class CliTest(unittest.TestCase):
             patch("edopro_hd_downloader.commands.cmd_pre_errata.download_errata",
                   side_effect=lambda ids: self.assertTrue(config.yugipedia_available()) or []) as download,
         ):
-            _, output = self.run_cli("/errata; /errata 96782896 --yugipedia; /yugipedia status")
+            _, output = self.run_cli("errata; errata 96782896 --yugipedia; yugipedia status")
         download.assert_called_once_with(["96782896"])
-        self.assertIn("Run /errata --yugipedia", output)
+        self.assertIn("Run errata --yugipedia", output)
         self.assertIn("Yugipedia artwork requests are disabled.", output)
 
     def test_tab_completion_uses_command_context(self):
@@ -309,22 +318,21 @@ class CliTest(unittest.TestCase):
         def suggestions(value):
             return {item.text for item in completer.get_completions(Document(value), CompleteEvent())}
 
-        self.assertIn("/alt", suggestions("/al"))
-        self.assertTrue({"/altart", "/altarts"}.isdisjoint(suggestions("/al")))
-        self.assertEqual(suggestions("/help /pre"), {"/prerelease"})
-        self.assertEqual(suggestions("/help pre"), {"prerelease"})
-        self.assertEqual(suggestions("/help; /silent /altarts --yu"), {"--yugipedia"})
-        self.assertEqual(suggestions("/errata 96782896 --yu"), {"--yugipedia"})
-        self.assertEqual(suggestions("/yugipedia "), {"enable", "disable", "toggle", "status"})
-        self.assertEqual(suggestions(r"Example\; /alt"), set())
-        self.assertEqual(suggestions("/artsources add C:"), set())
+        self.assertIn("alt", suggestions("al"))
+        self.assertTrue({"altart", "altarts"}.isdisjoint(suggestions("al")))
+        self.assertEqual(suggestions("help pre"), {"prerelease"})
+        self.assertEqual(suggestions("help; silent altarts --yu"), {"--yugipedia"})
+        self.assertEqual(suggestions("errata 96782896 --yu"), {"--yugipedia"})
+        self.assertEqual(suggestions("yugipedia "), {"enable", "disable", "toggle", "status"})
+        self.assertEqual(suggestions(r"Example\; alt"), set())
+        self.assertEqual(suggestions("artsources add C:"), set())
 
     def test_targeted_help_does_not_run_the_command(self):
-        events, output = self.run_cli("/help /all", "/manual allcards", "/help /unknown")
+        events, output = self.run_cli("help all", "manual allcards", "help unknown")
         self.assertEqual(events, [])
         self.assertIn("local prerelease artwork", output)
-        self.assertIn("/allfields", output)
-        self.assertIn("Unknown command /unknown", output)
+        self.assertIn("allfields", output)
+        self.assertIn("Unknown command unknown", output)
 
     def test_card_links_resolve_known_ids_and_accept_unknown_ids(self):
         module = "edopro_hd_downloader.commands.cmd_card_links"
@@ -332,20 +340,20 @@ class CliTest(unittest.TestCase):
             patch(f"{module}.api_identity", side_effect=lambda db, code: ("Example & Card", 100) if code == 101 else None),
             patch(f"{module}.local_card_name", return_value="name unavailable"),
         ):
-            events, output = self.run_cli("/ygoprodeck 101 202", "/yugipedia 101 202", "/yugipedia x")
+            events, output = self.run_cli("ygoprodeck 101 202", "yugipedia 101 202", "yugipedia x")
         self.assertEqual(events, [])
         self.assertIn("101 - https://ygoprodeck.com/card/?search=100", output)
         self.assertIn("202 - https://ygoprodeck.com/card/?search=202", output)
         self.assertIn("101 - https://yugipedia.com/wiki/Special:Search?search=Example+%26+Card", output)
         self.assertIn("202 - https://yugipedia.com/wiki/Special:Search?search=202", output)
-        self.assertIn("Use /yugipedia <ID>", output)
+        self.assertIn("Use yugipedia <ID>", output)
 
     def test_help_aliases_print_the_same_manual(self):
-        _, help_output = self.run_cli("/help")
-        self.assertNotRegex(help_output, r"(?m)^/(?:altart|altarts|man|manual) ")
+        _, help_output = self.run_cli("help")
+        self.assertNotRegex(help_output, r"(?m)^(?:altart|altarts|man|manual) ")
         manual = [line for line in help_output.splitlines() if " elapsed time: " not in line]
-        for alias in ("/man", "/manual"):
+        for alias in ("man", "manual"):
             _, alias_output = self.run_cli(alias)
             self.assertEqual([line for line in alias_output.splitlines() if " elapsed time: " not in line], manual)
-        for command in ("/silent", "/clear", "/purgeheavy [preview]", "/errata [--yugipedia] [ID ...]", "/allbase", "/allnoprerelease", "/prerelease", "/sync", "/alt", "/art use", "/cleanexif", "/checkupdate"):
+        for command in ("silent", "clear", "purgeheavy [preview]", "errata [--yugipedia] [ID ...]", "allbase", "allnoprerelease", "prerelease", "sync", "alt", "art use", "cleanexif", "checkupdate"):
             self.assertIn(command, help_output)

@@ -6,7 +6,7 @@ from edopro_hd_downloader.prerelease import DELTA_DATABASES, read_prerelease_car
 def download_prerelease(user_input):
     args = get_args(user_input).split()
     if any(not value.isascii() or not value.isdecimal() or len(value) > 9 for value in args):
-        print("Use /prerelease or /prerelease <ID ...>.")
+        print("Use prerelease or prerelease <ID ...>.")
         return []
     cards = read_prerelease_cards()
     if not cards:

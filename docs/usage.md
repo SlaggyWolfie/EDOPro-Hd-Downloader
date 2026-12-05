@@ -15,50 +15,50 @@ Set `edopro_directory` if the launcher is stored elsewhere. You can use a relati
 
 ## Commands
 
-Press Tab in an interactive terminal to complete commands and supported arguments, such as `/help /pre` or `/alt --yu`. Completion works after a semicolon and inside `/force` or `/silent`. Hidden aliases are still accepted when typed.
+Press Tab in an interactive terminal to complete commands and supported arguments, such as `help pre` or `alt --yu`. Completion works after a semicolon and inside `force` or `silent`. Hidden aliases are still accepted when typed.
 
 | Input | Action |
 | --- | --- |
-| Deck name without `.ydk` | Download images for card IDs in `deck/<name>.ydk`. |
-| `/allcards`, `/allfields`, `/alltokens` | Download card images, cropped Field Spell art, or token images. |
-| `/all` | Initialize sync on first use, download card images and Field Spell art, process local prerelease entries using `/prerelease`. Run `/alt` separately for alternate and extended artwork discovery. |
-| `/allnoprerelease` | Run `/all` with the dedicated prerelease stage omitted. |
-| `/allbase` | Download only card images and Field Spell art. |
-| `/silent <input>` | Show a live counter and activity for a deck or download command. Redirected output uses plain text. Can be combined with `/force`. |
-| `/force <input>` | Refresh a deck or bulk download unconditionally. Selected artwork overrides still apply. |
-| `/sync`, `/sync now` | Process due refreshes. Add `now` to check the catalogue version immediately. |
-| `/sync card <ID>` | Refresh a catalogue card by card or image ID. |
-| `/sync set <name or code>` | Refresh cards in an exact set name or printing code. |
-| `/help [command]` | Show the command list or help for one command, such as `/help /allcards`. `/man` and `/manual` also work. |
-| `/ygoprodeck <ID> [more IDs]` | Print YGOPRODeck card links. |
-| `/artsources [list\|add\|remove\|check]` | Manage local artwork paths or check archive readability and duplicate IDs. Use `/artsources remove <number>` with the list output. |
-| `/yugipedia enable`, `disable`, `toggle`, `status` | Manage Yugipedia artwork requests. |
-| `/yugipedia <ID> [more IDs]` | Print Yugipedia lookup links using a known card name or the supplied ID. |
-| `/alt [--yugipedia] [ID ...]` | Download missing alternate art and refresh confirmed extended art from local EDOPro databases and YGOPRODeck, or for the specified card and image IDs. |
-| `/art list`, `/art use <set-code> <region>`, `/art reset <passcode>` | List, install, or reset a printing-specific override. |
-| `/prerelease [ID ...]` | Download artwork mapped from EDOPro's local prerelease card databases. |
-| `/errata [--yugipedia] [ID ...]` | Install verified historical images for local pre-errata and GOAT cards. Add `--yugipedia` to enable Yugipedia for this run. |
-| `/purge`, `/purge preview` | Remove obsolete provider-sourced prerelease images with usable replacements, or list the candidates. |
-| `/purgeheavy`, `/purgeheavy preview` | Also scan card and Field Spell folders for confirmed stock EDOPro artwork. |
-| `/auditpics` | Scan local card and Field Spell images and remove recognized card backs and HTML pages saved as images. |
-| `/clear` | Reset all downloader database state. Keep image and configuration files. |
-| `/cleanexif` | Remove EXIF from existing Field Spell JPEGs. |
-| `/checkupdate` | Compare the running version with the latest published GitHub release and show its link if newer. |
-| `/exit` | Exit. |
+| `deck <name>` | Download images for card IDs in `deck/<name>.ydk`. |
+| `allcards`, `allfields`, `alltokens` | Download card images, cropped Field Spell art, or token images. |
+| `all` | Initialize sync on first use, download card images and Field Spell art, process local prerelease entries using `prerelease`. Run `alt` separately for alternate and extended artwork discovery. |
+| `allnoprerelease` | Run `all` with the dedicated prerelease stage omitted. |
+| `allbase` | Download only card images and Field Spell art. |
+| `silent <input>` | Show a live counter and activity for a deck or download command. Redirected output uses plain text. Can be combined with `force`. |
+| `force <input>` | Refresh a deck or bulk download unconditionally. Selected artwork overrides still apply. |
+| `sync`, `sync now` | Process due refreshes. Add `now` to check the catalogue version immediately. |
+| `sync card <ID>` | Refresh a catalogue card by card or image ID. |
+| `sync set <name or code>` | Refresh cards in an exact set name or printing code. |
+| `help [command]` | Show the command list or help for one command, such as `help allcards`. `man` and `manual` also work. |
+| `ygoprodeck <ID> [more IDs]` | Print YGOPRODeck card links. |
+| `artsources [list\|add\|remove\|check]` | Manage local artwork paths or check archive readability and duplicate IDs. Use `artsources remove <number>` with the list output. |
+| `yugipedia enable`, `disable`, `toggle`, `status` | Manage Yugipedia artwork requests. |
+| `yugipedia <ID> [more IDs]` | Print Yugipedia lookup links using a known card name or the supplied ID. |
+| `alt [--yugipedia] [ID ...]` | Download missing alternate art and refresh confirmed extended art from local EDOPro databases and YGOPRODeck, or for the specified card and image IDs. |
+| `art list`, `art use <set-code> <region>`, `art reset <passcode>` | List, install, or reset a printing-specific override. |
+| `prerelease [ID ...]` | Download artwork mapped from EDOPro's local prerelease card databases. |
+| `errata [--yugipedia] [ID ...]` | Install verified historical images for local pre-errata and GOAT cards. Add `--yugipedia` to enable Yugipedia for this run. |
+| `purge`, `purge preview` | Remove obsolete provider-sourced prerelease images with usable replacements, or list the candidates. |
+| `purgeheavy`, `purgeheavy preview` | Also scan card and Field Spell folders for confirmed stock EDOPro artwork. |
+| `auditpics` | Scan local card and Field Spell images and remove recognized card backs and HTML pages saved as images. |
+| `clear` | Reset all downloader database state. Keep image and configuration files. |
+| `cleanexif` | Remove EXIF from existing Field Spell JPEGs. |
+| `checkupdate` | Compare the running version with the latest published GitHub release and show its link if newer. |
+| `exit` | Exit. |
 
-Use `/why <ID> [more IDs]` to inspect installed artwork, EDOPro aliases, and recorded provider results offline. Per-provider results are recorded as lookups run. Earlier runs may only have a saved source or an unavailable reason.
+Use `why <ID> [more IDs]` to inspect installed artwork, EDOPro aliases, and recorded provider results offline. Per-provider results are recorded as lookups run. Earlier runs may only have a saved source or an unavailable reason.
 
-Use `/artsources check <ID>` to validate which local image would win. Without an ID it lists readable indexes, unreadable sources, and duplicate candidates. Use `/errata preview --yugipedia [ID ...]` to review historical candidates without writing images. For a manually verified exception, use `/errata pin <ID> <Yugipedia filename>`, then run `/errata` with Yugipedia enabled. Use `/errata unpin <ID>` to resume automatic selection. Pins are marked as user selections in `/why`.
+Use `artsources check <ID>` to validate which local image would win. Without an ID it lists readable indexes, unreadable sources, and duplicate candidates. Use `errata preview --yugipedia [ID ...]` to review historical candidates without writing images. For a manually verified exception, use `errata pin <ID> <Yugipedia filename>`, then run `errata` with Yugipedia enabled. Use `errata unpin <ID>` to resume automatic selection. Pins are marked as user selections in `why`.
 
-Chain commands or deck names with `;`, for example `/sync; /silent /allbase`. Commands run left to right with their own modifiers. A command or deck that the CLI cannot find, a download pause reported by the CLI, or `/exit` stops the remaining chain. Use `\;` for a literal semicolon in a name.
+Chain commands with `;`, for example `sync; silent allbase`. Commands run left to right with their own modifiers. A command or deck that the CLI cannot find, a download pause reported by the CLI, or `exit` stops the remaining chain. Use `\;` for a literal semicolon in a name.
 
-Run `/clear` to discard catalogue and sync history, download records, cached lookups, and selected artwork overrides. The next `/sync` or `/all` initializes a new baseline. Existing files in `pics/` and `art_variants.json` stay on disk. A later download command may recheck or replace the images because their saved tracking records are gone.
+Run `clear` to discard catalogue and sync history, download records, cached lookups, and selected artwork overrides. The next `sync` or `all` initializes a new baseline. Existing files in `pics/` and `art_variants.json` stay on disk. A later download command may recheck or replace the images because their saved tracking records are gone.
 
 ## Card formats and unavailable images
 
 Regular commands exclude Rush Duel by YGOPRODeck format metadata and Project Ignis passcodes. Existing Rush Duel images stay in place. Artwork commands skip anime and video-game cards and their local artwork aliases based on EDOPro CDB flags and labels. The downloader also skips local EDOPro IDs marked TBR (To Be Removed), including compound labels, and leaves their existing files alone. [YGOPRODeck API guide](https://ygoprodeck.com/api-guide/) · [Project Ignis passcode conventions](https://github.com/ProjectIgnis/BabelCDB#guidelines-for-passcodes)
 
-The downloader rejects recognized card backs, missing image URLs, and non-JPEG responses. It tries a matching Yugipedia gallery image if YGOPRODeck has no usable image. A usable Japanese YGOPRODeck image still takes priority over an English Yugipedia scan. On Yugipedia it prefers English scans and can use Japanese scans at a minimum of 240 × 340 pixels. The fallback requires suitable proportions and at least 480 × 680 pixels for a full card or 480 pixels on each side for a Field Spell artwork crop. When neither source yields a usable file, the downloader keeps the previous unavailable-art behavior and links to the YGOPRODeck entry when known. It reports the filename, card name when available, and passcode, and records the status in SQLite. If a download fails while a usable local picture already exists, the existing picture stays in place. Run `/auditpics` to remove recognized card backs and HTML pages saved as images. Ordinary downloads skip a recently unavailable URL for a day. Use `/sync card <ID>` or a targeted forced download to recheck it sooner.
+The downloader rejects recognized card backs, missing image URLs, and non-JPEG responses. It tries a matching Yugipedia gallery image if YGOPRODeck has no usable image. A usable Japanese YGOPRODeck image still takes priority over an English Yugipedia scan. On Yugipedia it prefers English scans and can use Japanese scans at a minimum of 240 × 340 pixels. The fallback requires suitable proportions and at least 480 × 680 pixels for a full card or 480 pixels on each side for a Field Spell artwork crop. When neither source yields a usable file, the downloader keeps the previous unavailable-art behavior and links to the YGOPRODeck entry when known. It reports the filename, card name when available, and passcode, and records the status in SQLite. If a download fails while a usable local picture already exists, the existing picture stays in place. Run `auditpics` to remove recognized card backs and HTML pages saved as images. Ordinary downloads skip a recently unavailable URL for a day. Use `sync card <ID>` or a targeted forced download to recheck it sooner.
 
 ## Incremental sync and localization
 

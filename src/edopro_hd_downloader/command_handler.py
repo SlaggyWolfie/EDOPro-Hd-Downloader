@@ -15,18 +15,8 @@ class CommandHandler:
 
     @staticmethod
     def find_command(user_input: str) -> Optional[DownloaderCommand]:
-        """Gets the `DownloaderCommand` that matches user_input. For example,
-        `force` command for `"/force /allcards"` input.
-        """
-
-        if not user_input:  # If empty string or None
-            return None
-
-        command_used = get_first_word(user_input)
-        if command_used.startswith("/"):
-            return CommandHandler.commands.get(command_used[1:])
-        else:
-            return None
+        """Find the command named by the first word of the input."""
+        return CommandHandler.commands.get(get_first_word(user_input).casefold())
 
     @staticmethod
     def add_command(command: DownloaderCommand):

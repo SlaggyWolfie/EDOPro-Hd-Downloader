@@ -2,6 +2,10 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.7.2
+
+- Use bare command names and run deck downloads explicitly with `deck <name>`.
+
 ## 3.7.1
 
 - Add offline artwork diagnostics with `/why` and local source checks with `/artsources check`.
