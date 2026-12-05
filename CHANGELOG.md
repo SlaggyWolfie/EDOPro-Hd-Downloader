@@ -2,37 +2,41 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
-## 3.7.8
+## 3.8.0
+
+Adds bare CLI commands, unattended execution and JSON output, preview options, per-session logs, incremental local artwork refresh, and faster repeat cache checks. [Release and downloads](https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/releases/tag/3.8.0) · [Changes since 3.7.0](https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/compare/3.7.0...3.8.0)
+
+### 3.7.8
 
 - Save a timestamped text transcript for each session under the downloader data directory. Logging is on by default and configurable with the new Boolean settings command.
 
-## 3.7.7
+### 3.7.7
 
 - Fast-path verified cached images using file metadata. Existing cache entries learn their metadata after one byte-level check.
 
-## 3.7.6
+### 3.7.6
 
 - Add JSON image results and exit status handling for unattended runs.
 - Add incremental refresh of installed artwork from changed local sources with `artsources sync`.
 - Add a Windows release workflow that builds from a tag, tests the package, and stages the executable and SHA-256 checksum.
 
-## 3.7.5
+### 3.7.5
 
 - Add `--preview`, `--dry-run`, and `-dry` to deck, bulk, alternate, prerelease, purge, and historical artwork workflows.
 
-## 3.7.4
+### 3.7.4
 
 - Run a command or command chain from executable arguments without entering the interactive prompt.
 
-## 3.7.3
+### 3.7.3
 
 - Accept relative and absolute YDK paths in the `deck` command.
 
-## 3.7.2
+### 3.7.2
 
 - Use bare command names and run deck downloads explicitly with `deck <name>`.
 
-## 3.7.1
+### 3.7.1
 
 - Add offline artwork diagnostics with `/why` and local source checks with `/artsources check`.
 - Track historical verification and add `/errata preview`, `pin`, and `unpin`.
