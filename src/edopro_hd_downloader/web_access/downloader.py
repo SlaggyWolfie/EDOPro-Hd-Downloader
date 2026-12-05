@@ -3,6 +3,7 @@ from enum import Enum, auto
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
+from stat import S_ISREG
 from tempfile import NamedTemporaryFile
 from time import time
 from typing import NamedTuple
@@ -58,6 +59,7 @@ class ImageRequest(NamedTuple):
     source: str
     digest: str | None
     headers: dict
+    stamp: tuple[int, int, int] | None = None
 
 
 def check_jpeg(data):
@@ -85,13 +87,52 @@ def replace_image(path, data):
             temp_path.unlink(missing_ok=True)
 
 
-def prepare_image(db, path, source, card_id, *, refresh=False, force=False):
+def image_stamp(path):
+    try:
+        info = path.stat()
+    except (FileNotFoundError, NotADirectoryError):
+        return None
+    if S_ISREG(info.st_mode):
+        return info.st_size, info.st_mtime_ns, info.st_ctime_ns
+    return None
+
+
+def remember_image_stamp(db, path, digest, stamp):
+    if stamp is not None:
+        db.execute("INSERT OR REPLACE INTO image_file_metadata VALUES (?, ?, ?, ?, ?)",
+                   (path.as_posix(), digest, *stamp))
+
+
+def prepare_image(db, path, source, card_id, *, refresh=False, force=False, allow_cached_fallback=False):
     previous = image_record(db, path)
-    local = path.read_bytes() if path.is_file() else None
-    digest = sha256(local).hexdigest() if local is not None else None
-    if local is not None and is_card_back(local):
-        mark_unavailable(db, path, card_id, "card-back placeholder", source, remove=True)
-        local = digest = previous = None
+    stamp = image_stamp(path)
+    same_source = previous is not None and previous["url"] == source
+    cached_fallback = (
+        allow_cached_fallback and previous is not None and not same_source and not (refresh or force)
+        and urlsplit(source).hostname == "images.ygoprodeck.com"
+        and (urlsplit(previous["url"]).hostname == "img.yugipedia.com"
+             or is_archive_source(previous["url"], int(path.stem)))
+    )
+    verified_stamp = (
+        stamp is not None and previous is not None and previous["digest"]
+        and stamp == (previous["size"], previous["mtime_ns"], previous["ctime_ns"])
+    )
+    local = None
+    digest = None
+    if verified_stamp and not force:
+        digest = previous["digest"]
+    elif stamp is not None:
+        local = path.read_bytes()
+        digest = sha256(local).hexdigest()
+        if is_card_back(local):
+            mark_unavailable(db, path, card_id, "card-back placeholder", source, remove=True)
+            local = digest = previous = stamp = None
+        elif stamp != image_stamp(path):
+            stamp = None
+    if cached_fallback and previous and digest and digest == previous["digest"]:
+        if not verified_stamp:
+            remember_image_stamp(db, path, digest, stamp)
+        return Outcome.CACHED
     unavailable = db.execute(
         "SELECT url, checked_at, reason FROM unavailable_images WHERE path = ?", (path.as_posix(),)
     ).fetchone()
@@ -100,27 +141,26 @@ def prepare_image(db, path, source, card_id, *, refresh=False, force=False):
             return Outcome.RETIRED
         if unavailable["url"] == source and time() - unavailable["checked_at"] < 86400:
             return Outcome.RECENTLY_UNAVAILABLE
-    same_file = previous and previous["url"] == source and local is not None
-    if same_file and previous["digest"] is None:
+    same_file = bool(same_source and previous and digest and digest == previous["digest"])
+    if same_source and previous and previous["digest"] is None and local is not None:
         try:
             check_jpeg(local)
+            same_file = True
         except (OSError, ValueError):
-            same_file = False
-    elif same_file:
-        same_file = digest == previous["digest"]
-
+            pass
     if same_file and not (refresh or force):
         if previous["digest"] is None:
             db.execute("UPDATE images SET digest = ? WHERE path = ?", (digest, path.as_posix()))
+        if not verified_stamp:
+            remember_image_stamp(db, path, digest, stamp)
         return Outcome.CACHED
-
     headers = {}
     if same_file and not force:
         if previous["etag"]:
             headers["If-None-Match"] = previous["etag"]
         elif previous["modified"]:
             headers["If-Modified-Since"] = previous["modified"]
-    return ImageRequest(path, source, digest, headers)
+    return ImageRequest(path, source, digest, headers, stamp)
 
 
 def transfer_image(job):
@@ -157,6 +197,8 @@ def transfer_image(job):
 
 def save_image(db, job, result):
     if result is None:
+        if job.digest and job.stamp and job.stamp == image_stamp(job.path):
+            remember_image_stamp(db, job.path, job.digest, job.stamp)
         return False
     data, etag, modified = result
     digest = sha256(data).hexdigest()
@@ -166,6 +208,9 @@ def save_image(db, job, result):
         "INSERT OR REPLACE INTO images VALUES (?, ?, ?, ?, ?)",
         (job.path.as_posix(), job.source, etag, modified, digest),
     )
+    stamp = image_stamp(job.path)
+    if digest != job.digest or (job.stamp is not None and stamp == job.stamp):
+        remember_image_stamp(db, job.path, digest, stamp)
     db.execute("DELETE FROM unavailable_images WHERE path = ?", (job.path.as_posix(),))
     host = urlsplit(job.source).hostname
     provider = {"images.ygoprodeck.com": "YGOPRODeck", "img.yugipedia.com": "Yugipedia"}.get(host)
@@ -210,16 +255,8 @@ def card_request(db, card, *, source=None, refresh=False):
             source = override["source"]
             refresh = False
     path = image_path(card)
-    previous = image_record(db, path)
-    if (
-        urlsplit(source).hostname == "images.ygoprodeck.com" and previous
-        and (urlsplit(previous["url"]).hostname == "img.yugipedia.com"
-             or is_archive_source(previous["url"], convert_id(card.card_id)))
-        and not (refresh or card.force) and path.is_file()
-        and previous["digest"] == sha256(path.read_bytes()).hexdigest()
-    ):
-        return Outcome.CACHED
-    return prepare_image(db, path, source, card.card_id, refresh=refresh, force=card.force)
+    return prepare_image(db, path, source, card.card_id, refresh=refresh, force=card.force,
+                         allow_cached_fallback=True)
 
 
 def install_archive_fallback(db, card, job):

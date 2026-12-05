@@ -2,6 +2,10 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.7.7
+
+- Fast-path verified cached images using file metadata. Existing cache entries learn their metadata after one byte-level check.
+
 ## 3.7.6
 
 - Add JSON image results and exit status handling for unattended runs.

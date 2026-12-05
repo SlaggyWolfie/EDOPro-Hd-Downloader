@@ -24,6 +24,10 @@ def open_manifest():
             path TEXT PRIMARY KEY, url TEXT NOT NULL, etag TEXT,
             modified TEXT, digest TEXT
         );
+        CREATE TABLE IF NOT EXISTS image_file_metadata (
+            path TEXT PRIMARY KEY, digest TEXT NOT NULL, size INTEGER NOT NULL,
+            mtime_ns INTEGER NOT NULL, ctime_ns INTEGER NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS unavailable_images (
             path TEXT PRIMARY KEY, card_id INTEGER NOT NULL, name TEXT NOT NULL,
             reason TEXT NOT NULL, url TEXT, checked_at INTEGER NOT NULL
@@ -100,7 +104,10 @@ def image_url(card):
 
 
 def image_record(db, path):
-    return db.execute("SELECT * FROM images WHERE path = ?", (path.as_posix(),)).fetchone()
+    return db.execute("""SELECT i.*, m.size, m.mtime_ns, m.ctime_ns
+                         FROM images i LEFT JOIN image_file_metadata m
+                           ON i.path = m.path AND i.digest = m.digest
+                         WHERE i.path = ?""", (path.as_posix(),)).fetchone()
 
 
 def mark_unavailable(db, path, card_id, reason, source=None, *, remove=False, api_card=None):
@@ -121,6 +128,7 @@ def mark_unavailable(db, path, card_id, reason, source=None, *, remove=False, ap
     existing = path.is_file()
     if not existing:
         db.execute("DELETE FROM images WHERE path = ?", (path.as_posix(),))
+        db.execute("DELETE FROM image_file_metadata WHERE path = ?", (path.as_posix(),))
     db.execute(
         "INSERT OR REPLACE INTO unavailable_images VALUES (?, ?, ?, ?, ?, ?)",
         (path.as_posix(), card_id, name, reason, source, int(time())),

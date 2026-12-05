@@ -210,6 +210,37 @@ class ImagePolicyTest(unittest.TestCase):
             ANIME_OR_VG_IDS.clear()
             ANIME_OR_VG_IDS.update(before)
 
+    def test_verified_file_metadata_skips_reads_until_file_changes(self):
+        from edopro_hd_downloader.web_access.downloader import ImageRequest, prepare_image, save_image
+
+        path = Path("pics/77.jpg")
+        source = "https://images.ygoprodeck.com/images/cards/77.jpg"
+        with closing(open_manifest()) as db, db:
+            save_image(db, ImageRequest(path, source, None, {}), (self.front, "etag", None))
+            with patch.object(Path, "read_bytes", side_effect=AssertionError("cached file read")):
+                self.assertIs(prepare_image(db, path, source, 77), Outcome.CACHED)
+                refresh = prepare_image(db, path, source, 77, refresh=True)
+                self.assertEqual(refresh.headers, {"If-None-Match": "etag"})
+
+            path.write_bytes(self.placeholder)
+            job = prepare_image(db, path, source, 77, force=True)
+            self.assertIsNone(job.digest)
+            self.assertEqual(job.headers, {})
+            self.assertFalse(path.exists())
+
+    def test_existing_cache_rows_learn_metadata_on_first_check(self):
+        from edopro_hd_downloader.web_access.downloader import prepare_image
+
+        path = Path("pics/77.jpg")
+        path.write_bytes(self.front)
+        source = "https://images.ygoprodeck.com/images/cards/77.jpg"
+        with closing(open_manifest()) as db, db:
+            db.execute("INSERT INTO images (path, url, digest) VALUES (?, ?, ?)",
+                       (path.as_posix(), source, sha256(self.front).hexdigest()))
+            self.assertIs(prepare_image(db, path, source, 77), Outcome.CACHED)
+            with patch.object(Path, "read_bytes", side_effect=AssertionError("cached file read")):
+                self.assertIs(prepare_image(db, path, source, 77), Outcome.CACHED)
+
     def test_regular_downloads_use_local_cards_and_crops_after_ygo_miss(self):
         from edopro_hd_downloader import config
 
