@@ -7,6 +7,10 @@ on:
         description: Existing release tag (x.y.z)
         required: true
         type: string
+      validate_only:
+        description: Build and verify the artifact without staging a release
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -79,6 +83,7 @@ jobs:
           name: windows-release
           path: release
       - name: Create or update draft release
+        if: ${{ !inputs.validate_only }}
         shell: pwsh
         run: |
           $existing = gh release view $env:RELEASE_TAG --json isDraft
