@@ -329,7 +329,7 @@ def find_stock_upgrade(db, code, parent, path, stock):
                 source = image_url(DownloadCard(code, False))
                 data, _, _ = transfer_image(ImageRequest(path, source, None, {}))
                 scan = source, data
-            elif provider == "artsources":
+            elif provider == "local_artwork_sources":
                 scan = archive_scan(code)
             elif provider == "yugipedia_verified":
                 scan = verified_card_scan(code)

@@ -33,7 +33,7 @@ Use `all --preview` or `deck "My Deck" --dry-run` to see an artwork plan before 
 
 For unattended use, pass a command to the executable, for example `edopro-hd-downloader.exe deck "My Deck"`. It exits when the command completes. Add `--json` before the command to collect results in scripts.
 
-The generated TOML includes an ordered `[artwork_sources]` table. By default, new and refreshed images try YGOPRODeck, your `local_artwork_sources` paths, bundled verified Yugipedia scans, then general Yugipedia discovery. Move a provider earlier to give it priority and set its value to `false` to skip it. Both Yugipedia providers start disabled and can be enabled independently. [Artwork settings](docs/artwork.md#local-archive-artwork)
+The generated TOML includes an ordered `[artwork_sources]` table. By default, new and refreshed images try YGOPRODeck, your `local_artwork_source_paths`, bundled verified Yugipedia scans, then general Yugipedia discovery. Move a provider earlier to give it priority and set its value to `false` to skip it. Both Yugipedia providers start disabled and can be enabled independently with `artsources <provider> enable`. [Artwork settings](docs/artwork.md#local-archive-artwork)
 
 ## What changed in the Silly fork
 

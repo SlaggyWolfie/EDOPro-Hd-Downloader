@@ -23,20 +23,20 @@ The downloader reads nearby alias relationships from local EDOPro `.cdb` files i
 
 ### Local archive artwork
 
-Add paths to `local_artwork_sources` in `edopro-hd-downloader-config.toml`. Relative paths are resolved beside the config file. Paths are tried in list order within the `artsources` provider.
+Add paths to `local_artwork_source_paths` in `edopro-hd-downloader-config.toml`. Relative paths are resolved beside the config file. Paths are tried in list order within the `local_artwork_sources` provider.
 
 ```toml
-local_artwork_sources = ['D:\Card Art\RV02.rar', 'D:\Card Art\484x700.rar', 'D:\Extra Artwork']
+local_artwork_source_paths = ['D:\Card Art\RV02.rar', 'D:\Card Art\484x700.rar', 'D:\Extra Artwork']
 
 # Providers are tried from top to bottom. Set one to false to skip it.
 [artwork_sources]
 ygoprodeck = true
-artsources = true
+local_artwork_sources = true
 yugipedia_verified = false
 yugipedia = false
 ```
 
-The example shows the default provider order. Move a key earlier to try it sooner and set it to `false` to skip that provider. Omitted keys are appended in default order. Place this table after top-level settings. Run `config` to see the configured order. Use `config artwork_sources.<provider> enable|disable|toggle` to change one provider without moving it. To use only verified Yugipedia scans, set `yugipedia_verified = true` and `yugipedia = false`.
+The example shows the default provider order. Move a key earlier to try it sooner and set it to `false` to skip that provider. Omitted keys are appended in default order. Place this table after top-level settings. Run `config` to see the configured order. Use `artsources providers` to list the order and `artsources <provider> enable|disable|toggle` to change one provider without moving it. To use only verified Yugipedia scans, set `yugipedia_verified = true` and `yugipedia = false`.
 
 The verified provider uses exact image mappings shipped as the bundled `verified-scans.toml` package resource. It fetches the listed image directly. Installations need only the executable and their regular config.
 

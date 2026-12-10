@@ -354,7 +354,7 @@ class CliTest(unittest.TestCase):
             path = root / config.CONFIG_NAME
             source = root / "Artwork  Folder"
             source.mkdir()
-            path.write_text('local_artwork_sources = [\n] # sources\nworking_directory = "keep"\n')
+            path.write_text('local_artwork_source_paths = [\n] # sources\nworking_directory = "keep"\n')
             with (
                 patch.object(config, "CONFIG_PATH", path),
                 patch.object(config, "LOCAL_ARTWORK_SOURCES", ()),
@@ -367,7 +367,7 @@ class CliTest(unittest.TestCase):
                 )
                 settings = tomllib.loads(path.read_text())
                 self.assertEqual(settings["working_directory"], "keep")
-                self.assertEqual(settings["local_artwork_sources"], [])
+                self.assertEqual(settings["local_artwork_source_paths"], [])
                 self.assertTrue(settings["artwork_sources"]["yugipedia"])
                 self.assertIn(f"1. {source.resolve()}", output)
                 self.assertIn("Yugipedia gallery discovery is disabled.", output)
@@ -381,17 +381,17 @@ class CliTest(unittest.TestCase):
             path = Path(directory) / config.CONFIG_NAME
             path.write_text(
                 '[artwork_sources]\nyugipedia = true # gallery\n'
-                'artsources = true\nygoprodeck = true\nyugipedia_verified = true\n', encoding="utf-8"
+                'local_artwork_sources = true\nygoprodeck = true\nyugipedia_verified = true\n', encoding="utf-8"
             )
             with (
                 patch.object(config, "CONFIG_PATH", path),
                 patch.object(config, "ARTWORK_PRIORITY", {
-                    "yugipedia": True, "artsources": True, "ygoprodeck": True, "yugipedia_verified": True,
+                    "yugipedia": True, "local_artwork_sources": True, "ygoprodeck": True, "yugipedia_verified": True,
                 }),
             ):
                 _, output = self.run_cli(
                     "config artwork_sources.yugipedia enable",
-                    "config artwork_sources.ygoprodeck toggle",
+                    "artsources ygoprodeck toggle",
                     "yugipedia disable",
                 )
                 self.assertIn("Yugipedia gallery discovery is disabled", output)
@@ -401,7 +401,7 @@ class CliTest(unittest.TestCase):
                 updated = path.read_text(encoding="utf-8")
                 self.assertIn("yugipedia = false # gallery", updated)
                 self.assertEqual(list(tomllib.loads(updated)["artwork_sources"]),
-                                 ["yugipedia", "artsources", "ygoprodeck", "yugipedia_verified"])
+                                 ["yugipedia", "local_artwork_sources", "ygoprodeck", "yugipedia_verified"])
 
     def test_pending_transfers_label_source_and_artwork_types(self):
         from edopro_hd_downloader.console import live_step

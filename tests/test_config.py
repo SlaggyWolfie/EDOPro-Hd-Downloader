@@ -113,14 +113,30 @@ class ConfigTest(unittest.TestCase):
         self.assertIn("# Keep this note", migrated)
         self.assertNotIn("yugipedia_enabled", settings)
         self.assertNotIn("artwork_priority", settings)
-        self.assertEqual(settings["local_artwork_sources"], ["local"])
+        self.assertEqual(settings["local_artwork_source_paths"], ["local"])
         self.assertEqual(settings["other"], {"keep": True})
         self.assertEqual(list(settings["artwork_sources"]),
-                         ["yugipedia_verified", "yugipedia", "ygoprodeck", "artsources"])
+                         ["yugipedia_verified", "yugipedia", "ygoprodeck", "local_artwork_sources"])
         self.assertTrue(config.artwork_provider_enabled("yugipedia_verified"))
         self.assertFalse(yugipedia_available())
         configure_working_directory(self.program)
         self.assertEqual(self.config.read_text(encoding="utf-8"), migrated)
+
+    def test_migrates_intermediate_source_table(self):
+        import tomllib
+
+        self.config.write_text(
+            'working_directory = "state"\nlocal_artwork_sources = ["local"]\n'
+            '[artwork_sources]\nartsources = false\nyugipedia_verified = true\nyugipedia = false\n',
+            encoding="utf-8",
+        )
+        configure_working_directory(self.program)
+        settings = tomllib.loads(self.config.read_text(encoding="utf-8"))
+        self.assertEqual(settings["local_artwork_source_paths"], ["local"])
+        self.assertEqual(list(settings["artwork_sources"].items()), [
+            ("local_artwork_sources", False), ("yugipedia_verified", True), ("yugipedia", False),
+            ("ygoprodeck", True),
+        ])
 
     def test_config_can_target_an_existing_edopro_directory(self):
         self.config.write_text(

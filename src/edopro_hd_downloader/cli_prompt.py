@@ -19,7 +19,7 @@ from edopro_hd_downloader.preview import NATIVE_PREVIEWS, PLANNED_PREVIEWS, PREV
 CHAIN_SEPARATOR = re.compile(r"(?<!\\);")
 SUBCOMMANDS = {
     "art": ("list", "use", "reset"),
-    "artsources": ("list", "add", "remove", "check", "sync"),
+    "artsources": ("providers", "list", "add", "remove", "check", "sync"),
     "purge": ("--preview",),
     "purgeheavy": ("--preview",),
     "sync": ("now", "card", "set"),
@@ -58,6 +58,10 @@ class CommandCompleter(Completer):
             choices = ("--yugipedia", "--preview", "pin", "unpin") if command == "errata" and len(words) == 1 else ("--yugipedia",)
         elif command == "config":
             choices = config.boolean_setting_names() if len(words) == 1 else BOOLEAN_ACTIONS if len(words) == 2 else ()
+        elif command == "artsources" and len(words) == 1:
+            choices = (*SUBCOMMANDS["artsources"], *config.ARTWORK_PRIORITY)
+        elif command == "artsources" and len(words) == 2 and words[1] in config.ARTWORK_PRIORITY:
+            choices = BOOLEAN_ACTIONS
         elif len(words) == 1:
             choices = SUBCOMMANDS.get(command, ())
         else:

@@ -294,7 +294,7 @@ def install_archive_fallback(db, card, job):
 
 def artwork_fallback(db, card, job, providers, *, gallery=None, recent=False):
     for provider in providers:
-        if provider == "artsources":
+        if provider == "local_artwork_sources":
             outcome = install_archive_fallback(db, card, job)
         elif provider == "yugipedia_verified":
             if card.artwork or card.card_id not in VERIFIED_SCANS:

@@ -18,7 +18,7 @@ SOURCE_COMMENTS = """# Providers are tried from top to bottom for new or refresh
 """
 DEFAULT_ARTWORK_PRIORITY = {
     "ygoprodeck": True,
-    "artsources": True,
+    "local_artwork_sources": True,
     "yugipedia_verified": False,
     "yugipedia": False,
 }
@@ -35,7 +35,7 @@ working_directory = "edopro-hd-downloader"
 # The EDOPro directory contains pics, deck, and expansions.
 edopro_directory = "."
 # List preferred local paths first. Paths may point to folders or archive files.
-local_artwork_sources = []
+local_artwork_source_paths = []
 # Write a text transcript to the logs folder inside working_directory.
 logging_enabled = true
 
@@ -87,37 +87,54 @@ def assignment_span(original, key):
 
 
 def migrate_artwork_config(original, settings, config_path):
-    old_paths = isinstance(settings.get("artwork_sources"), list)
-    if not (old_paths or "artwork_priority" in settings or "yugipedia_enabled" in settings):
+    current = settings.get("artwork_sources", {})
+    old_paths_key = ("artwork_sources" if isinstance(current, list)
+                     else "local_artwork_sources" if "local_artwork_sources" in settings else None)
+    old_table = "artwork_priority" in settings or "yugipedia_enabled" in settings
+    renamed_provider = isinstance(current, dict) and "artsources" in current
+    if not (old_paths_key or old_table or renamed_provider):
         return original, settings
+
     expected = dict(settings)
     old_enabled = expected.pop("yugipedia_enabled", False)
     if type(old_enabled) is not bool:
         raise ValueError(f"Set the legacy yugipedia_enabled setting to true or false in {config_path}.")
     old_priority = expected.pop("artwork_priority", {})
-    if old_paths:
-        expected.setdefault("local_artwork_sources", expected.pop("artwork_sources"))
+    if old_paths_key:
+        expected.setdefault("local_artwork_source_paths", expected.pop(old_paths_key))
     has_new_table = "artwork_sources" in expected
-    if not has_new_table:
-        priority = provider_map(old_priority, config_path)
-        for key in ("yugipedia_verified", "yugipedia"):
-            priority[key] = old_enabled and old_priority.get(key, True)
+    if not has_new_table or renamed_provider:
+        source_values = expected["artwork_sources"] if has_new_table else old_priority
+        if not isinstance(source_values, dict):
+            raise ValueError(f"Set artwork_sources to a table in {config_path}.")
+        priority = {
+            ("local_artwork_sources" if key == "artsources" else key): value
+            for key, value in source_values.items()
+            if key != "artsources" or "local_artwork_sources" not in source_values
+        }
+        priority = provider_map(priority, config_path)
+        if not has_new_table:
+            for key in ("yugipedia_verified", "yugipedia"):
+                priority[key] = old_enabled and old_priority.get(key, True)
         expected["artwork_sources"] = priority
 
     updated = original
-    for key in ("artwork_sources", "yugipedia_enabled", "artwork_priority"):
-        if key not in settings or (key == "artwork_sources" and not old_paths):
-            continue
+    keys = [key for key in ("yugipedia_enabled", "artwork_priority") if key in settings]
+    if old_paths_key:
+        keys.insert(0, old_paths_key)
+    if renamed_provider:
+        keys.append("artwork_sources")
+    for key in keys:
         span = assignment_span(updated, key)
         if span:
             start, end = span
             text = updated[start:end]
-            replacement = text.replace(key, "local_artwork_sources", 1) if (
-                key == "artwork_sources" and "local_artwork_sources" not in settings
+            replacement = text.replace(key, "local_artwork_source_paths", 1) if (
+                key == old_paths_key and "local_artwork_source_paths" not in settings
             ) else ""
             updated = updated[:start] + replacement + updated[end:]
-        elif key == "artwork_priority":
-            section = re.search(r"(?ms)^[ \t]*\[artwork_priority\][^\n]*\n(.*?)(?=^[ \t]*\[|\Z)", updated)
+        elif key != old_paths_key:
+            section = re.search(rf"(?ms)^[ \t]*\[{key}\][^\n]*\n(.*?)(?=^[ \t]*\[|\Z)", updated)
             if section:
                 comments = "\n".join(line for line in section[1].splitlines() if line.lstrip().startswith("#"))
                 updated = updated[:section.start()] + (comments + "\n" if comments else "") + updated[section.end():]
@@ -125,8 +142,9 @@ def migrate_artwork_config(original, settings, config_path):
     updated = updated.replace(
         "# Default for Yugipedia artwork requests. alt --yugipedia overrides this.\n", ""
     ).replace("# Put preferred image providers first. The Yugipedia toggle still applies.\n", "")
-    updated = CONFIG_INTRO + updated.lstrip("\n")
-    if not has_new_table:
+    if not updated.startswith(CONFIG_INTRO):
+        updated = CONFIG_INTRO + updated.lstrip("\n")
+    if not has_new_table or renamed_provider:
         updated = updated.rstrip("\n") + "\n\n" + source_table(expected["artwork_sources"])
     if tomllib.loads(updated) != expected:
         raise ValueError(f"Could not migrate artwork settings in {config_path} without changing other settings.")
@@ -162,9 +180,9 @@ def configure_working_directory(program_path=None):
     edopro_directory = configured_path(settings, config_path, "edopro_directory", ".")
     if not edopro_directory.is_dir():
         raise ValueError(f"EDOPro directory does not exist: {edopro_directory}")
-    sources = settings.get("local_artwork_sources", [])
+    sources = settings.get("local_artwork_source_paths", [])
     if not isinstance(sources, list):
-        raise ValueError(f"Set local_artwork_sources to a list of paths in {config_path}.")
+        raise ValueError(f"Set local_artwork_source_paths to a list of paths in {config_path}.")
     artwork_sources = tuple(configured_path({"source": source}, config_path, "source") for source in sources)
     artwork_priority = provider_map(settings.get("artwork_sources", {}), config_path)
     boolean_values = {}
@@ -189,7 +207,7 @@ def artwork_provider_enabled(provider):
     if provider == "yugipedia":
         override = _yugipedia_allowed.get()
         return ARTWORK_PRIORITY[provider] if override is None else override
-    return ARTWORK_PRIORITY[provider] and (provider != "artsources" or bool(LOCAL_ARTWORK_SOURCES))
+    return ARTWORK_PRIORITY[provider] and (provider != "local_artwork_sources" or bool(LOCAL_ARTWORK_SOURCES))
 
 
 def artwork_provider_order():

@@ -5,7 +5,7 @@ This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiM
 ## 3.8.6
 
 - Generate a documented `[artwork_sources]` table and migrate legacy artwork settings while preserving provider order and effective access.
-- Control verified Yugipedia scans and gallery discovery independently. Store local paths in `local_artwork_sources`.
+- Control verified Yugipedia scans and gallery discovery independently. Use `artsources <provider>` to manage any provider flag. Store local paths in `local_artwork_source_paths`.
 
 ## 3.8.5
 

@@ -496,7 +496,7 @@ class ImagePolicyTest(unittest.TestCase):
         with (
             closing(open_manifest()) as db,
             patch.object(config, "ARTWORK_PRIORITY", {
-                "yugipedia_verified": True, "ygoprodeck": True, "artsources": False, "yugipedia": False,
+                "yugipedia_verified": True, "ygoprodeck": True, "local_artwork_sources": False, "yugipedia": False,
             }),
             patch("edopro_hd_downloader.web_access.yugipedia.make_request",
                   return_value=SimpleNamespace(content=scan)) as verified,

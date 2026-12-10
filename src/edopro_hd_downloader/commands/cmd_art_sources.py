@@ -14,6 +14,7 @@ from zipfile import BadZipFile
 from edopro_hd_downloader import config
 from edopro_hd_downloader.archive_art import archive_index, archive_revision, archive_scan, archive_session, directory_index, field_archive, field_location, is_archive_source, source_order
 from edopro_hd_downloader.console import progress_iter
+from edopro_hd_downloader.commands.cmd_config import BOOLEAN_ACTIONS, show_boolean_setting
 from edopro_hd_downloader.commands.typing import DownloaderCommand
 
 
@@ -24,6 +25,7 @@ from edopro_hd_downloader.web_access.jpeg_metadata import strip_exif
 
 
 ARTWORK_SOURCE_HELP = (
+    "Use artsources providers to list the provider order and artsources <provider> [status|enable|disable|toggle] to change a flag.\n"
     "Use artsources sync [ID ...], artsources check [ID], artsources list, artsources add <path>, or artsources remove <number or path>.\n"
     "Folders are searched recursively for images and archives.\n"
     "One possible source for Japanese artwork is Duelists Unite's Japanese Card Pics thread.\n"
@@ -151,7 +153,18 @@ def artwork_sources(user_input):
     _, _, args = user_input.partition(" ")
     args = args.lstrip()
     action, _, value = args.partition(" ")
+    action = action.casefold()
     value = value.strip()
+    if action == "providers" and not value:
+        for provider, enabled in config.ARTWORK_PRIORITY.items():
+            print(f"{provider} = {str(enabled).lower()}")
+        return []
+    if action in config.ARTWORK_PRIORITY:
+        operation = value.casefold() or "status"
+        if operation in BOOLEAN_ACTIONS:
+            return show_boolean_setting(config.ARTWORK_SETTING_PREFIX + action, operation)
+        print("Use artsources <provider> [status|enable|disable|toggle].")
+        return None
     if len(value) >= 2 and value[0] == value[-1] and value[0] in ('"', "'"):
         value = value[1:-1]
     sources = list(config.LOCAL_ARTWORK_SOURCES)
@@ -188,7 +201,7 @@ def artwork_sources(user_input):
             if source not in sources:
                 raise ValueError("That source is not configured.")
             sources.remove(source)
-        config.write_setting("local_artwork_sources", [str(path) for path in sources])
+        config.write_setting("local_artwork_source_paths", [str(path) for path in sources])
         config.LOCAL_ARTWORK_SOURCES = tuple(sources)
         print(f"{'Added' if action == 'add' else 'Removed'} artwork source {source}")
     except (OSError, ValueError) as error:
@@ -197,6 +210,6 @@ def artwork_sources(user_input):
 
 
 COMMAND_ART_SOURCES = DownloaderCommand(
-    "artsources", "checks, refreshes, lists, adds, or removes local artwork folders and archives", artwork_sources,
-    "artsources [list|add|remove|check|sync]",
+    "artsources", "manages artwork providers, folders, and archives", artwork_sources,
+    "artsources [providers|provider|list|add|remove|check|sync]",
 )
