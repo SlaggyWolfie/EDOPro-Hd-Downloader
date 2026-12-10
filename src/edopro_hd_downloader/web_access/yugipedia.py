@@ -1,9 +1,11 @@
 from datetime import datetime, timezone
+from importlib.resources import files
 from io import BytesIO
 from itertools import batched
 import json
 import re
 from time import time
+import tomllib
 from urllib.parse import urlsplit
 
 from PIL import Image
@@ -263,20 +265,19 @@ def card_scan(data, *, field=False, allow_small=False):
         return output.getvalue()
 
 
-# Exact EDOPro IDs for confirmed printings, including remapped artwork aliases.
-VERIFIED_SCANS = {
-    39030884: "d/de/DarkArmedDragonPunisher-UT01-JP-UR-EA.png",
-    57312334: "a/af/AmazonessCall-IMPH-JP-OP.png",
-    66247040: "b/b6/MindMirrorForce-UT01-JP-UR-EA.png",
-    101206080: "c/cc/SummerSchoolworkSuccessful-ROTA-EN-C-1E.png",
-    101403048: "5/51/KingofBeastsRisenfromtheValleyofFlames-IMPH-JP-OP.png",
-    101403130: "3/31/TheWingedDragonofRaSunGodofDarkness-IMPH-JP-PScR.png",
-    101403148: "3/30/KingofBeastsRisenfromtheValleyofFlames-IMPH-JP-PScR.png",
-    101404127: "2/29/BlueEyesChaosMAXIMUMDragon-PASO-JP-OP-EA.png",
+# Load the same package resource in source, wheel, and frozen builds.
+with files("edopro_hd_downloader").joinpath("verified-scans.toml").open("rb") as manifest:
+    _verified_manifest = tomllib.load(manifest)
+VERIFIED_SCANS = {int(code): scan["path"] for code, scan in _verified_manifest["cards"].items()}
+VERIFIED_ALIAS_IDS = {
+    int(code) for code, scan in _verified_manifest["cards"].items() if scan.get("alternate", False)
 }
-VERIFIED_ALIAS_IDS = VERIFIED_SCANS.keys() - {101206080, 101403048}
-ENDLESS_DARKNESS = 101404049
-ENDLESS_DARKNESS_SCAN = "d/d9/EndlessDarkness-PASO-JP-OP.png"
+CONFIRMED_EXTENDED = {
+    scan["extended_printing"]: "File:" + scan["path"].rsplit("/", 1)[-1]
+    for scan in _verified_manifest["cards"].values() if "extended_printing" in scan
+}
+_endless_darkness = _verified_manifest["endless_darkness"]
+ENDLESS_DARKNESS = _endless_darkness["id"]
 
 
 def verified_card_scan(card_id):
@@ -288,13 +289,12 @@ def verified_card_scan(card_id):
 
 
 def endless_darkness_crop():
-    url = "https://img.yugipedia.com/" + ENDLESS_DARKNESS_SCAN
+    url = "https://img.yugipedia.com/" + _endless_darkness["path"]
     data = make_request(url, headers=YUGIPEDIA_HEADERS, image=True).content
     with Image.open(BytesIO(card_scan(data))) as image:
-        if image.size != (480, 700):
+        if image.size != tuple(_endless_darkness["size"]):
             raise ValueError("Unexpected dimensions for the verified Endless Darkness scan")
-        # Bounds of the illustration inside this exact 480 × 700 printing.
-        crop = image.crop((59, 130, 421, 492))
+        crop = image.crop(tuple(_endless_darkness["crop"]))
         output = BytesIO()
         crop.save(output, format="JPEG", quality=95, subsampling=0)
     return url, output.getvalue()

@@ -1,0 +1,40 @@
+# Vetted exact EDOPro IDs. Paths are relative to https://img.yugipedia.com/.
+[cards.39030884]
+path = "d/de/DarkArmedDragonPunisher-UT01-JP-UR-EA.png"
+alternate = true
+
+[cards.57312334]
+path = "a/af/AmazonessCall-IMPH-JP-OP.png"
+alternate = true
+
+[cards.66247040]
+path = "b/b6/MindMirrorForce-UT01-JP-UR-EA.png"
+alternate = true
+
+[cards.101206080]
+path = "c/cc/SummerSchoolworkSuccessful-ROTA-EN-C-1E.png"
+
+[cards.101403048]
+path = "5/51/KingofBeastsRisenfromtheValleyofFlames-IMPH-JP-OP.png"
+
+# These IMPH extended scans have no EA marker in their filenames.
+[cards.101403130]
+path = "3/31/TheWingedDragonofRaSunGodofDarkness-IMPH-JP-PScR.png"
+alternate = true
+extended_printing = "IMPH-JP030"
+
+[cards.101403148]
+path = "3/30/KingofBeastsRisenfromtheValleyofFlames-IMPH-JP-PScR.png"
+alternate = true
+extended_printing = "IMPH-JP048"
+
+[cards.101404127]
+path = "2/29/BlueEyesChaosMAXIMUMDragon-PASO-JP-OP-EA.png"
+alternate = true
+
+[endless_darkness]
+id = 101404049
+path = "d/d9/EndlessDarkness-PASO-JP-OP.png"
+size = [480, 700]
+# Illustration bounds in this exact full-card scan.
+crop = [59, 130, 421, 492]

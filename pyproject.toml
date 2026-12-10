@@ -14,6 +14,9 @@ dynamic = ["version", "dependencies"]
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+edopro_hd_downloader = ["verified-scans.toml"]
+
 [tool.setuptools.dynamic]
 version = {attr = "edopro_hd_downloader.constants.DOWNLOADER_VERSION"}
 dependencies = {file = ["requirements.txt"]}

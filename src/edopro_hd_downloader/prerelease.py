@@ -27,16 +27,10 @@ from edopro_hd_downloader.tracker import RETIRED_REASON, image_path, image_recor
 from edopro_hd_downloader.web_access.downloader import ImageRequest, Outcome, artwork_fallback, card_request
 from edopro_hd_downloader.web_access.placeholders import is_card_back
 from edopro_hd_downloader.web_access.request_helper import DownloadPaused
-from edopro_hd_downloader.web_access.yugipedia import resolve_wiki_title
+from edopro_hd_downloader.web_access.yugipedia import CONFIRMED_EXTENDED, resolve_wiki_title
 
 DELTA_DATABASES = Path("repositories/delta-bagooska")
 TYPE_FIELD = 0x80000
-# These two Japanese scans are explicitly listed as extended printings in IMPH.
-# Their gallery filenames do not carry the usual EA marker.
-CONFIRMED_EXTENDED = {
-    "IMPH-JP030": "File:TheWingedDragonofRaSunGodofDarkness-IMPH-JP-PScR.png",
-    "IMPH-JP048": "File:KingofBeastsRisenfromtheValleyofFlames-IMPH-JP-PScR.png",
-}
 
 
 class PrereleaseCard(NamedTuple):

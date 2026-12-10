@@ -10,6 +10,7 @@ source = root / "src"
 analysis = Analysis(
     [str(source / "edopro_hd_downloader" / "__main__.py")],
     pathex=[str(source)],
+    datas=[(str(source / "edopro_hd_downloader" / "verified-scans.toml"), "edopro_hd_downloader")],
 )
 archive = PYZ(analysis.pure)
 executable = EXE(
