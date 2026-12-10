@@ -1,14 +1,62 @@
 # Vetted exact EDOPro IDs. Paths are relative to https://img.yugipedia.com/.
+[cards.2419597]
+path = "e/ea/Number101SilentHonorARKSoulAsylum-UT01-JP-OP.png"
+alternate = true
+
+[cards.10000091]
+path = "2/20/TheWingedDragonofRaImmortalPhoenix-IMPH-JP-OP.png"
+alternate = true
+
+[cards.15845915]
+path = "2/2a/MagiciansofBondsandUnity-AGOV-EN-QCScR-1E.png"
+alternate = true
+
+[cards.15845916]
+path = "2/20/MagiciansofBondsandUnity-PHNI-EN-QCScR-1E.png"
+alternate = true
+
+[cards.15845917]
+path = "8/8d/MagiciansofBondsandUnity-LEDE-JP-QCScR.png"
+alternate = true
+
+[cards.33396951]
+path = "0/01/ExodiatheForbiddenOne-25LP-JP-OP-AA.png"
+alternate = true
+
 [cards.39030884]
 path = "d/de/DarkArmedDragonPunisher-UT01-JP-UR-EA.png"
+alternate = true
+
+[cards.46986409]
+path = "c/c3/DarkMagician-2026-JP-UR.png"
+alternate = true
+
+[cards.46986412]
+path = "7/7d/DarkMagician-TD01-JP-QCScR.png"
 alternate = true
 
 [cards.57312334]
 path = "a/af/AmazonessCall-IMPH-JP-OP.png"
 alternate = true
 
+[cards.59242459]
+path = "1/13/ExosistersMagnifica-LOCH-JP-OP.png"
+alternate = true
+
 [cards.66247040]
 path = "b/b6/MindMirrorForce-UT01-JP-UR-EA.png"
+alternate = true
+
+[cards.89631134]
+path = "d/d5/BlueEyesWhiteDragon-SSC1-JP-NPR.png"
+alternate = true
+
+[cards.89631135]
+path = "7/76/BlueEyesWhiteDragon-NYC1-JP-OP.png"
+alternate = true
+
+[cards.89631138]
+path = "6/62/BlueEyesWhiteDragon-QCPC-JP-OP.png"
 alternate = true
 
 [cards.101206080]
@@ -28,13 +76,46 @@ path = "3/30/KingofBeastsRisenfromtheValleyofFlames-IMPH-JP-PScR.png"
 alternate = true
 extended_printing = "IMPH-JP048"
 
+[cards.101404010]
+path = "1/1a/InfernityDwarfZERO-PASO-JP-OP.png"
+
+[cards.101404011]
+path = "3/36/InfernityNecromancerZERO-PASO-JP-OP.png"
+
+[cards.101404012]
+path = "a/af/InfernityArchfiendZERO-PASO-JP-OP.png"
+
+[cards.101404013]
+path = "c/c3/InfernityDestroyerZERO-PASO-JP-OP.png"
+
+[cards.101404036]
+path = "a/ab/HundredEyesDragontheEyesoftheUnderworld-PASO-JP-OP.png"
+
+[cards.101404037]
+path = "4/4e/DarkTunerInfernityNightmare-PASO-JP-OP.png"
+
+[cards.101404038]
+path = "c/c8/EarthboundTitanCcapacApu-PASO-JP-OP.png"
+
+[cards.101404054]
+path = "c/ce/SatisfactionPride-PASO-JP-OP.png"
+
+[cards.101404055]
+path = "6/66/ZeroSatisfaction-PASO-JP-OP.png"
+
+[cards.101404074]
+path = "6/61/MaxSatisfaction-PASO-JP-OP.png"
+
 [cards.101404127]
 path = "2/29/BlueEyesChaosMAXIMUMDragon-PASO-JP-OP-EA.png"
 alternate = true
 
-[endless_darkness]
-id = 101404049
+[field_crops.101404049]
 path = "d/d9/EndlessDarkness-PASO-JP-OP.png"
 size = [480, 700]
 # Illustration bounds in this exact full-card scan.
+crop = [59, 130, 421, 492]
+
+[field_crops.101404054]
+size = [480, 700]
 crop = [59, 130, 421, 492]

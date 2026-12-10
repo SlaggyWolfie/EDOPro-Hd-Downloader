@@ -2,6 +2,11 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.8.5
+
+- Add verified alternate and Pride and Soul prerelease scans.
+- Derive a Satisfaction Pride Field Spell crop from its verified full-card scan when a standalone crop is unavailable.
+
 ## 3.8.4
 
 - Bundle verified Yugipedia scan mappings and crop metadata as a package manifest.

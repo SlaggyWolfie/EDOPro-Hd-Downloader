@@ -276,8 +276,7 @@ CONFIRMED_EXTENDED = {
     scan["extended_printing"]: "File:" + scan["path"].rsplit("/", 1)[-1]
     for scan in _verified_manifest["cards"].values() if "extended_printing" in scan
 }
-_endless_darkness = _verified_manifest["endless_darkness"]
-ENDLESS_DARKNESS = _endless_darkness["id"]
+VERIFIED_FIELD_CROPS = {int(code): crop for code, crop in _verified_manifest["field_crops"].items()}
 
 
 def verified_card_scan(card_id):
@@ -288,13 +287,14 @@ def verified_card_scan(card_id):
     return url, card_scan(response.content, allow_small=True)
 
 
-def endless_darkness_crop():
-    url = "https://img.yugipedia.com/" + _endless_darkness["path"]
+def verified_field_crop(card_id):
+    crop_spec = VERIFIED_FIELD_CROPS[card_id]
+    url = "https://img.yugipedia.com/" + (crop_spec.get("path") or VERIFIED_SCANS[card_id])
     data = make_request(url, headers=YUGIPEDIA_HEADERS, image=True).content
     with Image.open(BytesIO(card_scan(data))) as image:
-        if image.size != tuple(_endless_darkness["size"]):
-            raise ValueError("Unexpected dimensions for the verified Endless Darkness scan")
-        crop = image.crop(tuple(_endless_darkness["crop"]))
+        if image.size != tuple(crop_spec["size"]):
+            raise ValueError("Unexpected dimensions for the verified Field Spell scan")
+        crop = image.crop(tuple(crop_spec["crop"]))
         output = BytesIO()
         crop.save(output, format="JPEG", quality=95, subsampling=0)
     return url, output.getvalue()

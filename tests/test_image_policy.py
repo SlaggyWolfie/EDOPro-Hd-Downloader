@@ -533,6 +533,30 @@ class ImagePolicyTest(unittest.TestCase):
                 self.assertGreater(crop.getpixel((180, 180))[2], 240)
                 self.assertFalse(crop.getexif())
 
+    def test_satisfaction_pride_crop_uses_verified_source_with_general_discovery_disabled(self):
+        from edopro_hd_downloader import config
+
+        card = DownloadCard(101404054, True)
+        path = Path("pics/field/101404054.jpg")
+        full = Image.new("RGB", (480, 700), "red")
+        full.paste("blue", (59, 130, 421, 492))
+        with (
+            closing(open_manifest()) as db,
+            patch.object(config, "ARTWORK_PRIORITY", {**config.ARTWORK_PRIORITY, "yugipedia": False}),
+            patch("edopro_hd_downloader.web_access.downloader.find_card_scan") as gallery,
+            patch("edopro_hd_downloader.web_access.yugipedia.make_request",
+                  return_value=SimpleNamespace(content=jpeg(full))) as request,
+        ):
+            mark_unavailable(db, path, card.card_id, "missing crop",
+                             "https://images.ygoprodeck.com/images/cards_cropped/101404054.jpg")
+            self.assertEqual(list(download_batch(db, [card]))[0].outcome, Outcome.SAVED)
+            gallery.assert_not_called()
+            self.assertIn("SatisfactionPride-PASO-JP-OP.png", request.call_args.args[0])
+            with Image.open(path) as crop:
+                self.assertEqual(crop.size, (362, 362))
+                self.assertGreater(crop.getpixel((180, 180))[2], 240)
+                self.assertFalse(crop.getexif())
+
     def test_errata_preview_and_manual_pin_preserve_and_track_artwork(self):
         module = "edopro_hd_downloader.commands.cmd_pre_errata"
         path = Path("pics/77.jpg")

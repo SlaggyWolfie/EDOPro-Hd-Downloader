@@ -24,7 +24,7 @@ from edopro_hd_downloader.web_access.jpeg_metadata import strip_exif
 from edopro_hd_downloader.web_access.placeholders import is_card_back
 from edopro_hd_downloader.web_access.request_helper import DownloadPaused, make_request
 from edopro_hd_downloader.web_access.yugipedia import (
-    ENDLESS_DARKNESS, VERIFIED_ALIAS_IDS, VERIFIED_SCANS, endless_darkness_crop, find_card_scan, verified_card_scan,
+    VERIFIED_ALIAS_IDS, VERIFIED_FIELD_CROPS, VERIFIED_SCANS, find_card_scan, verified_card_scan, verified_field_crop,
 )
 
 IMAGE_WORKERS = 32
@@ -298,12 +298,12 @@ def artwork_fallback(db, card, job, providers, *, gallery=None, recent=False):
             outcome = install_archive_fallback(db, card, job)
         elif provider == "yugipedia_verified":
             if card.artwork or card.card_id not in VERIFIED_SCANS:
-                if not (card.artwork and card.card_id == ENDLESS_DARKNESS
+                if not (card.artwork and card.card_id in VERIFIED_FIELD_CROPS
                         and not config.artwork_provider_enabled("yugipedia")):
                     continue
             outcome = install_yugipedia_fallback(db, card, job, provider=provider)
         elif provider == "yugipedia":
-            if recent and not (card.artwork and card.card_id == ENDLESS_DARKNESS):
+            if recent and not (card.artwork and card.card_id in VERIFIED_FIELD_CROPS):
                 continue
             lookup = gallery() if gallery else (None, None)
             if lookup is None:
@@ -358,16 +358,16 @@ def install_yugipedia_fallback(db, card, job, *, name=None, scan_options=None, p
             cropped = False
             if provider == "yugipedia_verified":
                 cropped = card.artwork
-                scan = endless_darkness_crop() if cropped else verified_card_scan(card.card_id)
+                scan = verified_field_crop(card.card_id) if cropped else verified_card_scan(card.card_id)
             else:
                 scan = find_card_scan(
                     db, name or (identity[0] if identity else card_name(db, card.card_id)),
                     field=card.artwork, **(scan_options or {}),
                 )
-                cropped = (scan is None and card.artwork and card.card_id == ENDLESS_DARKNESS
+                cropped = (scan is None and card.artwork and card.card_id in VERIFIED_FIELD_CROPS
                            and config.artwork_provider_enabled("yugipedia_verified"))
                 if cropped:
-                    scan = endless_darkness_crop()
+                    scan = verified_field_crop(card.card_id)
         if scan:
             source, data = scan
             if card.artwork:
