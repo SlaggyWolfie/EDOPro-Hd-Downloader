@@ -22,7 +22,7 @@ from edopro_hd_downloader.extended_art import extended_files, extended_sets, mar
 from edopro_hd_downloader.commands.cmd_pre_errata import ranked_printings, read_errata_cards, run_pre_errata
 from edopro_hd_downloader.commands.typing import DownloadCard
 from edopro_hd_downloader.sync import normalize
-from edopro_hd_downloader.tracker import open_manifest
+from edopro_hd_downloader.tracker import mark_unavailable, open_manifest
 from edopro_hd_downloader.web_access.downloader import DownloadResult, Outcome, UnavailableImage, download_batch
 from edopro_hd_downloader.web_access.placeholders import CARD_BACKS, is_card_back
 from edopro_hd_downloader.web_access.yugipedia import card_scan, find_card_scan
@@ -457,6 +457,58 @@ class ImagePolicyTest(unittest.TestCase):
             self.assertEqual(list(download_batch(db, [card]))[0].outcome, Outcome.CACHED)
             primary.assert_called_once()
             fallback.assert_called_once()
+
+    def test_tournament_placeholder_ids_skip_downloads(self):
+        cards = [DownloadCard(code, False) for code in range(149694341, 149694350)]
+        with closing(open_manifest()) as db, patch(
+            "edopro_hd_downloader.web_access.downloader.make_request"
+        ) as request:
+            self.assertEqual(list(download_batch(db, cards)), [
+                DownloadResult(card, Outcome.TOURNAMENT_PLACEHOLDER) for card in cards
+            ])
+            request.assert_not_called()
+
+    def test_verified_scan_retries_yugipedia_after_cached_primary_miss(self):
+        card = DownloadCard(101206080, False)
+        path = Path("pics/101206080.jpg")
+        primary_url = "https://images.ygoprodeck.com/images/cards/101206080.jpg"
+        scan = jpeg(Image.new("RGB", (473, 696), "orange"))
+        with (
+            closing(open_manifest()) as db,
+            patch("edopro_hd_downloader.web_access.yugipedia.make_request",
+                  return_value=SimpleNamespace(content=scan)) as request,
+            patch("edopro_hd_downloader.web_access.downloader.make_request") as primary,
+        ):
+            mark_unavailable(db, path, card.card_id, "card-back placeholder", primary_url)
+            self.assertEqual(list(download_batch(db, [card]))[0].outcome, Outcome.SAVED)
+            self.assertEqual(path.read_bytes(), scan)
+            self.assertEqual(list(download_batch(db, [card]))[0].outcome, Outcome.CACHED)
+            primary.assert_not_called()
+            self.assertIn("SummerSchoolworkSuccessful", request.call_args.args[0])
+            request.assert_called_once()
+
+    def test_endless_darkness_crops_full_card_only_after_standalone_miss(self):
+        card = DownloadCard(101404049, True)
+        path = Path("pics/field/101404049.jpg")
+        full = Image.new("RGB", (480, 700), "red")
+        full.paste("blue", (59, 130, 421, 492))
+        primary_url = "https://images.ygoprodeck.com/images/cards_cropped/101404049.jpg"
+        with (
+            closing(open_manifest()) as db,
+            patch("edopro_hd_downloader.web_access.downloader.find_card_scan",
+                  return_value=None) as standalone,
+            patch("edopro_hd_downloader.web_access.yugipedia.make_request",
+                  return_value=SimpleNamespace(content=jpeg(full))) as request,
+        ):
+            mark_unavailable(db, path, card.card_id, "image URL returned HTTP 404", primary_url)
+            self.assertEqual(list(download_batch(db, [card]))[0].outcome, Outcome.SAVED)
+            standalone.assert_called_once()
+            self.assertTrue(standalone.call_args.kwargs["field"])
+            request.assert_called_once()
+            with Image.open(path) as crop:
+                self.assertEqual(crop.size, (362, 362))
+                self.assertGreater(crop.getpixel((180, 180))[2], 240)
+                self.assertFalse(crop.getexif())
 
     def test_errata_preview_and_manual_pin_preserve_and_track_artwork(self):
         module = "edopro_hd_downloader.commands.cmd_pre_errata"

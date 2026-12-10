@@ -15,7 +15,7 @@ import requests
 from edopro_hd_downloader import config
 from edopro_hd_downloader.archive_art import archive_revision, archive_scan, is_archive_source
 from edopro_hd_downloader.commands.typing import DownloadCard
-from edopro_hd_downloader.card_identity import api_identity, card_name, is_anime_or_vg_id, is_ignored_id, is_rush_id, is_tbr_id
+from edopro_hd_downloader.card_identity import api_identity, card_name, is_anime_or_vg_id, is_ignored_id, is_rush_id, is_tbr_id, is_tournament_placeholder_id
 from edopro_hd_downloader.console import detail, measure_step, work_step
 from edopro_hd_downloader.id_conversor import convert_id
 from edopro_hd_downloader.run_results import image_result
@@ -23,7 +23,9 @@ from edopro_hd_downloader.tracker import RETIRED_REASON, image_path, image_recor
 from edopro_hd_downloader.web_access.jpeg_metadata import strip_exif
 from edopro_hd_downloader.web_access.placeholders import is_card_back
 from edopro_hd_downloader.web_access.request_helper import DownloadPaused, make_request
-from edopro_hd_downloader.web_access.yugipedia import find_card_scan
+from edopro_hd_downloader.web_access.yugipedia import (
+    ENDLESS_DARKNESS, VERIFIED_SCANS, endless_darkness_crop, find_card_scan, verified_card_scan,
+)
 
 IMAGE_WORKERS = 32
 IMAGE_ERRORS = (OSError, ValueError, requests.RequestException)
@@ -42,6 +44,7 @@ class Outcome(Enum):
     RECENTLY_UNAVAILABLE = auto()
     RUSH = auto()
     TBR = auto()
+    TOURNAMENT_PLACEHOLDER = auto()
     ANIME_OR_VG = auto()
     RETIRED = auto()
     DUPLICATE = auto()
@@ -238,6 +241,8 @@ def fetch_image(db, path, source, *, refresh=False, force=False):
 
 
 def card_request(db, card, *, source=None, refresh=False):
+    if is_tournament_placeholder_id(card.card_id):
+        return Outcome.TOURNAMENT_PLACEHOLDER
     if is_tbr_id(card.card_id) or is_tbr_id(convert_id(card.card_id)):
         return Outcome.TBR
     if is_anime_or_vg_id(card.card_id) or is_anime_or_vg_id(convert_id(card.card_id)):
@@ -294,12 +299,25 @@ def archive_after_recent_miss(db, card, source):
     return install_archive_fallback(db, card, job) if isinstance(job, ImageRequest) else None
 
 
+def fallback_after_recent_miss(db, card, source):
+    outcome = archive_after_recent_miss(db, card, source)
+    if outcome is not None or not config.yugipedia_available():
+        return outcome
+    if not (card.artwork and card.card_id == ENDLESS_DARKNESS
+            or not card.artwork and card.card_id in VERIFIED_SCANS):
+        return None
+    job = card_request(db, card, source=source, refresh=True)
+    if isinstance(job, ImageRequest):
+        return install_yugipedia_fallback(db, card, job)
+    return None
+
+
 def install_yugipedia_fallback(db, card, job, *, name=None, scan_options=None):
     if not config.yugipedia_available() or urlsplit(job.source).hostname != "images.ygoprodeck.com":
         return None
     identity = api_identity(db, card.card_id)
     # An alternate image ID must not silently get the base card's artwork.
-    if name is None and identity and identity[1] != card.card_id:
+    if name is None and identity and identity[1] != card.card_id and card.card_id not in VERIFIED_SCANS:
         explicitly_mapped = db.execute(
             "SELECT 1 FROM catalogue WHERE id = ? AND json_extract(record, '$.beta_id') = ?",
             (identity[1], card.card_id),
@@ -308,17 +326,23 @@ def install_yugipedia_fallback(db, card, job, *, name=None, scan_options=None):
             return None
     try:
         with work_step("Yugipedia: looking up Field Spell crop" if card.artwork else "Yugipedia: looking up card scan"):
-            scan = find_card_scan(
-                db, name or (identity[0] if identity else card_name(db, card.card_id)),
-                field=card.artwork, **(scan_options or {}),
-            )
+            scan = None if card.artwork else verified_card_scan(card.card_id)
+            if scan is None:
+                scan = find_card_scan(
+                    db, name or (identity[0] if identity else card_name(db, card.card_id)),
+                    field=card.artwork, **(scan_options or {}),
+                )
+            cropped = scan is None and card.artwork and card.card_id == ENDLESS_DARKNESS
+            if cropped:
+                scan = endless_darkness_crop()
         if scan:
             source, data = scan
             if card.artwork:
                 data = strip_exif(data)
             with db:
                 changed = save_image(db, job._replace(source=source), (data, None, None))
-            detail(f"{job.path.as_posix()} (ID {card.card_id}) - used Yugipedia scan. {source}")
+            action = "cropped Yugipedia full-card scan" if cropped else "used Yugipedia scan"
+            detail(f"{job.path.as_posix()} (ID {card.card_id}) - {action}. {source}")
             if not changed:
                 return Outcome.UNCHANGED
             return Outcome.REPLACED if job.digest else Outcome.SAVED
@@ -336,7 +360,7 @@ def install_yugipedia_fallback(db, card, job, *, name=None, scan_options=None):
 def download_image(db, card, *, source=None, refresh=False):
     job = card_request(db, card, source=source, refresh=refresh)
     if job is Outcome.RECENTLY_UNAVAILABLE:
-        return archive_after_recent_miss(db, card, source) in (Outcome.SAVED, Outcome.REPLACED)
+        return fallback_after_recent_miss(db, card, source) in (Outcome.SAVED, Outcome.REPLACED)
     if isinstance(job, Outcome):
         return False
     try:
@@ -369,7 +393,7 @@ def download_batch(db, cards, *, sources=None, refresh=False):
                         source = sources.get((card.card_id, card.artwork))
                         job = card_request(db, card, source=source, refresh=refresh)
                     if job is Outcome.RECENTLY_UNAVAILABLE:
-                        yield DownloadResult(card, archive_after_recent_miss(db, card, source) or job)
+                        yield DownloadResult(card, fallback_after_recent_miss(db, card, source) or job)
                         continue
                     if isinstance(job, Outcome):
                         yield DownloadResult(card, job)

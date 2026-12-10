@@ -93,8 +93,13 @@ def is_anime_or_vg_id(card_id):
     return card_id in ANIME_OR_VG_IDS
 
 
+def is_tournament_placeholder_id(card_id):
+    # YGOPRODeck uses these for unrevealed cards in tournament deck lists.
+    return 149694341 <= card_id <= 149694349
+
+
 def is_ignored_id(card_id):
-    return is_tbr_id(card_id) or is_anime_or_vg_id(card_id)
+    return is_tbr_id(card_id) or is_anime_or_vg_id(card_id) or is_tournament_placeholder_id(card_id)
 
 
 def api_identity(db, card_id):

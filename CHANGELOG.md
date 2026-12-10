@@ -2,6 +2,12 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.8.2
+
+- Ignore the nine YGOPRODeck tournament deck-list placeholders.
+- Use verified Yugipedia scans for selected prerelease and alternate artwork and for Fireworks Celebration under its released name.
+- Crop Endless Darkness from the verified full-card scan when a standalone crop is unavailable.
+
 ## 3.8.1
 
 - Run alternate artwork discovery at the end of `all`.

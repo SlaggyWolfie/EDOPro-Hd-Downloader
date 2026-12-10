@@ -28,7 +28,7 @@ from edopro_hd_downloader.web_access.downloader import (
     ImageRequest, Outcome, card_request, install_yugipedia_fallback, save_image, transfer_image,
 )
 from edopro_hd_downloader.web_access.request_helper import DownloadPaused, make_request
-from edopro_hd_downloader.web_access.yugipedia import find_card_scan
+from edopro_hd_downloader.web_access.yugipedia import VERIFIED_SCANS, find_card_scan, verified_card_scan
 
 LOOKUP_WORKERS = 8
 NO_MATCH = "No card matching your query was found"
@@ -236,15 +236,16 @@ def finish_unmatched(unmatched, aliases):
                     "SELECT reason FROM unavailable_images WHERE path = ?", (path.as_posix(),)
                 ).fetchone()
                 retry = parent is not None and previous and previous["reason"] == "no safe artwork match for this ID"
-                job = card_request(db, card, refresh=bool(retry))
+                job = card_request(db, card, refresh=bool(retry) or code in VERIFIED_SCANS)
                 if job is Outcome.RECENTLY_UNAVAILABLE or job is Outcome.RETIRED:
                     continue
                 if isinstance(job, ImageRequest):
-                    matcher = alias_artwork_matcher(code, parent) if parent is not None else None
-                    if parent is not None and matcher is None:
+                    verified = code in VERIFIED_SCANS
+                    matcher = alias_artwork_matcher(code, parent) if parent is not None and not verified else None
+                    if parent is not None and matcher is None and not verified:
                         with db:
                             record_artwork_attempt(db, path, "Project Ignis", "missing or inconclusive reference artwork")
-                    if parent is None or matcher is not None:
+                    if verified or parent is None or matcher is not None:
                         if install_yugipedia_fallback(
                             db, card, job, name=name, scan_options={"matches_artwork": matcher}
                         ) is not None:
@@ -360,6 +361,9 @@ def find_stock_upgrade(db, code, parent, path, stock):
 
     if not config.yugipedia_available():
         return None
+    verified = verified_card_scan(code)
+    if verified is not None and larger(verified[1]):
+        return verified
     matcher = alias_artwork_matcher(code, parent, stock)
     if matcher is not None:
         return find_card_scan(db, local_card_name(parent), matches_artwork=lambda data: larger(data) and matcher(data))

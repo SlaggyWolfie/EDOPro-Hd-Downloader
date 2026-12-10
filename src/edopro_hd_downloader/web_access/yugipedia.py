@@ -263,6 +263,42 @@ def card_scan(data, *, field=False, allow_small=False):
         return output.getvalue()
 
 
+# Exact EDOPro IDs for confirmed printings, including remapped artwork aliases.
+VERIFIED_SCANS = {
+    39030884: "d/de/DarkArmedDragonPunisher-UT01-JP-UR-EA.png",
+    57312334: "a/af/AmazonessCall-IMPH-JP-OP.png",
+    66247040: "b/b6/MindMirrorForce-UT01-JP-UR-EA.png",
+    101206080: "c/cc/SummerSchoolworkSuccessful-ROTA-EN-C-1E.png",
+    101403048: "5/51/KingofBeastsRisenfromtheValleyofFlames-IMPH-JP-OP.png",
+    101403130: "3/31/TheWingedDragonofRaSunGodofDarkness-IMPH-JP-PScR.png",
+    101403148: "3/30/KingofBeastsRisenfromtheValleyofFlames-IMPH-JP-PScR.png",
+    101404127: "2/29/BlueEyesChaosMAXIMUMDragon-PASO-JP-OP-EA.png",
+}
+ENDLESS_DARKNESS = 101404049
+ENDLESS_DARKNESS_SCAN = "d/d9/EndlessDarkness-PASO-JP-OP.png"
+
+
+def verified_card_scan(card_id):
+    if not config.yugipedia_available() or card_id not in VERIFIED_SCANS:
+        return None
+    url = "https://img.yugipedia.com/" + VERIFIED_SCANS[card_id]
+    response = make_request(url, headers=YUGIPEDIA_HEADERS, image=True)
+    return url, card_scan(response.content, allow_small=True)
+
+
+def endless_darkness_crop():
+    url = "https://img.yugipedia.com/" + ENDLESS_DARKNESS_SCAN
+    data = make_request(url, headers=YUGIPEDIA_HEADERS, image=True).content
+    with Image.open(BytesIO(card_scan(data))) as image:
+        if image.size != (480, 700):
+            raise ValueError("Unexpected dimensions for the verified Endless Darkness scan")
+        # Bounds of the illustration inside this exact 480 × 700 printing.
+        crop = image.crop((59, 130, 421, 492))
+        output = BytesIO()
+        crop.save(output, format="JPEG", quality=95, subsampling=0)
+    return url, output.getvalue()
+
+
 def find_card_scan(db, name, *, field=False, expected=None, allow_small=False,
                    preferred_set=None, required_file=None, excluded_file=None, extended=False, matches_artwork=None):
     if not config.yugipedia_available() or not name or name == "name unavailable" or "|" in name or not any(char.isalnum() for char in name):
