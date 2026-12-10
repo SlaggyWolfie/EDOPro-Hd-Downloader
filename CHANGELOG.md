@@ -2,34 +2,43 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
-## 3.8.6
+## 3.9.0
+
+Adds configurable artwork providers, bundled verified scans, more alternate and prerelease art, and a complete `all` workflow. [Release and downloads](https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/releases/tag/3.9.0) · [Changes since 3.8.0](https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/compare/3.8.0...3.9.0)
+
+### 3.8.6
 
 - Generate a documented `[artwork_sources]` table and migrate legacy artwork settings while preserving provider order and effective access.
 - Control verified Yugipedia scans and gallery discovery independently. Use `artsources <provider>` to manage any provider flag. Store local paths in `local_artwork_source_paths`.
 
-## 3.8.5
+### 3.8.5
 
 - Add verified alternate and Pride and Soul prerelease scans.
 - Derive a Satisfaction Pride Field Spell crop from its verified full-card scan when a standalone crop is unavailable.
 
-## 3.8.4
+### 3.8.4
 
 - Bundle verified Yugipedia scan mappings and crop metadata as a package manifest.
 
-## 3.8.3
+### 3.8.3
 
 - Configure image source priority and enable or disable curated Yugipedia files separately from live discovery.
 
-## 3.8.2
+### 3.8.2
 
 - Ignore the nine YGOPRODeck tournament deck-list placeholders.
 - Use verified Yugipedia scans for selected prerelease and alternate artwork and for Fireworks Celebration under its released name.
 - Crop Endless Darkness from the verified full-card scan when a standalone crop is unavailable.
 
-## 3.8.1
+### 3.8.1
 
 - Run alternate artwork discovery at the end of `all`.
 - Add `bye` as an alias for `exit`.
+
+### Windows release workflow
+
+- Move checkout, Python setup, and artifact actions to Node.js 24.
+- Add a validation-only mode that builds and transfers artifacts without staging a release.
 
 ## 3.8.0
 
