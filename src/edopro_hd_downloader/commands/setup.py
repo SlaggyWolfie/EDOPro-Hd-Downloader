@@ -12,7 +12,7 @@ from edopro_hd_downloader.commands.cmd_cleanexif import COMMAND_CLEANEXIF
 from edopro_hd_downloader.commands.cmd_config import COMMAND_CONFIG
 from edopro_hd_downloader.commands.cmd_clear import COMMAND_CLEAR
 from edopro_hd_downloader.commands.cmd_deck import COMMAND_DECK
-from edopro_hd_downloader.commands.cmd_exit import COMMAND_EXIT
+from edopro_hd_downloader.commands.cmd_exit import COMMAND_BYE, COMMAND_EXIT
 from edopro_hd_downloader.commands.cmd_force import COMMAND_FORCE
 from edopro_hd_downloader.commands.cmd_card_links import COMMAND_YGOPRODECK, COMMAND_YUGIPEDIA
 from edopro_hd_downloader.commands.cmd_help import COMMAND_HELP, HELP_ALIASES
@@ -34,6 +34,7 @@ def setup_commands():
 	CommandHandler.add_command(COMMAND_ALLFIELDS)
 	CommandHandler.add_command(COMMAND_DECK)
 	CommandHandler.add_command(COMMAND_EXIT)
+	CommandHandler.add_command(COMMAND_BYE)
 	CommandHandler.add_command(COMMAND_FORCE)
 	CommandHandler.add_command(COMMAND_SILENT)
 	CommandHandler.add_command(COMMAND_HELP)

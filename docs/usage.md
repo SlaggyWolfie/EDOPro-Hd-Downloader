@@ -27,8 +27,8 @@ Press Tab in an interactive terminal to complete commands and supported argument
 | --- | --- |
 | `deck <name or path>` | Download images for an EDOPro deck. Names are looked up in `deck/`. Relative file paths start at the configured EDOPro directory. |
 | `allcards`, `allfields`, `alltokens` | Download card images, cropped Field Spell art, or token images. |
-| `all` | Initialize sync on first use, download card images and Field Spell art, process local prerelease entries using `prerelease`. Run `alt` separately for alternate and extended artwork discovery. |
-| `allnoprerelease` | Run `all` with the dedicated prerelease stage omitted. |
+| `all` | Initialize sync on first use, download card images and Field Spell art, process local prerelease entries using `prerelease`. Then run `alt` for alternate and extended artwork discovery. |
+| `allnoprerelease` | Run the catalogue and bulk download stages of `all`. |
 | `allbase` | Download only card images and Field Spell art. |
 | `silent <input>` | Show a live counter and activity for a deck or download command. Redirected output uses plain text. Can be combined with `force`. |
 | `force <input>` | Refresh a deck or bulk download unconditionally. Selected artwork overrides still apply. |
@@ -50,7 +50,7 @@ Press Tab in an interactive terminal to complete commands and supported argument
 | `clear` | Reset all downloader database state. Keep image and configuration files. |
 | `cleanexif` | Remove EXIF from existing Field Spell JPEGs. |
 | `checkupdate` | Compare the running version with the latest published GitHub release and show its link if newer. |
-| `exit` | Exit. |
+| `exit`, `bye` | Exit. |
 
 Use `why <ID> [more IDs]` to inspect installed artwork, EDOPro aliases, and recorded provider results offline. Per-provider results are recorded as lookups run. Earlier runs may only have a saved source or an unavailable reason.
 

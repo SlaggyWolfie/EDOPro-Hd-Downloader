@@ -11,3 +11,5 @@ COMMAND_EXIT = DownloaderCommand(
     help_text="closes the program",
     action=__cmd_exit_action
 )
+
+COMMAND_BYE = COMMAND_EXIT._replace(name="bye", help_text="same as exit")

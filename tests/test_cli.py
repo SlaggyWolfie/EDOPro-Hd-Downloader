@@ -190,7 +190,7 @@ class CliTest(unittest.TestCase):
         prerelease = (DownloadCard(12, False),)
         events, output = self.run_cli("allbase", "all", "allnoprerelease")
         self.assertEqual(events, [
-            base, "sync", base, "prerelease", prerelease, base,
+            base, "sync", base, "prerelease", prerelease, "altarts", (DownloadCard(11, False),), base,
         ])
         self.assertIn("Download batch finished: 2/2 handled", output)
         self.assertIn("2 new images saved", output)
@@ -198,7 +198,7 @@ class CliTest(unittest.TestCase):
     def test_chained_commands_run_in_order_with_independent_modifiers(self):
         forced = (DownloadCard(10, False, True), DownloadCard(20, True, True))
         normal = (DownloadCard(10, False), DownloadCard(20, True))
-        events, output = self.run_cli("silent force allbase; allbase; exit; allbase")
+        events, output = self.run_cli("silent force allbase; allbase; bye; allbase")
         self.assertEqual(events, [forced, normal])
         self.assertEqual(output.count("Image detail from test batch."), 1)
         self.assertEqual(command_chain(r" Deck\; Variant ; ; help "), ["Deck; Variant", "help"])
@@ -281,7 +281,8 @@ class CliTest(unittest.TestCase):
     def test_force_all_and_pause(self):
         base = (DownloadCard(10, False, True), DownloadCard(20, True, True))
         events, _ = self.run_cli("force all")
-        self.assertEqual(events, ["sync", base, "prerelease", (DownloadCard(12, False, True),)])
+        self.assertEqual(events, ["sync", base, "prerelease", (DownloadCard(12, False, True),),
+                                  "altarts", (DownloadCard(11, False, True),)])
         events, output = self.run_cli("all", paused=True)
         self.assertEqual(events, ["sync", (DownloadCard(10, False), DownloadCard(20, True))])
         self.assertIn("Download paused.", output)
@@ -474,5 +475,5 @@ class CliTest(unittest.TestCase):
         for alias in ("man", "manual"):
             _, alias_output = self.run_cli(alias)
             self.assertEqual([line for line in alias_output.splitlines() if " elapsed time: " not in line], manual)
-        for command in ("silent", "clear", "purgeheavy [--preview]", "errata [--preview] [--yugipedia] [ID ...]", "allbase", "allnoprerelease", "prerelease", "sync", "alt", "art use", "cleanexif", "checkupdate"):
+        for command in ("bye", "silent", "clear", "purgeheavy [--preview]", "errata [--preview] [--yugipedia] [ID ...]", "allbase", "allnoprerelease", "prerelease", "sync", "alt", "art use", "cleanexif", "checkupdate"):
             self.assertIn(command, help_output)

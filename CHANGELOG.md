@@ -2,6 +2,11 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.8.1
+
+- Run alternate artwork discovery at the end of `all`.
+- Add `bye` as an alias for `exit`.
+
 ## 3.8.0
 
 Adds bare CLI commands, unattended execution and JSON output, preview options, per-session logs, incremental local artwork refresh, and faster repeat cache checks. [Release and downloads](https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/releases/tag/3.8.0) · [Changes since 3.7.0](https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/compare/3.7.0...3.8.0)

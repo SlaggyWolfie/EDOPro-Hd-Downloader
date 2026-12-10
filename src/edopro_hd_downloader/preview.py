@@ -88,6 +88,7 @@ def report_plan(db, command, args, force):
         ]
         if command == "all":
             cards.extend(download_prerelease("prerelease"))
+            cards.extend(alternate_candidates(catalogue, ""))
     if cards is None:
         return False
 
