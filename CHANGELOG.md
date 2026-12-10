@@ -2,6 +2,10 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.8.3
+
+- Configure image source priority and enable or disable curated Yugipedia files separately from live discovery.
+
 ## 3.8.2
 
 - Ignore the nine YGOPRODeck tournament deck-list placeholders.

@@ -19,7 +19,7 @@ DETAILS = {
     "artsources": ARTWORK_SOURCE_HELP,
     "errata": "Use errata --preview [--yugipedia] [ID ...] to review candidates, errata pin <ID> <Yugipedia filename> to select a printing, or errata unpin <ID> to restore automatic selection.",
     "yugipedia": "Use yugipedia <ID> [more IDs] for links. Use yugipedia enable, disable, toggle, or status for artwork access.",
-    "config": "Use config to list Boolean settings. Example: config logging_enabled disable. Logging changes apply the next time the downloader starts.",
+    "config": "Use config to list Boolean settings. Use config artwork_priority.yugipedia disable to turn off gallery scans while keeping verified files eligible. Logging changes apply the next time the downloader starts.",
     "clear": "Clears the downloader database, including sync history and artwork selections. Files in pics stay in place.",
 }
 

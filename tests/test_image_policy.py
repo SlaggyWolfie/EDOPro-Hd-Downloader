@@ -348,7 +348,7 @@ class ImagePolicyTest(unittest.TestCase):
         from zipfile import ZipFile
 
         from edopro_hd_downloader import config
-        from edopro_hd_downloader.commands.cmd_altarts import install_missing_archive_aliases
+        from edopro_hd_downloader.commands.cmd_altarts import install_missing_alternates
 
         scan = jpeg(Image.new("RGB", (484, 700), "orange"))
         archive_path = Path("images.zip").resolve()
@@ -362,7 +362,7 @@ class ImagePolicyTest(unittest.TestCase):
             patch.object(config, "ARTWORK_SOURCES", (archive_path, folder)),
             patch.object(config, "YUGIPEDIA_ENABLED", False),
         ):
-            install_missing_archive_aliases({76}, {77: 76, 78: 76, 79: 75})
+            install_missing_alternates({76}, set(), {77: 76, 78: 76, 79: 75})
             self.assertIsNone(find_card_scan(None, "Example"))
         self.assertEqual(Path("pics/77.jpg").read_bytes(), scan)
         self.assertEqual(Path("pics/78.jpg").read_bytes(), scan)
@@ -486,6 +486,29 @@ class ImagePolicyTest(unittest.TestCase):
             primary.assert_not_called()
             self.assertIn("SummerSchoolworkSuccessful", request.call_args.args[0])
             request.assert_called_once()
+
+    def test_provider_priority_can_run_verified_before_primary_or_disable_it(self):
+        from edopro_hd_downloader import config
+
+        scan = jpeg(Image.new("RGB", (473, 696), "orange"))
+        card = DownloadCard(101206080, False)
+        with (
+            closing(open_manifest()) as db,
+            patch.object(config, "ARTWORK_PRIORITY", {
+                "yugipedia_verified": True, "ygoprodeck": True, "artsources": False, "yugipedia": False,
+            }),
+            patch("edopro_hd_downloader.web_access.yugipedia.make_request",
+                  return_value=SimpleNamespace(content=scan)) as verified,
+            patch("edopro_hd_downloader.web_access.downloader.make_request") as primary,
+            patch("edopro_hd_downloader.web_access.downloader.find_card_scan") as gallery,
+        ):
+            self.assertEqual(list(download_batch(db, [card]))[0].outcome, Outcome.SAVED)
+            config.ARTWORK_PRIORITY.update(yugipedia_verified=False, ygoprodeck=False)
+            self.assertEqual(list(download_batch(db, [DownloadCard(88, False)]))[0].outcome,
+                             Outcome.UNAVAILABLE)
+            primary.assert_not_called()
+            gallery.assert_not_called()
+            verified.assert_called_once()
 
     def test_endless_darkness_crops_full_card_only_after_standalone_miss(self):
         card = DownloadCard(101404049, True)

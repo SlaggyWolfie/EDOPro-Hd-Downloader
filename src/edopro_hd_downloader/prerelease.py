@@ -24,10 +24,10 @@ from edopro_hd_downloader.prerelease_retirement import (
 )
 from edopro_hd_downloader.sync import read_catalogue, update_catalogue
 from edopro_hd_downloader.tracker import RETIRED_REASON, image_path, image_record, mark_unavailable
-from edopro_hd_downloader.web_access.downloader import ImageRequest, Outcome, fallback_after_recent_miss, card_request, install_archive_fallback, install_yugipedia_fallback
+from edopro_hd_downloader.web_access.downloader import ImageRequest, Outcome, artwork_fallback, card_request
 from edopro_hd_downloader.web_access.placeholders import is_card_back
 from edopro_hd_downloader.web_access.request_helper import DownloadPaused
-from edopro_hd_downloader.web_access.yugipedia import VERIFIED_SCANS, resolve_wiki_title
+from edopro_hd_downloader.web_access.yugipedia import resolve_wiki_title
 
 DELTA_DATABASES = Path("repositories/delta-bagooska")
 TYPE_FIELD = 0x80000
@@ -144,7 +144,7 @@ def prerelease_gallery(db, card, entries, prerelease, matched_card):
     elif confirmed:
         options["excluded_file"] = confirmed
     options["preferred_set"] = prefix
-    if not matched_card and config.yugipedia_available():
+    if not matched_card and config.artwork_provider_enabled("yugipedia"):
         try:
             name = resolve_wiki_title(db, printing) or name
         except (DownloadPaused, OSError, ValueError, KeyError, requests.RequestException):
@@ -217,28 +217,19 @@ def resolve_prerelease_batch(db, cards):
             job = card_request(db, card)
             if job is Outcome.CACHED:
                 continue
-            archive_outcome = (
-                install_archive_fallback(db, card, job) if isinstance(job, ImageRequest)
-                else fallback_after_recent_miss(db, card, None) if job is Outcome.RECENTLY_UNAVAILABLE
-                else None
-            )
-            if archive_outcome is not None:
+            recent = job is Outcome.RECENTLY_UNAVAILABLE
+            if recent:
+                job = card_request(db, card, refresh=True)
+            if isinstance(job, ImageRequest) and artwork_fallback(
+                db, card, job, config.artwork_provider_order(), recent=recent,
+                gallery=lambda: prerelease_gallery(db, card, entries, prerelease, matched_card),
+            ) is not None:
                 installed = image_record(db, image_path(card))
                 if installed and installed["url"].startswith("https://img.yugipedia.com/"):
                     yugipedia += 1
                 else:
                     archived += 1
                 continue
-            if isinstance(job, ImageRequest):
-                if not card.artwork and card.card_id in VERIFIED_SCANS and config.yugipedia_available():
-                    name, options = None, {}
-                else:
-                    name, options = prerelease_gallery(db, card, entries, prerelease, matched_card)
-                if (name or card.card_id in VERIFIED_SCANS) and install_yugipedia_fallback(
-                    db, card, job, name=name, scan_options=options
-                ) is not None:
-                    yugipedia += 1
-                    continue
 
             missing += 1
             path = image_path(card)

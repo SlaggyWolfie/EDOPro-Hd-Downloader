@@ -24,7 +24,7 @@ from edopro_hd_downloader.web_access.jpeg_metadata import strip_exif
 from edopro_hd_downloader.web_access.placeholders import is_card_back
 from edopro_hd_downloader.web_access.request_helper import DownloadPaused, make_request
 from edopro_hd_downloader.web_access.yugipedia import (
-    ENDLESS_DARKNESS, VERIFIED_SCANS, endless_darkness_crop, find_card_scan, verified_card_scan,
+    ENDLESS_DARKNESS, VERIFIED_ALIAS_IDS, VERIFIED_SCANS, endless_darkness_crop, find_card_scan, verified_card_scan,
 )
 
 IMAGE_WORKERS = 32
@@ -292,49 +292,82 @@ def install_archive_fallback(db, card, job):
     return Outcome.REPLACED if job.digest else Outcome.SAVED
 
 
-def archive_after_recent_miss(db, card, source):
-    if not config.ARTWORK_SOURCES:
-        return None
-    job = card_request(db, card, source=source, refresh=True)
-    return install_archive_fallback(db, card, job) if isinstance(job, ImageRequest) else None
-
-
-def fallback_after_recent_miss(db, card, source):
-    outcome = archive_after_recent_miss(db, card, source)
-    if outcome is not None or not config.yugipedia_available():
-        return outcome
-    if not (card.artwork and card.card_id == ENDLESS_DARKNESS
-            or not card.artwork and card.card_id in VERIFIED_SCANS):
-        return None
-    job = card_request(db, card, source=source, refresh=True)
-    if isinstance(job, ImageRequest):
-        return install_yugipedia_fallback(db, card, job)
+def artwork_fallback(db, card, job, providers, *, gallery=None, recent=False):
+    for provider in providers:
+        if provider == "artsources":
+            outcome = install_archive_fallback(db, card, job)
+        elif provider == "yugipedia_verified":
+            if card.artwork or card.card_id not in VERIFIED_SCANS:
+                if not (card.artwork and card.card_id == ENDLESS_DARKNESS
+                        and not config.artwork_provider_enabled("yugipedia")):
+                    continue
+            outcome = install_yugipedia_fallback(db, card, job, provider=provider)
+        elif provider == "yugipedia":
+            if recent and not (card.artwork and card.card_id == ENDLESS_DARKNESS):
+                continue
+            lookup = gallery() if gallery else (None, None)
+            if lookup is None:
+                continue
+            name, options = lookup
+            outcome = install_yugipedia_fallback(db, card, job, name=name, scan_options=options)
+        else:
+            continue
+        if outcome is not None:
+            return outcome
     return None
 
 
-def install_yugipedia_fallback(db, card, job, *, name=None, scan_options=None):
-    if not config.yugipedia_available() or urlsplit(job.source).hostname != "images.ygoprodeck.com":
+def prepare_download(db, card, *, source=None, refresh=False):
+    with db, measure_step("local cache checks"):
+        job = card_request(db, card, source=source, refresh=refresh)
+    providers = config.artwork_provider_order()
+    if job is Outcome.RECENTLY_UNAVAILABLE:
+        if not any(provider != "ygoprodeck" for provider in providers):
+            return job
+        retry = card_request(db, card, source=source, refresh=True)
+        if isinstance(retry, ImageRequest):
+            return artwork_fallback(db, card, retry, providers, recent=True) or job
+    if isinstance(job, Outcome) or urlsplit(job.source).hostname != "images.ygoprodeck.com":
+        return job
+    primary = providers.index("ygoprodeck") if "ygoprodeck" in providers else len(providers)
+    outcome = artwork_fallback(db, card, job, providers[:primary])
+    if outcome is not None:
+        return outcome
+    return job if primary < len(providers) else Outcome.UNAVAILABLE
+
+
+def install_yugipedia_fallback(db, card, job, *, name=None, scan_options=None, provider="yugipedia"):
+    if not config.artwork_provider_enabled(provider) or urlsplit(job.source).hostname != "images.ygoprodeck.com":
         return None
-    identity = api_identity(db, card.card_id)
-    # An alternate image ID must not silently get the base card's artwork.
-    if name is None and identity and identity[1] != card.card_id and card.card_id not in VERIFIED_SCANS:
-        explicitly_mapped = db.execute(
-            "SELECT 1 FROM catalogue WHERE id = ? AND json_extract(record, '$.beta_id') = ?",
-            (identity[1], card.card_id),
-        ).fetchone()
-        if not explicitly_mapped:
+    if provider == "yugipedia":
+        if not card.artwork and card.card_id in VERIFIED_ALIAS_IDS and not any(
+            (scan_options or {}).get(option) for option in ("required_file", "extended", "matches_artwork")
+        ):
             return None
+        identity = api_identity(db, card.card_id)
+        # An alternate image ID must not silently get the base card's artwork.
+        if name is None and identity and identity[1] != card.card_id:
+            explicitly_mapped = db.execute(
+                "SELECT 1 FROM catalogue WHERE id = ? AND json_extract(record, '$.beta_id') = ?",
+                (identity[1], card.card_id),
+            ).fetchone()
+            if not explicitly_mapped:
+                return None
     try:
         with work_step("Yugipedia: looking up Field Spell crop" if card.artwork else "Yugipedia: looking up card scan"):
-            scan = None if card.artwork else verified_card_scan(card.card_id)
-            if scan is None:
+            cropped = False
+            if provider == "yugipedia_verified":
+                cropped = card.artwork
+                scan = endless_darkness_crop() if cropped else verified_card_scan(card.card_id)
+            else:
                 scan = find_card_scan(
                     db, name or (identity[0] if identity else card_name(db, card.card_id)),
                     field=card.artwork, **(scan_options or {}),
                 )
-            cropped = scan is None and card.artwork and card.card_id == ENDLESS_DARKNESS
-            if cropped:
-                scan = endless_darkness_crop()
+                cropped = (scan is None and card.artwork and card.card_id == ENDLESS_DARKNESS
+                           and config.artwork_provider_enabled("yugipedia_verified"))
+                if cropped:
+                    scan = endless_darkness_crop()
         if scan:
             source, data = scan
             if card.artwork:
@@ -357,18 +390,23 @@ def install_yugipedia_fallback(db, card, job, *, name=None, scan_options=None):
     return None
 
 
+def artwork_after_primary_miss(db, card, job):
+    if urlsplit(job.source).hostname != "images.ygoprodeck.com":
+        return None
+    providers = config.artwork_provider_order()
+    return artwork_fallback(db, card, job, providers[providers.index("ygoprodeck") + 1:])
+
+
 def download_image(db, card, *, source=None, refresh=False):
-    job = card_request(db, card, source=source, refresh=refresh)
-    if job is Outcome.RECENTLY_UNAVAILABLE:
-        return fallback_after_recent_miss(db, card, source) in (Outcome.SAVED, Outcome.REPLACED)
+    job = prepare_download(db, card, source=source, refresh=refresh)
     if isinstance(job, Outcome):
-        return False
+        return job in (Outcome.SAVED, Outcome.REPLACED)
     try:
         return save_image(db, job, transfer_image(job))
     except UnavailableImage as error:
         with db:
             record_artwork_attempt(db, job.path, "YGOPRODeck", str(error))
-        outcome = install_archive_fallback(db, card, job) or install_yugipedia_fallback(db, card, job)
+        outcome = artwork_after_primary_miss(db, card, job)
         if outcome is not None:
             return outcome in (Outcome.SAVED, Outcome.REPLACED)
         mark_unavailable(db, job.path, card.card_id, str(error), job.source)
@@ -389,12 +427,8 @@ def download_batch(db, cards, *, sources=None, refresh=False):
                     continue
                 seen_paths.add(path)
                 try:
-                    with db, measure_step("local cache checks"):
-                        source = sources.get((card.card_id, card.artwork))
-                        job = card_request(db, card, source=source, refresh=refresh)
-                    if job is Outcome.RECENTLY_UNAVAILABLE:
-                        yield DownloadResult(card, fallback_after_recent_miss(db, card, source) or job)
-                        continue
+                    source = sources.get((card.card_id, card.artwork))
+                    job = prepare_download(db, card, source=source, refresh=refresh)
                     if isinstance(job, Outcome):
                         yield DownloadResult(card, job)
                         continue
@@ -441,7 +475,7 @@ def finish_transfers(db, pending):
             with db:
                 record_artwork_attempt(db, job.path, "YGOPRODeck" if urlsplit(job.source).hostname == "images.ygoprodeck.com"
                                        else urlsplit(job.source).hostname or "Local artwork", str(error))
-            outcome = install_archive_fallback(db, card, job) or install_yugipedia_fallback(db, card, job)
+            outcome = artwork_after_primary_miss(db, card, job)
             if outcome is not None:
                 yield DownloadResult(card, outcome)
                 continue

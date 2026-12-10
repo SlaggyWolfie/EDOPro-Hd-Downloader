@@ -371,6 +371,37 @@ class CliTest(unittest.TestCase):
                 self.assertIn("Yugipedia artwork requests are disabled.", output)
                 self.assertIn("Yugipedia artwork requests are enabled.", output)
 
+    def test_config_provider_toggle_preserves_toml_priority_and_master_toggle(self):
+        import tomllib
+        from edopro_hd_downloader import config
+
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / config.CONFIG_NAME
+            path.write_text(
+                'yugipedia_enabled = false\n[artwork_priority]\nyugipedia = true # gallery\n'
+                'artsources = true\nygoprodeck = true\n', encoding="utf-8"
+            )
+            with (
+                patch.object(config, "CONFIG_PATH", path),
+                patch.object(config, "ARTWORK_PRIORITY", {
+                    "yugipedia": True, "artsources": True, "ygoprodeck": True, "yugipedia_verified": True,
+                }),
+                patch.object(config, "YUGIPEDIA_ENABLED", False),
+            ):
+                _, output = self.run_cli(
+                    "config artwork_priority.yugipedia disable",
+                    "config artwork_priority.ygoprodeck toggle",
+                    "yugipedia enable",
+                )
+                self.assertIn("artwork_priority.yugipedia is disabled", output)
+                self.assertFalse(config.artwork_provider_enabled("yugipedia"))
+                self.assertTrue(config.artwork_provider_enabled("yugipedia_verified"))
+                self.assertFalse(config.artwork_provider_enabled("ygoprodeck"))
+                updated = path.read_text(encoding="utf-8")
+                self.assertIn("yugipedia = false # gallery", updated)
+                self.assertEqual(list(tomllib.loads(updated)["artwork_priority"]),
+                                 ["yugipedia", "artsources", "ygoprodeck"])
+
     def test_pending_transfers_label_source_and_artwork_types(self):
         from edopro_hd_downloader.console import live_step
         from edopro_hd_downloader.web_access.downloader import ImageRequest, finish_transfers

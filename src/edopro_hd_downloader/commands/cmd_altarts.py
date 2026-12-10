@@ -23,9 +23,9 @@ from edopro_hd_downloader.constants import ID_CONVERSION, YGOPRODECK_CARDS_URL
 from edopro_hd_downloader.extended_art import download_extended_art
 from edopro_hd_downloader.prerelease_retirement import picture_index
 from edopro_hd_downloader.sync import read_catalogue, update_catalogue
-from edopro_hd_downloader.tracker import RETIRED_REASON, image_path, image_url, mark_unavailable, open_manifest, record_artwork_attempt
+from edopro_hd_downloader.tracker import image_path, image_url, mark_unavailable, open_manifest, record_artwork_attempt
 from edopro_hd_downloader.web_access.downloader import (
-    ImageRequest, Outcome, card_request, install_yugipedia_fallback, save_image, transfer_image,
+    ImageRequest, Outcome, artwork_fallback, card_request, save_image, transfer_image,
 )
 from edopro_hd_downloader.web_access.request_helper import DownloadPaused, make_request
 from edopro_hd_downloader.web_access.yugipedia import VERIFIED_SCANS, find_card_scan, verified_card_scan
@@ -218,82 +218,57 @@ def find_alternates(requested):
     return [], set(), {}
 
 
-def finish_unmatched(unmatched, aliases):
-    if not unmatched:
+def install_missing_alternates(requested, unmatched, aliases):
+    providers = config.artwork_provider_order()
+    if not any(provider != "ygoprodeck" for provider in providers):
         return
     installed = picture_ids()
+    historical = read_errata_cards()
     remaining = []
     with closing(open_manifest()) as db:
-        for code in progress_iter(sorted(unmatched), "Checking alternate artwork sources"):
+        selected = {row["passcode"] for row in db.execute("SELECT passcode FROM overrides")}
+        candidates = unmatched | {
+            code for code, parent in aliases.items()
+            if (requested is None or code in requested or parent in requested)
+            and not any(is_rush_id(value) or is_ignored_id(value) for value in (code, parent))
+        }
+        for code in progress_iter(sorted(candidates - installed - selected - historical.keys()),
+                                  "Checking missing alternate artwork sources"):
             card = DownloadCard(code, False)
             path = image_path(card)
-            if int(path.stem) in installed or path.exists():
+            if int(path.stem) in installed or path.exists() or path.is_symlink():
                 continue
             parent = aliases.get(code)
-            name = local_card_name(parent if parent is not None else code)
-            if config.yugipedia_available() and name and name != "name unavailable":
-                previous = db.execute(
-                    "SELECT reason FROM unavailable_images WHERE path = ?", (path.as_posix(),)
-                ).fetchone()
-                retry = parent is not None and previous and previous["reason"] == "no safe artwork match for this ID"
-                job = card_request(db, card, refresh=bool(retry) or code in VERIFIED_SCANS)
-                if job is Outcome.RECENTLY_UNAVAILABLE or job is Outcome.RETIRED:
-                    continue
-                if isinstance(job, ImageRequest):
-                    verified = code in VERIFIED_SCANS
-                    matcher = alias_artwork_matcher(code, parent) if parent is not None and not verified else None
-                    if parent is not None and matcher is None and not verified:
-                        with db:
-                            record_artwork_attempt(db, path, "Project Ignis", "missing or inconclusive reference artwork")
-                    if verified or parent is None or matcher is not None:
-                        if install_yugipedia_fallback(
-                            db, card, job, name=name, scan_options={"matches_artwork": matcher}
-                        ) is not None:
-                            continue
-            remaining.append((card, path))
+            job = card_request(db, card)
+            recent = job is Outcome.RECENTLY_UNAVAILABLE
+            if recent:
+                job = card_request(db, card, refresh=True)
+            if not isinstance(job, ImageRequest):
+                continue
+
+            def gallery():
+                if code not in unmatched:
+                    return None
+                name = local_card_name(parent if parent is not None else code)
+                if parent is None:
+                    return name, None
+                matcher = alias_artwork_matcher(code, parent)
+                if matcher is not None:
+                    return name, {"matches_artwork": matcher}
+                with db:
+                    record_artwork_attempt(db, path, "Project Ignis", "missing or inconclusive reference artwork")
+                return None
+
+            if artwork_fallback(db, card, job, providers, gallery=gallery, recent=recent) is not None:
+                continue
+            if code in unmatched and not recent and "yugipedia" in providers:
+                remaining.append((card, path))
         if remaining:
             print(f"{len(remaining)} missing image IDs have no safe artwork match.")
             with db:
                 for card, path in remaining:
                     mark_unavailable(db, path, card.card_id,
                                      "no verified alternate artwork for this ID", image_url(card))
-
-
-def install_missing_archive_aliases(requested, aliases):
-    if not aliases or not config.ARTWORK_SOURCES:
-        return
-    installed = picture_ids()
-    historical = read_errata_cards()
-    saved = 0
-    with closing(open_manifest()) as db:
-        selected = {row["passcode"] for row in db.execute("SELECT passcode FROM overrides")}
-        candidates = [
-            code for code, parent in sorted(aliases.items())
-            if code not in installed and code not in selected and code not in historical
-            and not any(is_rush_id(value) or is_ignored_id(value) for value in (code, parent))
-            and (requested is None or code in requested or parent in requested)
-        ]
-        for code in progress_iter(candidates, "Checking local archive alternate artwork"):
-            path = Path("pics") / f"{code}.jpg"
-            previous = db.execute(
-                "SELECT reason FROM unavailable_images WHERE path = ?", (path.as_posix(),),
-            ).fetchone()
-            if previous and previous["reason"].startswith(RETIRED_REASON):
-                continue
-            scan = archive_scan(code)
-            if scan is None:
-                with db:
-                    record_artwork_attempt(db, path, "Local artwork", "no usable image for this alternate ID")
-                continue
-            if path.exists() or path.is_symlink():
-                continue
-            source, data = scan
-            with db:
-                save_image(db, ImageRequest(path, source, None, {}), (data, None, None))
-            saved += 1
-            detail(f"{path.as_posix()} (ID {code}) - installed local archive artwork.")
-    if saved:
-        print(f"Local archive alternate artwork: {saved:,} installed.")
 
 
 def upgrade_stock_aliases(requested, aliases):
@@ -345,28 +320,28 @@ def find_stock_upgrade(db, code, parent, path, stock):
         with Image.open(BytesIO(data)) as scan:
             return scan.width > stock_width and scan.height > stock_height
 
-    if db.execute("""SELECT 1 FROM catalogue, json_each(catalogue.record, '$.images')
-                     WHERE json_extract(value, '$.id') = ? LIMIT 1""", (code,)).fetchone():
-        source = image_url(DownloadCard(code, False))
+    for provider in config.artwork_provider_order():
         try:
-            data, _, _ = transfer_image(ImageRequest(path, source, None, {}))
-            if larger(data):
-                return source, data
+            if provider == "ygoprodeck":
+                if not db.execute("""SELECT 1 FROM catalogue, json_each(catalogue.record, '$.images')
+                                     WHERE json_extract(value, '$.id') = ? LIMIT 1""", (code,)).fetchone():
+                    continue
+                source = image_url(DownloadCard(code, False))
+                data, _, _ = transfer_image(ImageRequest(path, source, None, {}))
+                scan = source, data
+            elif provider == "artsources":
+                scan = archive_scan(code)
+            elif provider == "yugipedia_verified":
+                scan = verified_card_scan(code)
+            else:
+                matcher = alias_artwork_matcher(code, parent, stock)
+                scan = find_card_scan(
+                    db, local_card_name(parent), matches_artwork=lambda data: larger(data) and matcher(data)
+                ) if matcher else None
+            if scan is not None and larger(scan[1]):
+                return scan
         except (OSError, ValueError, requests.RequestException):
-            pass
-
-    archived = archive_scan(code)
-    if archived is not None and larger(archived[1]):
-        return archived
-
-    if not config.yugipedia_available():
-        return None
-    verified = verified_card_scan(code)
-    if verified is not None and larger(verified[1]):
-        return verified
-    matcher = alias_artwork_matcher(code, parent, stock)
-    if matcher is not None:
-        return find_card_scan(db, local_card_name(parent), matches_artwork=lambda data: larger(data) and matcher(data))
+            continue
     return None
 
 
@@ -378,14 +353,13 @@ def run_altarts(user_input):
         print("Use alt [--yugipedia] [ID ...].")
         return
     requested = {int(value) for value in ids} if ids else None
-    with config.allow_yugipedia(use_yugipedia):
+    with config.allow_yugipedia(True if use_yugipedia else None):
         cards, unmatched, aliases = find_alternates(requested)
         yield cards
-        install_missing_archive_aliases(requested, aliases)
+        install_missing_alternates(requested, unmatched, aliases)
         upgrade_stock_aliases(requested, aliases)
-        if config.yugipedia_available():
+        if config.artwork_provider_enabled("yugipedia"):
             download_extended_art(requested)
-            finish_unmatched(unmatched, aliases)
 
 
 COMMAND_ALTARTS = DownloaderCommand(

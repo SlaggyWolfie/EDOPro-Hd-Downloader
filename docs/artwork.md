@@ -23,18 +23,28 @@ The downloader reads nearby alias relationships from local EDOPro `.cdb` files i
 
 ### Local archive artwork
 
-Add paths to `artwork_sources` in `edopro-hd-downloader-config.toml`. Relative paths are resolved beside the config file. Sources are tried in list order:
+Add paths to `artwork_sources` in `edopro-hd-downloader-config.toml`. Relative paths are resolved beside the config file. Paths are tried in list order within the `artsources` provider.
 
 ```toml
 artwork_sources = ['D:\Card Art\RV02.rar', 'D:\Card Art\484x700.rar', 'D:\Extra Artwork']
 yugipedia_enabled = false
+
+[artwork_priority]
+ygoprodeck = true
+artsources = true
+yugipedia_verified = true
+yugipedia = true
 ```
+
+The example shows the default provider order. Move a key earlier to try it sooner and set it to `false` to skip that provider. Omitted keys are appended in default order. Place this table after top-level settings. Run `config` to see the configured order. For example, `config artwork_priority.yugipedia disable` turns off live discovery without moving it. Both Yugipedia entries also require `yugipedia_enabled = true` or the supported `--yugipedia` override. To allow curated files without slower gallery and card-page discovery, enable Yugipedia and set only `yugipedia` in the table to `false`.
+
+The order applies when choosing new or refreshed artwork. Existing cached files can be reused. YGOPRODeck card catalogue lookups still supply metadata and IDs, even when its image provider is disabled. Explicit printing overrides and the historical printing workflow retain their own selection rules. The derived Endless Darkness crop is used only when a standalone crop is unavailable from the applicable sources.
 
 The default source list is empty. Use `artsources add <path>`, `artsources list`, and `artsources remove <number or path>` to edit the list from the CLI. Yugipedia is off by default. Use `errata --yugipedia` to allow it for one historical artwork run, or `yugipedia enable` to save the preference. For `alt`, add `--yugipedia` to allow Yugipedia for that run even if the global setting is off. Registered folders are searched recursively for images named by EDOPro ID and for supported archives. Within one folder, loose images are tried first, then archives. Each group is searched shallowest first, then by path name. Archives can contain images at the root or in subfolders. `484x700/` is preferred. ZIP works directly. RAR and other archive formats require a compatible `tar` command, such as Windows' built-in BSD tar. Register a newer archive explicitly before its containing folder to give it priority. Place Field Spell crops under a `field` folder, under `field/` inside an archive, or in a dedicated archive such as `Field.rar`.
 
-`alt` tries known YGOPRODeck image IDs first, then the local archive for eligible CDB aliases, then Yugipedia. Archive entries must decode as suitable full-card scans and pass the card-back check. The local pack supplies the exact-ID mapping, so verify your source before importing. Existing custom files and overrides are preserved. An exact stock EDOPro file can be replaced when the archive scan has higher resolution.
+`alt` uses the priority map for known YGOPRODeck image IDs and eligible CDB aliases. Archive entries must decode as suitable full-card scans and pass the card-back check. The local pack supplies the exact-ID mapping, so verify your source before importing. Existing custom files and overrides are preserved. An exact stock EDOPro file can be replaced when the archive scan has higher resolution.
 
-Regular deck downloads, `all`, and the bulk card and Field Spell commands also use registered artwork sources. YGOPRODeck is tried first. If it has no usable image, the downloader looks for the exact local EDOPro ID before trying Yugipedia. Image requests with a recent YGOPRODeck failure can check the local sources immediately.
+Regular deck downloads, `all`, and the bulk card and Field Spell commands also use registered artwork sources. The default order tries YGOPRODeck before exact local EDOPro IDs and Yugipedia. Image requests with a recent YGOPRODeck failure can check the local sources immediately.
 
 Bulk commands unpack the image members of an archive into a temporary directory the first time they need one of its images. The unpacked files are reused within that command and cleaned up when it exits. Targeted commands such as `alt 47910941` read only matching archive members.
 

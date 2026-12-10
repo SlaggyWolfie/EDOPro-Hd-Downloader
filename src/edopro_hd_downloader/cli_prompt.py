@@ -57,7 +57,7 @@ class CommandCompleter(Completer):
         elif command in {"alt", "errata"} and "--yugipedia" not in words:
             choices = ("--yugipedia", "--preview", "pin", "unpin") if command == "errata" and len(words) == 1 else ("--yugipedia",)
         elif command == "config":
-            choices = config.BOOLEAN_SETTINGS if len(words) == 1 else BOOLEAN_ACTIONS if len(words) == 2 else ()
+            choices = config.boolean_setting_names() if len(words) == 1 else BOOLEAN_ACTIONS if len(words) == 2 else ()
         elif len(words) == 1:
             choices = SUBCOMMANDS.get(command, ())
         else:
