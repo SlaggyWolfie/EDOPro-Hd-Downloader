@@ -1,4 +1,4 @@
-# EDOPro HD Downloader 3.8.5
+# EDOPro HD Downloader 3.8.6
 
 Silly fork of NiiMiyo’s Python downloader for Project Ignis: EDOPro. It downloads full-card JPEGs and cropped Field Spell artwork from YGOPRODeck and Yugipedia.
 
@@ -20,7 +20,7 @@ The Python package lives in `src/edopro_hd_downloader/` and tests live in `tests
 
 - Use `deck "My Deck"` or `deck "C:/Decks/My Deck.ydk"` to download images for a deck. Enter command names without a leading slash.
 - Run `all` for first-time setup, including Field Spell crops, prerelease artwork, and alternate and extended artwork discovery. Use `allnoprerelease` to skip the dedicated prerelease and alternate artwork scans, `allbase` for the bulk-only workflow or `sync` for later updates.
-- Run `alt` to find missing variants for cards in `pics`, or `alt <ID>` for a specific card. Add `--yugipedia` to search Yugipedia for that run. Use `yugipedia enable` to enable it for other artwork commands.
+- Run `alt` to find missing variants for cards in `pics`, or `alt <ID>` for a specific card. Add `--yugipedia` for one run or use `yugipedia enable` to turn on gallery discovery in the config.
 - One possible source for Japanese artwork is Duelists Unite. Download the archive separately, then register the archive or its containing folder with `artsources add "<local path>"`. Registered folders are searched recursively. [Japanese Card Pics](https://duelistsunite.org/t/japanese-card-pics/115)
 - Run `prerelease` to find HD images for cards in EDOPro's local prerelease databases.
 - Run `checkupdate` to check for a newer published version.
@@ -32,6 +32,8 @@ The Python package lives in `src/edopro_hd_downloader/` and tests live in `tests
 Use `all --preview` or `deck "My Deck" --dry-run` to see an artwork plan before downloading.
 
 For unattended use, pass a command to the executable, for example `edopro-hd-downloader.exe deck "My Deck"`. It exits when the command completes. Add `--json` before the command to collect results in scripts.
+
+The generated TOML includes an ordered `[artwork_sources]` table. By default, new and refreshed images try YGOPRODeck, your `local_artwork_sources` paths, bundled verified Yugipedia scans, then general Yugipedia discovery. Move a provider earlier to give it priority and set its value to `false` to skip it. Both Yugipedia providers start disabled and can be enabled independently. [Artwork settings](docs/artwork.md#local-archive-artwork)
 
 ## What changed in the Silly fork
 

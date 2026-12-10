@@ -22,7 +22,8 @@ class ConfigTest(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.addCleanup(os.chdir, Path.cwd())
         self.enterContext(patch("edopro_hd_downloader.config.STATE_DIRECTORY", Path(".")))
-        self.enterContext(patch("edopro_hd_downloader.config.YUGIPEDIA_ENABLED", False))
+        self.enterContext(patch("edopro_hd_downloader.config.ARTWORK_PRIORITY"))
+        self.enterContext(patch("edopro_hd_downloader.config.LOCAL_ARTWORK_SOURCES"))
         self.enterContext(patch("edopro_hd_downloader.config.LOGGING_ENABLED", True))
         self.root = Path(temporary.name).resolve()
         self.program = self.root / "launcher" / "edopro-hd-downloader.exe"
@@ -37,7 +38,7 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual(Path.cwd(), self.program.parent)
         self.assertEqual(edopro, self.program.parent)
         self.assertTrue(self.config.is_file())
-        self.assertIn('yugipedia_enabled = false', self.config.read_text(encoding="utf-8"))
+        self.assertIn('[artwork_sources]', self.config.read_text(encoding="utf-8"))
         self.assertFalse(yugipedia_available())
 
         setup_folders()
@@ -95,6 +96,31 @@ class ConfigTest(unittest.TestCase):
             self.assertEqual(state_path("art_variants.json"), expected / "art_variants.json")
             self.assertEqual(self.config.read_text(encoding="utf-8"), settings)
             self.assertFalse(yugipedia_available())
+
+    def test_legacy_config_migrates_provider_order_and_effective_preferences(self):
+        import tomllib
+        from edopro_hd_downloader import config
+
+        self.config.write_text(
+            '# Keep this note\nworking_directory = "state"\nartwork_sources = ["local"]\n'
+            'yugipedia_enabled = true\n[artwork_priority]\nyugipedia_verified = true\n'
+            'yugipedia = false\nygoprodeck = true\n[other]\nkeep = true\n',
+            encoding="utf-8",
+        )
+        configure_working_directory(self.program)
+        migrated = self.config.read_text(encoding="utf-8")
+        settings = tomllib.loads(migrated)
+        self.assertIn("# Keep this note", migrated)
+        self.assertNotIn("yugipedia_enabled", settings)
+        self.assertNotIn("artwork_priority", settings)
+        self.assertEqual(settings["local_artwork_sources"], ["local"])
+        self.assertEqual(settings["other"], {"keep": True})
+        self.assertEqual(list(settings["artwork_sources"]),
+                         ["yugipedia_verified", "yugipedia", "ygoprodeck", "artsources"])
+        self.assertTrue(config.artwork_provider_enabled("yugipedia_verified"))
+        self.assertFalse(yugipedia_available())
+        configure_working_directory(self.program)
+        self.assertEqual(self.config.read_text(encoding="utf-8"), migrated)
 
     def test_config_can_target_an_existing_edopro_directory(self):
         self.config.write_text(

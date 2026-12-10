@@ -280,7 +280,7 @@ VERIFIED_FIELD_CROPS = {int(code): crop for code, crop in _verified_manifest["fi
 
 
 def verified_card_scan(card_id):
-    if not config.yugipedia_available() or card_id not in VERIFIED_SCANS:
+    if not config.artwork_provider_enabled("yugipedia_verified") or card_id not in VERIFIED_SCANS:
         return None
     url = "https://img.yugipedia.com/" + VERIFIED_SCANS[card_id]
     response = make_request(url, headers=YUGIPEDIA_HEADERS, image=True)

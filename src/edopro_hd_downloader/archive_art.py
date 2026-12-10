@@ -151,7 +151,7 @@ def read_archive_scan(source, code, *, field=False):
 
 
 def archive_scan(code, *, field=False):
-    for source in config.ARTWORK_SOURCES:
+    for source in config.LOCAL_ARTWORK_SOURCES:
         archives = (source,)
         if source.is_dir():
             images, archives = directory_index(source)
@@ -177,7 +177,7 @@ def is_archive_source(source, code):
     path = Path(location if separator else source)
     if member_code(member if separator else path.name) != code:
         return False
-    return any(path == root or (root.is_dir() and path.is_relative_to(root)) for root in config.ARTWORK_SOURCES)
+    return any(path == root or (root.is_dir() and path.is_relative_to(root)) for root in config.LOCAL_ARTWORK_SOURCES)
 
 
 def archive_revision(source):

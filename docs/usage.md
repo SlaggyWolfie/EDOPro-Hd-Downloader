@@ -17,6 +17,8 @@ Set `edopro_directory` if the launcher is stored elsewhere. You can use a relati
 
 Each session writes a UTF-8 transcript of entered commands and normal console output to `logs/edopro-hd-downloader-log-YYYY-MM-DD_HH-MM-SS-ffffff.txt` under `working_directory`, alongside the downloader database. The timestamp is the local session start time. The name follows the executable if you rename it. Live spinner redraws stay on screen. The text log keeps ordinary progress messages, errors, and summaries.
 
+The generated config includes `[artwork_sources]`. Entries run from top to bottom for new or refreshed artwork. Each Boolean controls one provider. The `artsources` provider reads the separate `local_artwork_sources` path list. Existing configs with `artwork_priority` or `yugipedia_enabled` migrate on launch and retain their effective source order and settings. [Source order and examples](artwork.md#local-archive-artwork)
+
 Logging defaults to on, including when an older config omits the setting. Set `logging_enabled = false` in the TOML file or run `config logging_enabled disable`. Changes apply on the next launch. Run `config` to list Boolean settings or `config <setting> [status|enable|disable|toggle]` to manage one.
 
 ## Commands
@@ -38,7 +40,7 @@ Press Tab in an interactive terminal to complete commands and supported argument
 | `help [command]` | Show the command list or help for one command, such as `help allcards`. `man` and `manual` also work. |
 | `ygoprodeck <ID> [more IDs]` | Print YGOPRODeck card links. |
 | `artsources [list\|add\|remove\|check]` | Manage local artwork paths or check archive readability and duplicate IDs. Use `artsources remove <number>` with the list output. |
-| `yugipedia enable`, `disable`, `toggle`, `status` | Manage Yugipedia artwork requests. |
+| `yugipedia enable`, `disable`, `toggle`, `status` | Manage general Yugipedia discovery. Verified scans have a separate provider flag. |
 | `yugipedia <ID> [more IDs]` | Print Yugipedia lookup links using a known card name or the supplied ID. |
 | `alt [--yugipedia] [ID ...]` | Download missing alternate art and refresh confirmed extended art from local EDOPro databases and YGOPRODeck, or for the specified card and image IDs. |
 | `art list`, `art use <set-code> <region>`, `art reset <passcode>` | List, install, or reset a printing-specific override. |

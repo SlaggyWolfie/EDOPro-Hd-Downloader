@@ -34,7 +34,7 @@ def show_card_links(user_input, *, yugipedia=False):
 def show_yugipedia_links(user_input):
     action = get_args(user_input).casefold()
     if action in BOOLEAN_ACTIONS:
-        return show_boolean_setting("yugipedia_enabled", action)
+        return show_boolean_setting("artwork_sources.yugipedia", action)
     return show_card_links(user_input, yugipedia=True)
 
 

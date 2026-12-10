@@ -41,7 +41,8 @@ def card_record(card_id, name, *, beta=None, former=None, images=None, field=Fal
 
 class PrereleaseTest(unittest.TestCase):
     def setUp(self):
-        self.enterContext(patch("edopro_hd_downloader.config.YUGIPEDIA_ENABLED", True))
+        self.enterContext(patch.dict("edopro_hd_downloader.config.ARTWORK_PRIORITY",
+                                     yugipedia=True, yugipedia_verified=True))
         fallback = patch("edopro_hd_downloader.web_access.downloader.install_yugipedia_fallback", return_value=None)
         fallback.start()
         resolver = patch("edopro_hd_downloader.prerelease.resolve_wiki_title", return_value=None)

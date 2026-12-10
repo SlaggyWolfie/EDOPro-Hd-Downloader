@@ -117,9 +117,9 @@ def report_plan(db, command, args, force):
           f"{counts['missing']:,} missing, {counts['refresh']:,} selected for forced refresh.")
     if checks:
         print("  " + ", ".join(checks[:10]) + (" and more" if len(checks) > 10 else ""))
-    if config.ARTWORK_SOURCES:
+    if config.LOCAL_ARTWORK_SOURCES:
         print("Local artwork sources may be checked if the primary image is unavailable:")
-        for source in config.ARTWORK_SOURCES:
+        for source in config.LOCAL_ARTWORK_SOURCES:
             print(f"  {source}")
     print("Image availability, cache validity, and archive selection are confirmed during the download.")
     return True

@@ -335,7 +335,7 @@ class CliTest(unittest.TestCase):
     def test_altarts_aliases_and_yugipedia_opt_in(self):
         from edopro_hd_downloader import config
 
-        with patch.object(config, "YUGIPEDIA_ENABLED", False):
+        with patch.dict(config.ARTWORK_PRIORITY, yugipedia=False):
             events, output = self.run_cli("alt 501", "altart 502 --yugipedia")
             self.assertFalse(config.yugipedia_available())
         self.assertEqual(events, [
@@ -354,11 +354,11 @@ class CliTest(unittest.TestCase):
             path = root / config.CONFIG_NAME
             source = root / "Artwork  Folder"
             source.mkdir()
-            path.write_text('artwork_sources = [\n] # sources\nworking_directory = "keep"\n')
+            path.write_text('local_artwork_sources = [\n] # sources\nworking_directory = "keep"\n')
             with (
                 patch.object(config, "CONFIG_PATH", path),
-                patch.object(config, "ARTWORK_SOURCES", ()),
-                patch.object(config, "YUGIPEDIA_ENABLED", True),
+                patch.object(config, "LOCAL_ARTWORK_SOURCES", ()),
+                patch.object(config, "ARTWORK_PRIORITY", {**config.DEFAULT_ARTWORK_PRIORITY, "yugipedia": True}),
             ):
                 _, output = self.run_cli(
                     'artsources add "Artwork  Folder"', "artsources list",
@@ -366,41 +366,42 @@ class CliTest(unittest.TestCase):
                     "artsources remove 1",
                 )
                 settings = tomllib.loads(path.read_text())
-                self.assertEqual(settings, {"working_directory": "keep", "artwork_sources": [], "yugipedia_enabled": True})
+                self.assertEqual(settings["working_directory"], "keep")
+                self.assertEqual(settings["local_artwork_sources"], [])
+                self.assertTrue(settings["artwork_sources"]["yugipedia"])
                 self.assertIn(f"1. {source.resolve()}", output)
-                self.assertIn("Yugipedia artwork requests are disabled.", output)
-                self.assertIn("Yugipedia artwork requests are enabled.", output)
+                self.assertIn("Yugipedia gallery discovery is disabled.", output)
+                self.assertIn("Yugipedia gallery discovery is enabled.", output)
 
-    def test_config_provider_toggle_preserves_toml_priority_and_master_toggle(self):
+    def test_config_provider_toggle_preserves_toml_priority_and_verified_access(self):
         import tomllib
         from edopro_hd_downloader import config
 
         with TemporaryDirectory() as directory:
             path = Path(directory) / config.CONFIG_NAME
             path.write_text(
-                'yugipedia_enabled = false\n[artwork_priority]\nyugipedia = true # gallery\n'
-                'artsources = true\nygoprodeck = true\n', encoding="utf-8"
+                '[artwork_sources]\nyugipedia = true # gallery\n'
+                'artsources = true\nygoprodeck = true\nyugipedia_verified = true\n', encoding="utf-8"
             )
             with (
                 patch.object(config, "CONFIG_PATH", path),
                 patch.object(config, "ARTWORK_PRIORITY", {
                     "yugipedia": True, "artsources": True, "ygoprodeck": True, "yugipedia_verified": True,
                 }),
-                patch.object(config, "YUGIPEDIA_ENABLED", False),
             ):
                 _, output = self.run_cli(
-                    "config artwork_priority.yugipedia disable",
-                    "config artwork_priority.ygoprodeck toggle",
-                    "yugipedia enable",
+                    "config artwork_sources.yugipedia enable",
+                    "config artwork_sources.ygoprodeck toggle",
+                    "yugipedia disable",
                 )
-                self.assertIn("artwork_priority.yugipedia is disabled", output)
+                self.assertIn("Yugipedia gallery discovery is disabled", output)
                 self.assertFalse(config.artwork_provider_enabled("yugipedia"))
                 self.assertTrue(config.artwork_provider_enabled("yugipedia_verified"))
                 self.assertFalse(config.artwork_provider_enabled("ygoprodeck"))
                 updated = path.read_text(encoding="utf-8")
                 self.assertIn("yugipedia = false # gallery", updated)
-                self.assertEqual(list(tomllib.loads(updated)["artwork_priority"]),
-                                 ["yugipedia", "artsources", "ygoprodeck"])
+                self.assertEqual(list(tomllib.loads(updated)["artwork_sources"]),
+                                 ["yugipedia", "artsources", "ygoprodeck", "yugipedia_verified"])
 
     def test_pending_transfers_label_source_and_artwork_types(self):
         from edopro_hd_downloader.console import live_step
@@ -447,14 +448,14 @@ class CliTest(unittest.TestCase):
         from edopro_hd_downloader import config
 
         with (
-            patch.object(config, "YUGIPEDIA_ENABLED", False),
+            patch.dict(config.ARTWORK_PRIORITY, yugipedia=False),
             patch("edopro_hd_downloader.commands.cmd_pre_errata.download_errata",
                   side_effect=lambda ids: self.assertTrue(config.yugipedia_available()) or []) as download,
         ):
             _, output = self.run_cli("errata; errata 96782896 --yugipedia; yugipedia status")
         download.assert_called_once_with(["96782896"])
         self.assertIn("Run errata --yugipedia", output)
-        self.assertIn("Yugipedia artwork requests are disabled.", output)
+        self.assertIn("Yugipedia gallery discovery is disabled.", output)
 
     def test_tab_completion_uses_command_context(self):
         from prompt_toolkit.completion import CompleteEvent

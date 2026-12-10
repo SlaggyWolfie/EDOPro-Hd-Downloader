@@ -154,7 +154,7 @@ def artwork_sources(user_input):
     value = value.strip()
     if len(value) >= 2 and value[0] == value[-1] and value[0] in ('"', "'"):
         value = value[1:-1]
-    sources = list(config.ARTWORK_SOURCES)
+    sources = list(config.LOCAL_ARTWORK_SOURCES)
     if action in ("", "list") and not value:
         if not sources:
             print("No local artwork sources configured.")
@@ -188,8 +188,8 @@ def artwork_sources(user_input):
             if source not in sources:
                 raise ValueError("That source is not configured.")
             sources.remove(source)
-        config.write_setting("artwork_sources", [str(path) for path in sources])
-        config.ARTWORK_SOURCES = tuple(sources)
+        config.write_setting("local_artwork_sources", [str(path) for path in sources])
+        config.LOCAL_ARTWORK_SOURCES = tuple(sources)
         print(f"{'Added' if action == 'add' else 'Removed'} artwork source {source}")
     except (OSError, ValueError) as error:
         print(error)

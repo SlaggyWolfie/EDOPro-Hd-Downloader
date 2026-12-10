@@ -9,36 +9,45 @@ from tempfile import NamedTemporaryFile
 import tomllib
 
 CONFIG_NAME = "edopro-hd-downloader-config.toml"
-DEFAULT_CONFIG = """# Relative paths are resolved from this file's directory.
-# The downloader stores its database and artwork override list here.
+CONFIG_INTRO = """# EDOPro HD Downloader settings. This file lives beside the launcher.
+# Edit it while the downloader is closed. Relative paths start here.
+"""
+SOURCE_COMMENTS = """# Providers are tried from top to bottom for new or refreshed artwork.
+# Set a provider to false to skip it. The two Yugipedia entries are independent.
+# Verified uses bundled exact matches. Yugipedia searches card pages and galleries.
+"""
+DEFAULT_ARTWORK_PRIORITY = {
+    "ygoprodeck": True,
+    "artsources": True,
+    "yugipedia_verified": False,
+    "yugipedia": False,
+}
+
+
+def source_table(priority):
+    return SOURCE_COMMENTS + "[artwork_sources]\n" + "".join(
+        f"{key} = {str(value).lower()}\n" for key, value in priority.items()
+    )
+
+
+DEFAULT_CONFIG = CONFIG_INTRO + """# The downloader stores its database and artwork override list here.
 working_directory = "edopro-hd-downloader"
 # The EDOPro directory contains pics, deck, and expansions.
 edopro_directory = "."
-# List preferred sources first. Paths may point to folders or archive files.
-artwork_sources = []
-# Default for Yugipedia artwork requests. alt --yugipedia overrides this.
-yugipedia_enabled = false
+# List preferred local paths first. Paths may point to folders or archive files.
+local_artwork_sources = []
 # Write a text transcript to the logs folder inside working_directory.
 logging_enabled = true
 
-# Put preferred image providers first. The Yugipedia toggle still applies.
-[artwork_priority]
-ygoprodeck = true
-artsources = true
-yugipedia_verified = true
-yugipedia = true
-"""
+""" + source_table(DEFAULT_ARTWORK_PRIORITY)
 STATE_DIRECTORY = Path(".")
-ARTWORK_SOURCES = ()
-DEFAULT_ARTWORK_PRIORITY = ("ygoprodeck", "artsources", "yugipedia_verified", "yugipedia")
-ARTWORK_PRIORITY = dict.fromkeys(DEFAULT_ARTWORK_PRIORITY, True)
-YUGIPEDIA_ENABLED = False
+LOCAL_ARTWORK_SOURCES = ()
+ARTWORK_PRIORITY = DEFAULT_ARTWORK_PRIORITY.copy()
 LOGGING_ENABLED = True
 BOOLEAN_SETTINGS = {
-    "yugipedia_enabled": ("YUGIPEDIA_ENABLED", False, "Yugipedia artwork requests"),
     "logging_enabled": ("LOGGING_ENABLED", True, "Session logging"),
 }
-ARTWORK_SETTING_PREFIX = "artwork_priority."
+ARTWORK_SETTING_PREFIX = "artwork_sources."
 CONFIG_PATH = None
 _yugipedia_allowed = ContextVar("yugipedia_allowed", default=None)
 
@@ -54,8 +63,78 @@ def configured_path(settings, config_path, key, default=None):
     return (config_path.parent / Path(value).expanduser()).resolve()
 
 
+def provider_map(priority, config_path):
+    if not isinstance(priority, dict) or any(
+        key not in DEFAULT_ARTWORK_PRIORITY or type(value) is not bool for key, value in priority.items()
+    ):
+        raise ValueError(f"Set artwork_sources to a table of supported provider names and booleans in {config_path}.")
+    return {**priority, **{key: value for key, value in DEFAULT_ARTWORK_PRIORITY.items() if key not in priority}}
+
+
+def assignment_span(original, key):
+    match = re.search(rf"(?m)^[ \t]*{re.escape(key)}[ \t]*=", original)
+    if match is None:
+        return None
+    end = match.start()
+    for line in original[match.start():].splitlines(keepends=True):
+        end += len(line)
+        try:
+            tomllib.loads(original[match.start():end])
+        except tomllib.TOMLDecodeError:
+            continue
+        return match.start(), end
+    return None
+
+
+def migrate_artwork_config(original, settings, config_path):
+    old_paths = isinstance(settings.get("artwork_sources"), list)
+    if not (old_paths or "artwork_priority" in settings or "yugipedia_enabled" in settings):
+        return original, settings
+    expected = dict(settings)
+    old_enabled = expected.pop("yugipedia_enabled", False)
+    if type(old_enabled) is not bool:
+        raise ValueError(f"Set the legacy yugipedia_enabled setting to true or false in {config_path}.")
+    old_priority = expected.pop("artwork_priority", {})
+    if old_paths:
+        expected.setdefault("local_artwork_sources", expected.pop("artwork_sources"))
+    has_new_table = "artwork_sources" in expected
+    if not has_new_table:
+        priority = provider_map(old_priority, config_path)
+        for key in ("yugipedia_verified", "yugipedia"):
+            priority[key] = old_enabled and old_priority.get(key, True)
+        expected["artwork_sources"] = priority
+
+    updated = original
+    for key in ("artwork_sources", "yugipedia_enabled", "artwork_priority"):
+        if key not in settings or (key == "artwork_sources" and not old_paths):
+            continue
+        span = assignment_span(updated, key)
+        if span:
+            start, end = span
+            text = updated[start:end]
+            replacement = text.replace(key, "local_artwork_sources", 1) if (
+                key == "artwork_sources" and "local_artwork_sources" not in settings
+            ) else ""
+            updated = updated[:start] + replacement + updated[end:]
+        elif key == "artwork_priority":
+            section = re.search(r"(?ms)^[ \t]*\[artwork_priority\][^\n]*\n(.*?)(?=^[ \t]*\[|\Z)", updated)
+            if section:
+                comments = "\n".join(line for line in section[1].splitlines() if line.lstrip().startswith("#"))
+                updated = updated[:section.start()] + (comments + "\n" if comments else "") + updated[section.end():]
+
+    updated = updated.replace(
+        "# Default for Yugipedia artwork requests. alt --yugipedia overrides this.\n", ""
+    ).replace("# Put preferred image providers first. The Yugipedia toggle still applies.\n", "")
+    updated = CONFIG_INTRO + updated.lstrip("\n")
+    if not has_new_table:
+        updated = updated.rstrip("\n") + "\n\n" + source_table(expected["artwork_sources"])
+    if tomllib.loads(updated) != expected:
+        raise ValueError(f"Could not migrate artwork settings in {config_path} without changing other settings.")
+    return updated, expected
+
+
 def configure_working_directory(program_path=None):
-    global STATE_DIRECTORY, ARTWORK_SOURCES, ARTWORK_PRIORITY, CONFIG_PATH
+    global STATE_DIRECTORY, LOCAL_ARTWORK_SOURCES, ARTWORK_PRIORITY, CONFIG_PATH
     if program_path is None:
         if getattr(sys, "frozen", False):
             program_path = Path(sys.executable)
@@ -74,8 +153,8 @@ def configure_working_directory(program_path=None):
         pass
 
     try:
-        with config_path.open("rb") as config_file:
-            settings = tomllib.load(config_file)
+        original = config_path.read_text(encoding="utf-8")
+        updated, settings = migrate_artwork_config(original, tomllib.loads(original), config_path)
     except (ValueError, OSError) as error:
         raise ValueError(f"Could not read {config_path}: {error}") from error
 
@@ -83,16 +162,11 @@ def configure_working_directory(program_path=None):
     edopro_directory = configured_path(settings, config_path, "edopro_directory", ".")
     if not edopro_directory.is_dir():
         raise ValueError(f"EDOPro directory does not exist: {edopro_directory}")
-    sources = settings.get("artwork_sources", [])
+    sources = settings.get("local_artwork_sources", [])
     if not isinstance(sources, list):
-        raise ValueError(f"Set artwork_sources to a list of paths in {config_path}.")
+        raise ValueError(f"Set local_artwork_sources to a list of paths in {config_path}.")
     artwork_sources = tuple(configured_path({"source": source}, config_path, "source") for source in sources)
-    priority = settings.get("artwork_priority", {})
-    if not isinstance(priority, dict) or any(
-        key not in DEFAULT_ARTWORK_PRIORITY or type(value) is not bool for key, value in priority.items()
-    ):
-        raise ValueError(f"Set artwork_priority to a table of supported provider names and booleans in {config_path}.")
-    artwork_priority = {**priority, **{key: True for key in DEFAULT_ARTWORK_PRIORITY if key not in priority}}
+    artwork_priority = provider_map(settings.get("artwork_sources", {}), config_path)
     boolean_values = {}
     for key, (attribute, default, _) in BOOLEAN_SETTINGS.items():
         value = settings.get(key, default)
@@ -100,21 +174,22 @@ def configure_working_directory(program_path=None):
             raise ValueError(f"Set {key} to true or false in {config_path}.")
         boolean_values[attribute] = value
     state_directory.mkdir(parents=True, exist_ok=True)
+    if updated != original:
+        write_config(updated, config_path)
     os.chdir(edopro_directory)
     CONFIG_PATH = config_path
     STATE_DIRECTORY = state_directory
-    ARTWORK_SOURCES = artwork_sources
+    LOCAL_ARTWORK_SOURCES = artwork_sources
     ARTWORK_PRIORITY = artwork_priority
     globals().update(boolean_values)
     return edopro_directory
 
 
 def artwork_provider_enabled(provider):
-    if not ARTWORK_PRIORITY[provider]:
-        return False
-    if provider.startswith("yugipedia"):
-        return yugipedia_available()
-    return provider != "artsources" or bool(ARTWORK_SOURCES)
+    if provider == "yugipedia":
+        override = _yugipedia_allowed.get()
+        return ARTWORK_PRIORITY[provider] if override is None else override
+    return ARTWORK_PRIORITY[provider] and (provider != "artsources" or bool(LOCAL_ARTWORK_SOURCES))
 
 
 def artwork_provider_order():
@@ -122,8 +197,7 @@ def artwork_provider_order():
 
 
 def yugipedia_available():
-    override = _yugipedia_allowed.get()
-    return YUGIPEDIA_ENABLED if override is None else override
+    return artwork_provider_enabled("yugipedia")
 
 
 @contextmanager
@@ -149,8 +223,7 @@ def update_artwork_provider(provider, action):
     original = CONFIG_PATH.read_text(encoding="utf-8")
     settings = tomllib.loads(original)
     priority = {**ARTWORK_PRIORITY, provider: enabled}
-    assignments = "".join(f"{key} = {str(value).lower()}\n" for key, value in priority.items())
-    header = re.search(r"(?m)^[ \t]*\[artwork_priority\][ \t]*(?:#.*)?$", original)
+    header = re.search(r"(?m)^[ \t]*\[artwork_sources\][ \t]*(?:#.*)?$", original)
     if header:
         start = header.end()
         following = re.search(r"(?m)^[ \t]*\[", original[start:])
@@ -161,8 +234,8 @@ def update_artwork_provider(provider, action):
             entry = re.search(rf"(?m)^[ \t]*{key}[ \t]*=[ \t]*(true|false)\b", section)
             if entry:
                 lines[key] = entry
-            elif key in settings["artwork_priority"]:
-                raise ValueError("Use plain provider names in the [artwork_priority] table to edit them from the CLI.")
+            elif key in settings["artwork_sources"]:
+                raise ValueError("Use plain provider names in the [artwork_sources] table to edit them from the CLI.")
         if provider in lines:
             first, last = lines[provider].span(1)
             section = section[:first] + str(enabled).lower() + section[last:]
@@ -171,16 +244,16 @@ def update_artwork_provider(provider, action):
                 f"{key} = {str(value).lower()}\n" for key, value in priority.items() if key not in lines
             )
         updated = original[:start] + section + original[end:]
-    elif "artwork_priority" not in settings:
-        updated = original.rstrip("\n") + "\n\n[artwork_priority]\n" + assignments
+    elif "artwork_sources" not in settings:
+        updated = original.rstrip("\n") + "\n\n" + source_table(priority)
     else:
-        inline = re.search(r"(?m)^[ \t]*artwork_priority[ \t]*=[ \t]*\{[^\n]*?\}", original)
+        inline = re.search(r"(?m)^[ \t]*artwork_sources[ \t]*=[ \t]*\{[^\n]*?\}", original)
         if not inline:
-            raise ValueError("Use an [artwork_priority] table to edit providers from the CLI.")
+            raise ValueError("Use an [artwork_sources] table to edit providers from the CLI.")
         values = ", ".join(f"{key} = {str(value).lower()}" for key, value in priority.items())
-        updated = original[:inline.start()] + "artwork_priority = { " + values + " }" + original[inline.end():]
-    saved = tomllib.loads(updated)["artwork_priority"]
-    effective = {**saved, **{key: True for key in DEFAULT_ARTWORK_PRIORITY if key not in saved}}
+        updated = original[:inline.start()] + "artwork_sources = { " + values + " }" + original[inline.end():]
+    saved = tomllib.loads(updated)["artwork_sources"]
+    effective = provider_map(saved, CONFIG_PATH)
     if list(effective.items()) != list(priority.items()):
         raise ValueError("Could not preserve artwork provider order in the config.")
     write_config(updated)
@@ -191,7 +264,8 @@ def update_artwork_provider(provider, action):
 def update_boolean_setting(key, action):
     if key.startswith(ARTWORK_SETTING_PREFIX):
         provider = key.removeprefix(ARTWORK_SETTING_PREFIX)
-        return key, update_artwork_provider(provider, action)
+        label = "Yugipedia gallery discovery" if provider == "yugipedia" else key
+        return label, update_artwork_provider(provider, action)
     attribute, _, label = BOOLEAN_SETTINGS[key]
     enabled = globals()[attribute]
     if action != "status":
@@ -207,29 +281,25 @@ def write_setting(key, value):
     original = CONFIG_PATH.read_text(encoding="utf-8")
     setting = f"{key} = {json.dumps(value, ensure_ascii=False)}\n"
     if key in tomllib.loads(original):
-        match = re.search(rf"(?m)^[ \t]*{re.escape(key)}[ \t]*=", original)
-        if match is None:
+        span = assignment_span(original, key)
+        if span is None:
             raise ValueError(f"Edit {key} as a plain top-level setting in {CONFIG_PATH}.")
-        end = match.start()
-        for line in original[match.start():].splitlines(keepends=True):
-            end += len(line)
-            try:
-                tomllib.loads(original[match.start():end])
-            except tomllib.TOMLDecodeError:
-                continue
-            break
-        updated = original[:match.start()] + setting + original[end:]
+        start, end = span
+        updated = original[:start] + setting + original[end:]
     else:
-        updated = setting + original
+        intro = re.match(r"(?:[ \t]*(?:#[^\n]*)?\n)*", original)
+        offset = intro.end()
+        updated = original[:offset] + setting + original[offset:]
     write_config(updated)
 
 
-def write_config(updated):
+def write_config(updated, path=None):
+    path = CONFIG_PATH if path is None else path
     tomllib.loads(updated)
-    with NamedTemporaryFile(mode="w", encoding="utf-8", dir=CONFIG_PATH.parent, delete=False) as handle:
+    with NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as handle:
         temporary = Path(handle.name)
         handle.write(updated)
     try:
-        temporary.replace(CONFIG_PATH)
+        temporary.replace(path)
     finally:
         temporary.unlink(missing_ok=True)

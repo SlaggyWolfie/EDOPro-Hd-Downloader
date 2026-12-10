@@ -37,7 +37,8 @@ def jpeg(image):
 
 class ImagePolicyTest(unittest.TestCase):
     def setUp(self):
-        self.enterContext(patch("edopro_hd_downloader.config.YUGIPEDIA_ENABLED", True))
+        self.enterContext(patch.dict("edopro_hd_downloader.config.ARTWORK_PRIORITY",
+                                     yugipedia=True, yugipedia_verified=True))
         temporary = TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.addCleanup(os.chdir, Path.cwd())
@@ -254,7 +255,7 @@ class ImagePolicyTest(unittest.TestCase):
         response = SimpleNamespace(status_code=200, headers={}, content=self.placeholder)
         with (
             closing(open_manifest()) as db,
-            patch.object(config, "ARTWORK_SOURCES", (root,)),
+            patch.object(config, "LOCAL_ARTWORK_SOURCES", (root,)),
             patch("edopro_hd_downloader.web_access.downloader.make_request", return_value=response) as primary,
             patch("edopro_hd_downloader.web_access.downloader.find_card_scan") as wiki,
         ):
@@ -279,14 +280,14 @@ class ImagePolicyTest(unittest.TestCase):
         new = jpeg(Image.new("RGB", (484, 700), "blue"))
         for code in (77, 78):
             (root / f"{code}.jpg").write_bytes(old)
-        with patch.object(config, "ARTWORK_SOURCES", (root,)), closing(open_manifest()) as db, db:
+        with patch.object(config, "LOCAL_ARTWORK_SOURCES", (root,)), closing(open_manifest()) as db, db:
             for code in (77, 78):
                 path = Path(f"pics/{code}.jpg")
                 save_image(db, ImageRequest(path, str(root / f"{code}.jpg"), None, {}), (old, None, None))
         (root / "77.jpg").write_bytes(new)
         (root / "78.jpg").write_bytes(new)
         Path("pics/78.jpg").write_bytes(self.front)
-        with patch.object(config, "ARTWORK_SOURCES", (root,)), redirect_stdout(StringIO()) as output:
+        with patch.object(config, "LOCAL_ARTWORK_SOURCES", (root,)), redirect_stdout(StringIO()) as output:
             sync_sources("")
             sync_sources("77")
         self.assertEqual(Path("pics/77.jpg").read_bytes(), new)
@@ -306,7 +307,7 @@ class ImagePolicyTest(unittest.TestCase):
             archive.writestr("484x700/77.jpg", scan)
             archive.writestr("484x700/78.jpg", scan)
         with (
-            patch.object(config, "ARTWORK_SOURCES", (source,)),
+            patch.object(config, "LOCAL_ARTWORK_SOURCES", (source,)),
             patch.object(archive_art, "unpack_archive", wraps=archive_art.unpack_archive) as unpack,
         ):
             self.assertEqual(archive_art.archive_scan(77)[1], scan)
@@ -336,7 +337,7 @@ class ImagePolicyTest(unittest.TestCase):
             archive.writestr("japanese/full/78.jpg", archived)
             archive.writestr("field/79.jpg", archived)
 
-        with patch.object(config, "ARTWORK_SOURCES", (root,)):
+        with patch.object(config, "LOCAL_ARTWORK_SOURCES", (root,)):
             self.assertEqual(archive_scan(77), (str(nested / "77.jpg"), loose))
             source, data = archive_scan(78)
             self.assertTrue(source.endswith("cards.zip!japanese/full/78.jpg"))
@@ -359,8 +360,8 @@ class ImagePolicyTest(unittest.TestCase):
             archive.writestr("484x700/77.jpg", scan)
             archive.writestr("484x700/78.jpg", self.placeholder)
         with (
-            patch.object(config, "ARTWORK_SOURCES", (archive_path, folder)),
-            patch.object(config, "YUGIPEDIA_ENABLED", False),
+            patch.object(config, "LOCAL_ARTWORK_SOURCES", (archive_path, folder)),
+            patch.dict(config.ARTWORK_PRIORITY, yugipedia=False, yugipedia_verified=False),
         ):
             install_missing_alternates({76}, set(), {77: 76, 78: 76, 79: 75})
             self.assertIsNone(find_card_scan(None, "Example"))

@@ -12,7 +12,7 @@ def show_boolean_setting(key, action):
     except (OSError, ValueError) as error:
         print(error)
         return None
-    print(f"{label} {'are' if key == 'yugipedia_enabled' else 'is'} {'enabled' if enabled else 'disabled'}.")
+    print(f"{label} is {'enabled' if enabled else 'disabled'}.")
     if key == "logging_enabled" and action != "status":
         print("The logging change applies the next time you start the downloader.")
     return []

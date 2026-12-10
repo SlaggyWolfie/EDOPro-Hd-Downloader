@@ -265,7 +265,7 @@ def card_request(db, card, *, source=None, refresh=False):
 
 
 def install_archive_fallback(db, card, job):
-    if not config.ARTWORK_SOURCES or urlsplit(job.source).hostname != "images.ygoprodeck.com":
+    if not config.LOCAL_ARTWORK_SOURCES or urlsplit(job.source).hostname != "images.ygoprodeck.com":
         return None
     local_id = convert_id(card.card_id)
     if db.execute("SELECT 1 FROM overrides WHERE passcode = ?", (local_id,)).fetchone():

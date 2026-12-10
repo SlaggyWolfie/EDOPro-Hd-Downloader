@@ -23,26 +23,26 @@ The downloader reads nearby alias relationships from local EDOPro `.cdb` files i
 
 ### Local archive artwork
 
-Add paths to `artwork_sources` in `edopro-hd-downloader-config.toml`. Relative paths are resolved beside the config file. Paths are tried in list order within the `artsources` provider.
+Add paths to `local_artwork_sources` in `edopro-hd-downloader-config.toml`. Relative paths are resolved beside the config file. Paths are tried in list order within the `artsources` provider.
 
 ```toml
-artwork_sources = ['D:\Card Art\RV02.rar', 'D:\Card Art\484x700.rar', 'D:\Extra Artwork']
-yugipedia_enabled = false
+local_artwork_sources = ['D:\Card Art\RV02.rar', 'D:\Card Art\484x700.rar', 'D:\Extra Artwork']
 
-[artwork_priority]
+# Providers are tried from top to bottom. Set one to false to skip it.
+[artwork_sources]
 ygoprodeck = true
 artsources = true
-yugipedia_verified = true
-yugipedia = true
+yugipedia_verified = false
+yugipedia = false
 ```
 
-The example shows the default provider order. Move a key earlier to try it sooner and set it to `false` to skip that provider. Omitted keys are appended in default order. Place this table after top-level settings. Run `config` to see the configured order. For example, `config artwork_priority.yugipedia disable` turns off live discovery without moving it. Both Yugipedia entries also require `yugipedia_enabled = true` or the supported `--yugipedia` override. To allow curated files without slower gallery and card-page discovery, enable Yugipedia and set only `yugipedia` in the table to `false`.
+The example shows the default provider order. Move a key earlier to try it sooner and set it to `false` to skip that provider. Omitted keys are appended in default order. Place this table after top-level settings. Run `config` to see the configured order. Use `config artwork_sources.<provider> enable|disable|toggle` to change one provider without moving it. To use only verified Yugipedia scans, set `yugipedia_verified = true` and `yugipedia = false`.
 
 The verified provider uses exact image mappings shipped as the bundled `verified-scans.toml` package resource. It fetches the listed image directly. Installations need only the executable and their regular config.
 
 The order applies when choosing new or refreshed artwork. Existing cached files can be reused. YGOPRODeck card catalogue lookups still supply metadata and IDs, even when its image provider is disabled. Explicit printing overrides and the historical printing workflow retain their own selection rules. A crop derived from the verified manifest is used when a standalone crop is unavailable from the applicable sources.
 
-The default source list is empty. Use `artsources add <path>`, `artsources list`, and `artsources remove <number or path>` to edit the list from the CLI. Yugipedia is off by default. Use `errata --yugipedia` to allow it for one historical artwork run, or `yugipedia enable` to save the preference. For `alt`, add `--yugipedia` to allow Yugipedia for that run even if the global setting is off. Registered folders are searched recursively for images named by EDOPro ID and for supported archives. Within one folder, loose images are tried first, then archives. Each group is searched shallowest first, then by path name. Archives can contain images at the root or in subfolders. `484x700/` is preferred. ZIP works directly. RAR and other archive formats require a compatible `tar` command, such as Windows' built-in BSD tar. Register a newer archive explicitly before its containing folder to give it priority. Place Field Spell crops under a `field` folder, under `field/` inside an archive, or in a dedicated archive such as `Field.rar`.
+The default source list is empty. Use `artsources add <path>`, `artsources list`, and `artsources remove <number or path>` to edit the list from the CLI. Both Yugipedia sources are off by default. `yugipedia enable` sets the general discovery entry in the table. Use `alt --yugipedia` or `errata --yugipedia` to allow general discovery for one run. These controls leave the verified provider's setting in place. Registered folders are searched recursively for images named by EDOPro ID and for supported archives. Within one folder, loose images are tried first, then archives. Each group is searched shallowest first, then by path name. Archives can contain images at the root or in subfolders. `484x700/` is preferred. ZIP works directly. RAR and other archive formats require a compatible `tar` command, such as Windows' built-in BSD tar. Register a newer archive explicitly before its containing folder to give it priority. Place Field Spell crops under a `field` folder, under `field/` inside an archive, or in a dedicated archive such as `Field.rar`.
 
 `alt` uses the priority map for known YGOPRODeck image IDs and eligible CDB aliases. Archive entries must decode as suitable full-card scans and pass the card-back check. The local pack supplies the exact-ID mapping, so verify your source before importing. Existing custom files and overrides are preserved. An exact stock EDOPro file can be replaced when the archive scan has higher resolution.
 
