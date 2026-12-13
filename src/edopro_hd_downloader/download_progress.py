@@ -67,6 +67,10 @@ def report_downloads(results, total, label, *, db=None):
         if compact:
             write(f"{completed:,}/{total:,}  {action} ({completion}) in {elapsed}.")
         else:
-            breakdown = "\n".join(f"  {counts[outcome]:,} {status}" for outcome, status in STATUS_LABELS.items())
+            breakdown = "\n".join(
+                f"  {counts[outcome]:,} {status}"
+                for outcome, status in STATUS_LABELS.items()
+                if counts[outcome] or not status.startswith("skipped")
+            )
             write(f"{label} {completion}: {completed:,}/{total:,} handled in {elapsed}.\n{breakdown}",
                   group="batch summary")

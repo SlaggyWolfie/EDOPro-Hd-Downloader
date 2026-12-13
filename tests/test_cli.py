@@ -305,6 +305,15 @@ class CliTest(unittest.TestCase):
         self.assertRegex(output, r"0 failed\. \d+\.\d+s elapsed\.\n\nDownload batch finished")
         self.assertIn("0 failed\n\nProcessing prerelease artwork...", output)
 
+    def test_download_summary_hides_only_zero_skip_reasons(self):
+        from edopro_hd_downloader.download_progress import report_downloads
+
+        results = [DownloadResult(DownloadCard(10, False), Outcome.RUSH)]
+        with redirect_stdout(StringIO()) as output:
+            list(report_downloads(results, len(results), "Download batch"))
+        self.assertIn("1 skipped (Rush Duel)", output.getvalue())
+        self.assertNotIn("0 skipped", output.getvalue())
+
     def test_live_counter_does_not_replace_regular_terminal_messages(self):
         class Terminal(StringIO):
             saw_counter = Event()
