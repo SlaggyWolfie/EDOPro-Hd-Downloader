@@ -18,6 +18,7 @@ from edopro_hd_downloader.console import progress_iter
 from edopro_hd_downloader.constants import DOWNLOADER_VERSION
 from edopro_hd_downloader.web_access.placeholders import is_card_back
 from edopro_hd_downloader.web_access.request_helper import DownloadPaused, make_request
+from edopro_hd_downloader.web_access.scan_cache import scan_bytes
 
 
 YUGIPEDIA_API = "https://yugipedia.com/api.php"
@@ -279,18 +280,22 @@ CONFIRMED_EXTENDED = {
 VERIFIED_FIELD_CROPS = {int(code): crop for code, crop in _verified_manifest["field_crops"].items()}
 
 
+def verified_scan_url(card_id):
+    path = VERIFIED_SCANS.get(card_id)
+    return "https://img.yugipedia.com/" + path if path else None
+
+
 def verified_card_scan(card_id):
     if not config.artwork_provider_enabled("yugipedia_verified") or card_id not in VERIFIED_SCANS:
         return None
-    url = "https://img.yugipedia.com/" + VERIFIED_SCANS[card_id]
-    response = make_request(url, headers=YUGIPEDIA_HEADERS, image=True)
-    return url, card_scan(response.content, allow_small=True)
+    url = verified_scan_url(card_id)
+    return url, card_scan(scan_bytes(url, make_request, headers=YUGIPEDIA_HEADERS), allow_small=True)
 
 
 def verified_field_crop(card_id):
     crop_spec = VERIFIED_FIELD_CROPS[card_id]
     url = "https://img.yugipedia.com/" + (crop_spec.get("path") or VERIFIED_SCANS[card_id])
-    data = make_request(url, headers=YUGIPEDIA_HEADERS, image=True).content
+    data = scan_bytes(url, make_request, headers=YUGIPEDIA_HEADERS)
     with Image.open(BytesIO(card_scan(data))) as image:
         if image.size != tuple(crop_spec["size"]):
             raise ValueError("Unexpected dimensions for the verified Field Spell scan")
@@ -349,11 +354,11 @@ def find_card_scan(db, name, *, field=False, expected=None, allow_small=False,
     ))
     for _, url, _, _, small in progress_iter(eligible, "Yugipedia: checking scans"):
         try:
-            response = make_request(url, headers=YUGIPEDIA_HEADERS, image=True)
-            data = card_scan(response.content, field=field, allow_small=small)
+            original = scan_bytes(url, make_request, headers=YUGIPEDIA_HEADERS)
+            data = card_scan(original, field=field, allow_small=small)
             if matches_artwork is not None and not matches_artwork(data):
                 continue
-            if expected is None or expected in (response.content, data):
+            if expected is None or expected in (original, data):
                 return url, data
         except (OSError, ValueError, requests.RequestException, Image.DecompressionBombError):
             continue

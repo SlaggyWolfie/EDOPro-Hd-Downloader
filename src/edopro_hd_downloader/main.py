@@ -6,6 +6,7 @@ from traceback import print_exc
 from edopro_hd_downloader.card_identity import card_name
 from edopro_hd_downloader.session_log import file_link
 from edopro_hd_downloader.archive_art import archive_session, directory_index
+from edopro_hd_downloader.web_access.scan_cache import scan_session
 from edopro_hd_downloader.card_identity import refresh_anime_or_vg_ids, refresh_tbr_ids
 from edopro_hd_downloader.cli_prompt import command_chain, input_reader
 from edopro_hd_downloader.commands.setup import setup_commands, setup_folders
@@ -52,7 +53,7 @@ def run_command(db, user_input, *, fail_on_download_error=False):
         return False
     directory_index.cache_clear()
     bulk = bulk_artwork_lookup(user_input)
-    with command_console(command, report_timings=bulk), archive_session(bulk=bulk):
+    with command_console(command, report_timings=bulk), archive_session(bulk=bulk), scan_session():
         refresh_tbr_ids()
         refresh_anime_or_vg_ids()
         preview = preview_input(user_input)

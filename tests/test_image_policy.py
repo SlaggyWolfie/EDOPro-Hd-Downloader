@@ -434,6 +434,64 @@ class ImagePolicyTest(unittest.TestCase):
             )
             self.assertIsNone(find_card_scan(db, "Example", field=True))
 
+    def test_alternate_ids_share_transfers_but_match_independently_per_command(self):
+        from edopro_hd_downloader.commands.cmd_pre_errata import fetch_scan
+        from edopro_hd_downloader.web_access.scan_cache import scan_session
+
+        red_file = "File:Example-SET-EN-UR.png"
+        blue_file = "File:Example-SET-JP-UR.png"
+        red_url = "https://img.yugipedia.com/red.png"
+        blue_url = "https://img.yugipedia.com/blue.png"
+        red = jpeg(Image.new("RGB", (480, 700), "red"))
+        blue = jpeg(Image.new("RGB", (480, 700), "blue"))
+        module = "edopro_hd_downloader.web_access.yugipedia"
+        with (
+            closing(open_manifest()) as db,
+            patch(f"{module}.look_up_galleries", return_value={"Example": ("Example", [red_file, blue_file])}),
+            patch(f"{module}.resolve_file_info",
+                  return_value={red_file: (red_url, 480, 700), blue_file: (blue_url, 480, 700)}),
+            patch(f"{module}.make_request", side_effect=lambda url, **_: SimpleNamespace(
+                content={red_url: red, blue_url: blue}[url]
+            )) as download,
+            patch("edopro_hd_downloader.commands.cmd_pre_errata.make_request") as extended_download,
+        ):
+            with scan_session():
+                self.assertEqual(find_card_scan(db, "Example", matches_artwork=lambda data: data == blue),
+                                 (blue_url, blue))
+                self.assertEqual(find_card_scan(db, "Example", matches_artwork=lambda data: data == red),
+                                 (red_url, red))
+                self.assertTrue(fetch_scan(db, Path("pics/77.jpg"), blue_url))
+            self.assertEqual([call.args[0] for call in download.call_args_list], [red_url, blue_url])
+            extended_download.assert_not_called()
+            with scan_session():
+                self.assertEqual(find_card_scan(db, "Example"), (red_url, red))
+            self.assertEqual(download.call_count, 3)
+
+    def test_extended_art_preserves_installed_exact_verified_scan(self):
+        from edopro_hd_downloader.extended_art import download_extended_art
+        from edopro_hd_downloader.web_access.yugipedia import verified_scan_url
+
+        code = 38817296
+        path = Path(f"pics/{code}.jpg")
+        path.write_bytes(self.front)
+        source = verified_scan_url(code)
+        with closing(open_manifest()) as db, db:
+            db.execute("INSERT INTO images VALUES (?, ?, NULL, NULL, ?)",
+                       (path.as_posix(), source, sha256(self.front).hexdigest()))
+        module = "edopro_hd_downloader.extended_art"
+        with (
+            patch(f"{module}.local_variants", return_value={code: "Ultimate Sky"}),
+            patch(f"{module}.wiki_content"),
+            patch(f"{module}.extended_sets", return_value={"ultimatesky": {"Utility Selection"}}),
+            patch(f"{module}.look_up_galleries", return_value={}),
+            patch(f"{module}.fetch_scan") as fetch,
+            redirect_stdout(StringIO()) as output,
+        ):
+            download_extended_art({code})
+        fetch.assert_not_called()
+        self.assertIn("1 already present", output.getvalue())
+        self.assertEqual(path.read_bytes(), self.front)
+
     def test_usable_ygoprodeck_image_takes_priority_over_yugipedia(self):
         with (
             closing(open_manifest()) as db,

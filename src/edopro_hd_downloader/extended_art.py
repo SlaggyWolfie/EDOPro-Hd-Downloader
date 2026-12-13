@@ -23,7 +23,7 @@ from edopro_hd_downloader.tracker import image_record, open_manifest
 from edopro_hd_downloader.web_access.request_helper import make_request
 from edopro_hd_downloader.web_access.yugipedia import (
     EXTENDED_FILE, GALLERY_CACHE_SECONDS, YUGIPEDIA_API, YUGIPEDIA_HEADERS, look_up_galleries, refresh_wiki_cache,
-    resolve_file_info,
+    resolve_file_info, verified_scan_url,
 )
 
 
@@ -149,7 +149,11 @@ def download_extended_art(requested):
             for code in tuple(variants):
                 path = paths[code]
                 record = image_record(db, path)
-                if (record and (record["url"] == f"https://images.ygoprodeck.com/images/cards/{code}.jpg"
+                exact_sources = {
+                    f"https://images.ygoprodeck.com/images/cards/{code}.jpg",
+                    verified_scan_url(code),
+                }
+                if (record and (record["url"] in exact_sources
                                 or is_archive_source(record["url"], code))
                         and path.is_file() and sha256(path.read_bytes()).hexdigest() == record["digest"]):
                     current += 1

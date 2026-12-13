@@ -9,6 +9,7 @@ from edopro_hd_downloader.constants import EDOPRO_PICS
 from edopro_hd_downloader.tracker import image_record
 from edopro_hd_downloader.web_access.placeholders import is_card_back
 from edopro_hd_downloader.web_access.request_helper import DownloadPaused, make_request
+from edopro_hd_downloader.web_access.scan_cache import scan_bytes
 
 
 def artwork_sample(data):
@@ -33,7 +34,7 @@ def stock_alias_image(db, code, path):
             return None
         if is_card_back(local):
             return None
-        stock = make_request(EDOPRO_PICS.format(code), image=True).content
+        stock = scan_bytes(EDOPRO_PICS.format(code), make_request)
         return local if local == stock else None
     except (DownloadPaused, OSError, requests.RequestException):
         return None
@@ -42,8 +43,8 @@ def stock_alias_image(db, code, path):
 def alias_artwork_matcher(code, parent, reference=None):
     try:
         if reference is None:
-            reference = make_request(EDOPRO_PICS.format(code), image=True).content
-        base = make_request(EDOPRO_PICS.format(parent), image=True).content
+            reference = scan_bytes(EDOPRO_PICS.format(code), make_request)
+        base = scan_bytes(EDOPRO_PICS.format(parent), make_request)
         if is_card_back(reference) or is_card_back(base):
             return None
         reference, base = artwork_sample(reference), artwork_sample(base)

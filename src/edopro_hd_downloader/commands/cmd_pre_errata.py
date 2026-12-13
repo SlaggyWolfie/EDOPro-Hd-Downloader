@@ -25,6 +25,7 @@ from edopro_hd_downloader.tracker import image_record, open_manifest, record_art
 from edopro_hd_downloader.web_access.downloader import ImageRequest, UnavailableImage, save_image
 from edopro_hd_downloader.web_access.placeholders import is_card_back
 from edopro_hd_downloader.web_access.request_helper import DownloadPaused, make_request
+from edopro_hd_downloader.web_access.scan_cache import scan_bytes
 from edopro_hd_downloader.web_access.yugipedia import YUGIPEDIA_HEADERS, look_up_galleries, resolve_file_info
 
 
@@ -65,8 +66,7 @@ def fetch_scan(db, path, source, expected_digest=None, *, require_larger=False):
         return False
 
     # Image requests use the shared one-per-second gate and server backoff.
-    response = make_request(source, headers=YUGIPEDIA_HEADERS, image=True)
-    data = response.content
+    data = scan_bytes(source, make_request, headers=YUGIPEDIA_HEADERS)
     if is_card_back(data):
         raise UnidentifiedImageError("Card-back placeholder. Skipped.")
     with Image.open(BytesIO(data)) as image:
