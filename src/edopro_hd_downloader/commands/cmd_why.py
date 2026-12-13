@@ -3,6 +3,7 @@ from datetime import datetime
 from hashlib import sha256
 from pathlib import Path
 
+from edopro_hd_downloader.session_log import file_link, source_link
 from edopro_hd_downloader.card_identity import api_identity, local_card_name
 from edopro_hd_downloader.commands.cmd_altarts import is_passcode, local_aliases
 from edopro_hd_downloader.commands.typing import DownloaderCommand
@@ -32,11 +33,11 @@ def explain_artwork(user_input):
                 existing = next((p for ext in (".jpg", ".jpeg", ".png", ".webp")
                                  if (p := path.with_suffix(ext)).is_file()), None)
                 record = image_record(db, existing or path)
-                print(f"  {(existing or path).as_posix()}: {'present' if existing else 'missing'}")
+                print(f"  {file_link(existing or path)}: {'present' if existing else 'missing'}")
                 digest = sha256(existing.read_bytes()).hexdigest() if existing else None
                 if record:
                     trust = "verified file hash" if digest and digest == record["digest"] else "unverified file hash"
-                    print(f"    Recorded source ({trust}): {record['url']}")
+                    print(f"    Recorded source ({trust}): {source_link(record['url'])}")
                 historical = db.execute("SELECT digest, method FROM historical_verification WHERE path = ?",
                                         (path.as_posix(),)).fetchone()
                 if historical and historical["digest"] == digest:

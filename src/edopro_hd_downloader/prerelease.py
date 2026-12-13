@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 
 import requests
 
+from edopro_hd_downloader.session_log import file_link
 from edopro_hd_downloader import config
 from edopro_hd_downloader.console import progress_iter
 from edopro_hd_downloader.card_identity import is_rush_id, is_ignored_id
@@ -190,12 +191,12 @@ def resolve_prerelease_batch(db, cards):
                         try:
                             if refresh_prerelease_image(db, old, replacement):
                                 refreshed += 1
-                                detail(f"{old.as_posix()} - {record['name']} - refreshed from {replacement.as_posix()}.")
+                                detail(f"{file_link(old)} - {record['name']} (ID {card.card_id}) - refreshed from {file_link(replacement)}.")
                             else:
                                 unchanged += 1
                         except (OSError, ValueError) as error:
                             failed += 1
-                            detail(f"Could not refresh {old.as_posix()} from {replacement.as_posix()}. {error}")
+                            detail(f"Could not refresh {file_link(old)} - {record['name']} (ID {card.card_id}) from {file_link(replacement)}. {error}")
                     continue
 
             matched_card = match_record(card, entries, indexes)

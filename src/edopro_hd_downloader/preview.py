@@ -2,6 +2,8 @@ import re
 from collections import Counter
 from pathlib import Path
 
+from edopro_hd_downloader.card_identity import card_name
+from edopro_hd_downloader.session_log import file_link
 from edopro_hd_downloader import config
 from edopro_hd_downloader.card_identity import is_ignored_id, is_rush_id
 from edopro_hd_downloader.commands.cmd_altarts import is_passcode, local_aliases, picture_ids
@@ -105,10 +107,12 @@ def report_plan(db, command, args, force):
         existing = indexed[card.artwork].get(int(path.stem), ())
         if not existing:
             counts["missing"] += 1
-            checks.append(path.as_posix())
+            if len(checks) < 11:
+                checks.append(f"{file_link(path)} - {card_name(db, card.card_id)} (ID {card.card_id})")
         elif force:
             counts["refresh"] += 1
-            checks.append(path.as_posix())
+            if len(checks) < 11:
+                checks.append(f"{file_link(path)} - {card_name(db, card.card_id)} (ID {card.card_id})")
         else:
             counts["present"] += 1
             if any(file.as_posix() in tracked for file in existing):

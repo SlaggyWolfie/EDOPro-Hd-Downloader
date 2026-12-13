@@ -2,6 +2,8 @@ from contextlib import closing
 from hashlib import sha256
 from pathlib import Path
 
+from edopro_hd_downloader.card_identity import card_name
+from edopro_hd_downloader.session_log import file_link
 from edopro_hd_downloader.card_identity import is_ignored_id
 from edopro_hd_downloader.console import progress_iter
 from edopro_hd_downloader.commands.typing import DownloaderCommand
@@ -40,7 +42,11 @@ def clean_crops(_):
                 saved += len(original) - len(cleaned)
             except (OSError, ValueError) as error:
                 skipped += 1
-                print(f"{path.as_posix()} - skipped: {error}.")
+                identity = ""
+                if path.stem.isascii() and path.stem.isdecimal():
+                    code = int(path.stem)
+                    identity = f" - {card_name(db, code)} (ID {code})"
+                print(f"{file_link(path)}{identity} - skipped: {error}.")
     print(f"Removed EXIF from {count} crops, saving {saved:,} bytes.")
     if skipped:
         print(f"Skipped {skipped} unreadable or invalid crop files.")

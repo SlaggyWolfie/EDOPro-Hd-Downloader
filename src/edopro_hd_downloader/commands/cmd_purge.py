@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 from PIL import Image
 import requests
 
+from edopro_hd_downloader.session_log import file_link
 from edopro_hd_downloader.card_identity import card_name, is_rush_id, is_ignored_id
 from edopro_hd_downloader.commands.typing import DownloadCard, DownloaderCommand
 from edopro_hd_downloader.commands.utils import get_args
@@ -178,7 +179,7 @@ def purge(user_input, *, heavy=False):
                         if not origin and replacement is not None:
                             origin = recorded_provider(db, replacement, digest)
                     except OSError as error:
-                        messages.append(f"{path.as_posix()} (ID {card_id}) - could not read image. Kept. {error}")
+                        messages.append(f"{file_link(path)} - {card_name(db, card_id)} (ID {card_id}) - could not read image. Kept. {error}")
                         continue
                     url = stock_image_url(card_id, artwork)
                     if origin is None:
@@ -201,15 +202,15 @@ def purge(user_input, *, heavy=False):
                     if origin is None:
                         skipped += 1
                         if replacement is not None:
-                            messages.append(f"{path.as_posix()} - {name} (ID {card_id}) - custom or unverified source. Skipped.")
+                            messages.append(f"{file_link(path)} - {name} (ID {card_id}) - custom or unverified source. Skipped.")
                     elif replacement is not None or origin == "EDOPro":
                         candidates.append((path, replacement, card_id, artwork, name, origin, digest))
 
             for message in messages:
                 print(message)
             for path, replacement, card_id, artwork, name, origin, digest in candidates:
-                label = f"{path.as_posix()} - {name or card_name(db, card_id)} (ID {card_id})"
-                reason = f"{origin} image, replaced by {replacement.as_posix()}" if replacement else "stock EDOPro image"
+                label = f"{file_link(path)} - {name or card_name(db, card_id)} (ID {card_id})"
+                reason = f"{origin} image, replaced by {file_link(replacement)}" if replacement else "stock EDOPro image"
                 if preview:
                     print(f"{label} - {reason}.")
                 else:
@@ -230,7 +231,7 @@ def purge(user_input, *, heavy=False):
                                 db.execute("DELETE FROM unavailable_images WHERE path = ?", (path.as_posix(),))
                                 print(f"{label} - removed stock EDOPro image.")
                     except OSError as error:
-                        print(f"Could not remove {path.as_posix()}: {error}")
+                        print(f"Could not remove {label}: {error}")
                         continue
                 if replacement:
                     retired += 1

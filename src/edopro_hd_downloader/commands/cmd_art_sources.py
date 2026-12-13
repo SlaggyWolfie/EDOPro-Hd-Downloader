@@ -11,6 +11,8 @@ from pathlib import PurePosixPath
 from shutil import which
 from zipfile import BadZipFile
 
+from edopro_hd_downloader.card_identity import card_name
+from edopro_hd_downloader.session_log import file_link, source_link
 from edopro_hd_downloader import config
 from edopro_hd_downloader.archive_art import archive_index, archive_revision, archive_scan, archive_session, directory_index, field_archive, field_location, is_archive_source, source_order
 from edopro_hd_downloader.console import progress_iter
@@ -72,17 +74,19 @@ def check_sources(sources, value):
             except (OSError, ValueError, BadZipFile, subprocess.SubprocessError) as error:
                 print(f"{archive} - unreadable: {error}")
     if value:
+        code = int(value)
+        with closing(open_manifest()) as db:
+            name = card_name(db, code)
         for field in (False, True):
-            code = int(value)
             kind = "Field Spell crop" if field else "full card"
             found = archive_scan(code, field=field)
-            print(f"{code} {kind}: {len(indexed[code, field])} candidates. "
-                  f"{'Selected ' + found[0] if found else 'No usable local image.'}")
+            print(f"{code} {kind} - {name}: {len(indexed[code, field])} candidates. "
+                  f"{'Selected ' + source_link(found[0]) if found else 'No usable local image.'}")
     else:
         duplicates = [(key, paths) for key, paths in sorted(indexed.items()) if len(paths) > 1]
         print(f"{len(duplicates):,} IDs and image types have multiple candidates.")
         for (code, field), paths in duplicates[:10]:
-            print(f"  {code}{' crop' if field else ''}: {len(paths)} candidates; first indexed: {paths[0]}")
+            print(f"  {code}{' crop' if field else ''}: {len(paths)} candidates; first indexed: {source_link(paths[0])}")
         if duplicates:
             print("Use artsources check <ID> to validate the winning image for a specific ID.")
     return []
@@ -140,11 +144,13 @@ def sync_sources(value):
                     continue
                 with db:
                     changed = save_image(db, ImageRequest(path, source, row["digest"], {}), (data, None, None))
+                if changed:
+                    print(f"{file_link(path)} - {card_name(db, code)} (ID {code}) - updated local artwork. {source_link(source)}")
                 updated += changed
                 current += not changed
             except (OSError, ValueError) as error:
                 failed += 1
-                print(f"{path.as_posix()} - {error}")
+                print(f"{file_link(path)} - {card_name(db, code)} (ID {code}) - {error}")
     print(f"Local artwork sync: {updated} updated, {current} unchanged, {kept} kept without replacement, {failed} failed.")
     return None if failed else []
 

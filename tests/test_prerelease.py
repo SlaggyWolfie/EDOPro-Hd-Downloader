@@ -160,7 +160,7 @@ class PrereleaseTest(unittest.TestCase):
             self.assertEqual(resolve_prerelease_batch(db, batch), ([], {}))
             self.assertEqual(old.read_bytes(), image.getvalue())
             self.assertFalse(gone_crop.exists())
-            self.assertIn(f"{old.as_posix()} - Released Name - refreshed from pics/12.jpg.", output.getvalue())
+            self.assertIn(f"{old.as_posix()} - Released Name (ID {BETA + 1}) - refreshed from pics/12.jpg.", output.getvalue())
             self.assertIn("1 skipped because the released artwork is already present", output.getvalue())
             row = db.execute("SELECT url FROM images WHERE path=?", (old.as_posix(),)).fetchone()
             self.assertEqual(row["url"], "pics/12.jpg")

@@ -1,6 +1,7 @@
 from contextlib import contextmanager, redirect_stderr, redirect_stdout
 from contextvars import ContextVar
 from pathlib import Path
+import re
 import sys
 from threading import Lock
 
@@ -8,6 +9,29 @@ from edopro_hd_downloader import config
 
 
 _log = ContextVar("session_log", default=None)
+_HYPERLINK = re.compile(r"\x1b\]8;;([^\x1b]+)\x1b\\([^\x1b]*)\x1b\]8;;\x1b\\")
+
+
+def file_link(path, *, label=None):
+    """Show an image path as a link to its containing folder."""
+    path = Path(path)
+    label = path.as_posix() if label is None else label
+    if not (sys.stdout.isatty() or logging_active()):
+        return label
+    label = re.sub(r"[\x00-\x1f\x7f]", "", label)
+    folder = Path.cwd() / path.parent
+    return f"\x1b]8;;{folder.as_uri()}\x1b\\{label}\x1b]8;;\x1b\\"
+
+
+def source_link(source):
+    if "://" in source:
+        return source
+    path = Path(source.partition("!")[0])
+    return file_link(path, label=source)
+
+
+def plain_links(text):
+    return _HYPERLINK.sub(lambda match: f"{match[2]} <{match[1]}>", text)
 
 
 class Transcript:
@@ -32,8 +56,9 @@ class LoggedStream:
         self.transcript = transcript
 
     def write(self, text):
-        result = self.terminal.write(text)
-        self.transcript.write(text)
+        plain = plain_links(text)
+        result = self.terminal.write(text if self.terminal.isatty() else plain)
+        self.transcript.write(plain)
         return result
 
     def __getattr__(self, name):
