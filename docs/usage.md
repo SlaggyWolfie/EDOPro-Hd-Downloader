@@ -38,11 +38,11 @@ Press Tab in an interactive terminal to complete commands and supported argument
 | `sync card <ID>` | Refresh a catalogue card by card or image ID. |
 | `sync set <name or code>` | Refresh cards in an exact set name or printing code. |
 | `help [command]` | Show the command list or help for one command, such as `help allcards`. `man` and `manual` also work. |
-| `ygoprodeck <ID> [more IDs]` | Print YGOPRODeck card links. |
+| `ygoprodeck <name or ID ...>` | Open a named YGOPRODeck search in your browser or print card links. |
 | `artsources [list\|add\|remove\|check]` | Manage local artwork paths or check archive readability and duplicate IDs. Use `artsources remove <number>` with the list output. |
 | `artsources providers`, `artsources <provider> [status|enable|disable|toggle]` | List or change source flags in priority order. |
 | `yugipedia enable`, `disable`, `toggle`, `status` | Manage general Yugipedia discovery. Verified scans have a separate provider flag. |
-| `yugipedia <ID> [more IDs]` | Print Yugipedia lookup links using a known card name or the supplied ID. |
+| `yugipedia <name or ID ...>` | Open a named search in your browser or print links for numeric IDs. |
 | `alt [--yugipedia] [ID ...]` | Download missing alternate art and refresh confirmed extended art from local EDOPro databases and YGOPRODeck, or for the specified card and image IDs. |
 | `art list`, `art use <set-code> <region>`, `art reset <passcode>` | List, install, or reset a printing-specific override. |
 | `prerelease [ID ...]` | Download artwork mapped from EDOPro's local prerelease card databases. |

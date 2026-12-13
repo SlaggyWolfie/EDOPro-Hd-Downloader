@@ -2,6 +2,13 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.9.1
+
+- Add verified Ultimate Sky alternate artwork and a Piña Planet Field Spell crop.
+- Link reported image paths to their containing folders and show card names when available.
+- Hide zero-count skip reasons in download summaries.
+- Open browser searches from card names passed to `ygoprodeck` or `yugipedia`.
+
 ## 3.9.0
 
 Adds configurable artwork providers, bundled verified scans, more alternate and prerelease art, and a complete `all` workflow. [Release and downloads](https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/releases/tag/3.9.0) · [Changes since 3.8.0](https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/compare/3.8.0...3.9.0)

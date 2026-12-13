@@ -514,13 +514,26 @@ class CliTest(unittest.TestCase):
             patch(f"{module}.api_identity", side_effect=lambda db, code: ("Example & Card", 100) if code == 101 else None),
             patch(f"{module}.local_card_name", return_value="name unavailable"),
         ):
-            events, output = self.run_cli("ygoprodeck 101 202", "yugipedia 101 202", "yugipedia x")
+            events, output = self.run_cli("ygoprodeck 101 202", "yugipedia 101 202", "yugipedia")
         self.assertEqual(events, [])
-        self.assertIn("101 - https://ygoprodeck.com/card/?search=100", output)
+        self.assertIn("Example & Card (ID 101) - https://ygoprodeck.com/card/?search=100", output)
         self.assertIn("202 - https://ygoprodeck.com/card/?search=202", output)
-        self.assertIn("101 - https://yugipedia.com/wiki/Special:Search?search=Example+%26+Card", output)
+        self.assertIn("Example & Card (ID 101) - https://yugipedia.com/wiki/Special:Search?search=Example+%26+Card", output)
         self.assertIn("202 - https://yugipedia.com/wiki/Special:Search?search=202", output)
-        self.assertIn("Use yugipedia <ID>", output)
+        self.assertIn("Use yugipedia <card name or ID>", output)
+
+    def test_card_links_open_named_searches_in_the_browser(self):
+        module = "edopro_hd_downloader.commands.cmd_card_links"
+        with patch(f"{module}.webbrowser.open") as browser:
+            events, output = self.run_cli('ygoprodeck Pina Planet', 'yugipedia "Pi\u00f1a Planet"')
+        self.assertEqual(events, [])
+        urls = [
+            "https://ygoprodeck.com/card-database/?name=Pina+Planet",
+            "https://yugipedia.com/wiki/Special:Search?search=Pi%C3%B1a+Planet",
+        ]
+        self.assertEqual([call.args[0] for call in browser.call_args_list], urls)
+        for url in urls:
+            self.assertIn(url, output)
 
     def test_help_aliases_print_the_same_manual(self):
         _, help_output = self.run_cli("help")
