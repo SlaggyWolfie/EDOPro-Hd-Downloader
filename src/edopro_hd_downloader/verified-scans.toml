@@ -1,4 +1,8 @@
 # Vetted exact EDOPro IDs. Paths are relative to https://img.yugipedia.com/.
+[cards.38817296]
+path = "5/56/UltimateSky-UT01-JP-OP.png"
+alternate = true
+
 [cards.2419597]
 path = "e/ea/Number101SilentHonorARKSoulAsylum-UT01-JP-OP.png"
 alternate = true
@@ -117,5 +121,11 @@ size = [480, 700]
 crop = [59, 130, 421, 492]
 
 [field_crops.101404054]
+size = [480, 700]
+crop = [59, 130, 421, 492]
+
+
+[field_crops.101404056]
+path = "5/5b/Pi%C3%B1aPlanet-PASO-JP-OP.png"
 size = [480, 700]
 crop = [59, 130, 421, 492]
