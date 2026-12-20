@@ -169,7 +169,7 @@ def upgrade_stock_tokens(db, installed_tokens, installed):
             label = f"{file_link(path)} - {card_label(db, slot)} (ID {slot})"
             replacement = token_upgrade(db, slot, installed_tokens[slot], path, stock)
             if replacement is None:
-                detail(f"{label} - stock EDOPro token image kept. No matching HD artwork.")
+                detail(f"{label} - stock EDOPro token image kept. No eligible HD artwork.")
                 continue
             source, data = replacement
             if path.is_symlink() or path.read_bytes() != stock:

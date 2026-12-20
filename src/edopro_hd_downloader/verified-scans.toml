@@ -114,6 +114,10 @@ path = "6/61/MaxSatisfaction-PASO-JP-OP.png"
 path = "2/29/BlueEyesChaosMAXIMUMDragon-PASO-JP-OP-EA.png"
 alternate = true
 
+# OP12-EN026 is the verified English printing for this EDOPro token slot.
+[cards.27204312]
+path = "5/5e/PrimalBeingToken-OP12-EN-SR-UE.png"
+
 [field_crops.101404049]
 path = "d/d9/EndlessDarkness-PASO-JP-OP.png"
 size = [480, 700]

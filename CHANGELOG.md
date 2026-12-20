@@ -2,6 +2,10 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.9.8
+
+- Allow bundled scans for the exact token ID to upgrade EDOPro stock images with a different illustration. Bundle the English Primal Being Token scan.
+
 ## 3.9.7
 
 - Enable exact token-art discovery through the Yugipedia setting or the one-run `alltokens --yugipedia` flag.
