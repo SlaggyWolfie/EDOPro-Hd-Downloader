@@ -44,6 +44,21 @@ PyInstaller reads `EDOPro-HD-Downloader.spec` at build time. The executable embe
 
 The Windows executable embeds cropped Conduction Warrior Plasma Magnum artwork. The PNG can also be used as a desktop launcher icon. macOS and Linux command-line binaries do not embed a desktop icon. PyInstaller supports macOS icons for app bundles. The Yu-Gi-Oh! card artwork belongs to its respective rights holders and is separate from the downloader's MIT-licensed code. [Artwork source on YGOPRODeck](https://images.ygoprodeck.com/images/cards_cropped/47247792.jpg) · [PyInstaller icon options](https://pyinstaller.org/en/stable/usage.html)
 
-## Windows release workflow
+## Release checklist
 
-After pushing an existing `x.y.z` tag, run **Build Windows release** from the repository's Actions tab and supply the tag. The workflow tests and builds the tagged source on Windows, checks the executable version and unattended CLI, and stages the executable and its SHA-256 file in a draft release. Review and publish the draft from GitHub Releases. The workflow leaves published releases untouched.
+1. Confirm the release version, update the version constant and README heading, and add the changelog entry. For a minor release, summarize changes since the preceding minor release, including intervening patches.
+2. Run the tests from the release commit, build using the project spec, and smoke-test the executable in a disposable directory. Confirm the version banner, command help, and unattended execution.
+3. Push the release commit to the fork and push a bare version tag pointing at that commit, such as `3.10.0`.
+4. Run **Build Windows release** from the repository’s Actions tab with the tag as input. The workflow tests and builds the tagged source on Windows and stages a draft with the executable and its SHA-256 checksum. A locally tested build from the same commit can be attached manually with its checksum.
+5. Review the draft, add the release notes, and publish. Verify that the release is public and both assets download correctly. Keep prior tags and releases in place.
+6. For a maintainer installation, replace only `C:/ProjectIgnis/edopro-hd-downloader.exe`. Check the installed executable’s version and hash, then run the changed command with the existing config. Do not include the local config, database, image library, or logs in release assets.
+
+To generate the checksum for a local Windows build:
+
+```powershell
+$exe = Get-Item dist/edopro-hd-downloader.exe
+$hash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+"$hash  $($exe.Name)" | Set-Content -Encoding ascii "$($exe.FullName).sha256"
+```
+
+Use the workflow’s validation-only option to test packaging without staging a release.

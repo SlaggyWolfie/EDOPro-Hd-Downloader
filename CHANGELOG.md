@@ -2,6 +2,15 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.10.0
+
+- Complete the token artwork workflow with local aliases, exact source matching, optional live Yugipedia discovery, stock upgrades, and a missing-art report with known generating cards.
+- Skip Command Duel, Boss Duel, and draft mode artwork. Preserve existing files, custom artwork, and printing overrides.
+- Add direct artwork file links, card-page links, card-site searches by name, and the cross-platform `reveal` command.
+- Reuse scan and stock-reference transfers during each command. Document configuration, artwork decisions, and release verification.
+
+[Changes since 3.9.0](https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/compare/3.9.0...3.10.0)
+
 ## 3.9.9
 
 - Exclude Command Duel, Boss Duel, and draft mode entries from artwork processing.

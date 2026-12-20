@@ -25,6 +25,15 @@ The downloader reads nearby alias relationships from local EDOPro `.cdb` files i
 
 `alltokens` combines token IDs from EDOPro's local CDBs and YGOPRODeck's token catalogue. CDB aliases identify separate image slots, including IDs far from the base passcode. Artwork processing skips Command Duel, Boss Duel, and Battle Pack or Booster Draft mode entries. Existing mode artwork stays in place. For an existing low-resolution JPEG, the command verifies that its bytes match stock EDOPro art before trying sources for a larger scan. Bundled scans verified for that exact token ID may use a different illustration. Other stock upgrades require the same illustration. Custom images and printing overrides are preserved. For empty slots, the command uses an explicit YGOPRODeck image ID, a local artwork file indexed under that exact ID, or a bundled verified scan. It follows the configured provider order for stock upgrades. For missing slots, live Yugipedia discovery runs after the exact sources. Enable it in the config or use `alltokens --yugipedia` for one run. Live scans must match the illustration in the stock EDOPro image for that exact slot. If a stock reference or an HD match is unavailable, the slot stays empty. Afterward, it lists the missing image slots and includes generating cards where the local CDB text identifies them. Card names in the terminal and session logs link to known YGOPRODeck entries or a Yugipedia title lookup.
 
+```text
+alltokens
+alltokens --yugipedia
+reveal "Primal Being Token"
+```
+
+The missing-token list includes the local ID and known generating cards. An entry can remain missing even if a related card has a scan. Live discovery needs artwork evidence for that token slot. A stock image kept for lack of an eligible upgrade is already installed and does not appear in the missing list.
+
+
 ### Local archive artwork
 
 Add paths to `local_artwork_source_paths` in `edopro-hd-downloader-config.toml`. Relative paths are resolved beside the config file. Paths are tried in list order within the `local_artwork_sources` provider.
