@@ -28,8 +28,18 @@ from edopro_hd_downloader.web_access.ygoprodeck_api import get_all_tokens
 from edopro_hd_downloader.web_access.yugipedia import find_card_scan, verified_card_scan
 
 TOKEN_TYPE = 0x4000
+SPECIAL_PURPOSE_TOKEN_IDS = frozenset({
+    946,  # Generic Token placeholder
+    10000050, 10000060, 10000070,  # Legendary Dragon name codes
+    10000110, 10000120,  # Names applied by effects
+    200000001, 200000003, 200000005,  # ZEXAL shout selections
+})
 LOCAL_EXACT_SOURCES = frozenset({"local_artwork_sources", "yugipedia_verified"})
 CATALOGUE_EXACT_SOURCES = LOCAL_EXACT_SOURCES | {"ygoprodeck"}
+
+
+def ignored_token_slot(code):
+    return code in SPECIAL_PURPOSE_TOKEN_IDS or is_rush_id(code) or is_ignored_id(code)
 
 
 def local_tokens():
@@ -44,7 +54,7 @@ def local_tokens():
             print(f"Could not read token IDs from {path}: {error}")
     return {
         code: parent for code, parent in tokens.items()
-        if not any(is_rush_id(value) or is_ignored_id(value) for value in (code, parent))
+        if not any(ignored_token_slot(value) for value in (code, parent))
     }
 
 
@@ -56,10 +66,10 @@ def download_tokens(_: str, *, installed_tokens=None) -> CommandReturn:
     by_slot = {}
     for code in sorted(set(catalogue), key=lambda code: (convert_id(code) != code, code)):
         slot = convert_id(code)
-        if not (is_rush_id(slot) or is_ignored_id(slot)):
+        if not (ignored_token_slot(code) or ignored_token_slot(slot)):
             by_slot.setdefault(slot, code)
 
-    slots = {slot for code in tokens if not is_ignored_id(slot := convert_id(code))} | by_slot.keys()
+    slots = {slot for code in tokens if not ignored_token_slot(slot := convert_id(code))} | by_slot.keys()
     if installed_tokens is not None:
         installed_tokens.update((slot, by_slot.get(slot)) for slot in slots & installed.keys())
     cards = [
