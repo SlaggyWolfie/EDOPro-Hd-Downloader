@@ -2,7 +2,7 @@ from contextlib import closing
 from hashlib import sha256
 from pathlib import Path
 
-from edopro_hd_downloader.card_identity import card_name
+from edopro_hd_downloader.card_identity import card_label
 from edopro_hd_downloader.session_log import file_link
 from edopro_hd_downloader.card_identity import is_ignored_id
 from edopro_hd_downloader.console import progress_iter
@@ -45,7 +45,7 @@ def clean_crops(_):
                 identity = ""
                 if path.stem.isascii() and path.stem.isdecimal():
                     code = int(path.stem)
-                    identity = f" - {card_name(db, code)} (ID {code})"
+                    identity = f" - {card_label(db, code)} (ID {code})"
                 print(f"{file_link(path)}{identity} - skipped: {error}.")
     print(f"Removed EXIF from {count} crops, saving {saved:,} bytes.")
     if skipped:

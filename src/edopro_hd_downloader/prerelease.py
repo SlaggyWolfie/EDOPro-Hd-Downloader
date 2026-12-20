@@ -14,7 +14,7 @@ import requests
 from edopro_hd_downloader.session_log import file_link
 from edopro_hd_downloader import config
 from edopro_hd_downloader.console import progress_iter
-from edopro_hd_downloader.card_identity import is_rush_id, is_ignored_id
+from edopro_hd_downloader.card_identity import card_label, is_rush_id, is_ignored_id
 from edopro_hd_downloader.commands.typing import DownloadCard
 from edopro_hd_downloader.console import detail
 from edopro_hd_downloader.prerelease_retirement import (
@@ -192,12 +192,12 @@ def resolve_prerelease_batch(db, cards):
                         try:
                             if refresh_prerelease_image(db, old, replacement):
                                 refreshed += 1
-                                detail(f"{file_link(old)} - {record['name']} (ID {card.card_id}) - refreshed from {file_link(replacement)}.")
+                                detail(f"{file_link(old)} - {card_label(db, card.card_id, record['name'])} (ID {card.card_id}) - refreshed from {file_link(replacement)}.")
                             else:
                                 unchanged += 1
                         except (OSError, ValueError) as error:
                             failed += 1
-                            detail(f"Could not refresh {file_link(old)} - {record['name']} (ID {card.card_id}) from {file_link(replacement)}. {error}")
+                            detail(f"Could not refresh {file_link(old)} - {card_label(db, card.card_id, record['name'])} (ID {card.card_id}) from {file_link(replacement)}. {error}")
                     continue
 
             matched_card = match_record(card, entries, indexes)

@@ -6,7 +6,7 @@ from urllib.parse import urlsplit
 
 import requests
 
-from edopro_hd_downloader.card_identity import card_name
+from edopro_hd_downloader.card_identity import card_label
 from edopro_hd_downloader.session_log import file_link
 from edopro_hd_downloader.card_identity import is_rush_id, is_rush_record, is_ignored_id
 from edopro_hd_downloader.commands.typing import DownloadCard, DownloaderCommand
@@ -152,7 +152,7 @@ def process_pending(db, now):
             if error:
                 if outcome is Outcome.FAILED:
                     failed = True
-                    detail(f"{file_link(image_path(card))} - {card_name(db, card.card_id)} (ID {card.card_id}) - {error}.")
+                    detail(f"{file_link(image_path(card))} - {card_label(db, card.card_id)} (ID {card.card_id}) - {error}.")
                 detail(f"Card {card.card_id} queued for retry.")
                 db.execute("UPDATE pending SET due = ? WHERE id = ? AND artwork = ?", (now + DAY, *key))
             elif cards[card]:

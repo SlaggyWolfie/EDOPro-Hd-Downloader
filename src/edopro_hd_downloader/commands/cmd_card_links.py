@@ -2,7 +2,7 @@ from contextlib import closing
 from urllib.parse import urlencode
 import webbrowser
 
-from edopro_hd_downloader.card_identity import api_identity, card_page, is_ignored_id, local_card_name
+from edopro_hd_downloader.card_identity import card_label, api_identity, card_page, is_ignored_id, local_card_name
 from edopro_hd_downloader.commands.cmd_altarts import is_passcode
 from edopro_hd_downloader.commands.cmd_config import BOOLEAN_ACTIONS, show_boolean_setting
 from edopro_hd_downloader.commands.typing import DownloaderCommand
@@ -48,7 +48,7 @@ def show_card_links(user_input, *, yugipedia=False):
                 url = f"https://yugipedia.com/wiki/Special:Search?{query}"
             else:
                 url = card_page(identity[1] if identity else card_id)
-            label = str(card_id) if name == "name unavailable" else f"{name} (ID {card_id})"
+            label = str(card_id) if name == "name unavailable" else f"{card_label(db, card_id, name, identity=identity)} (ID {card_id})"
             print(f"{label} - {url}")
     return []
 

@@ -16,7 +16,7 @@ from edopro_hd_downloader.session_log import file_link, source_link
 from edopro_hd_downloader import config
 from edopro_hd_downloader.archive_art import archive_revision, archive_scan, is_archive_source
 from edopro_hd_downloader.commands.typing import DownloadCard
-from edopro_hd_downloader.card_identity import api_identity, card_name, is_anime_or_vg_id, is_ignored_id, is_rush_id, is_tbr_id, is_tournament_placeholder_id
+from edopro_hd_downloader.card_identity import card_label, api_identity, card_name, is_anime_or_vg_id, is_ignored_id, is_rush_id, is_tbr_id, is_tournament_placeholder_id
 from edopro_hd_downloader.console import detail, measure_step, work_step
 from edopro_hd_downloader.id_conversor import convert_id
 from edopro_hd_downloader.run_results import image_result
@@ -236,7 +236,7 @@ def fetch_image(db, path, source, *, refresh=False, force=False):
     if is_ignored_id(card_id):
         raise ValueError(f"Card {card_id} is marked TBR.")
     if is_rush_id(card_id):
-        raise ValueError(f"{file_link(path)} - {card_name(db, card_id)} (ID {card_id}) - Rush Duel skipped.")
+        raise ValueError(f"{file_link(path)} - {card_label(db, card_id)} (ID {card_id}) - Rush Duel skipped.")
     job = prepare_image(db, path, source, card_id, refresh=refresh, force=force)
     return isinstance(job, ImageRequest) and save_image(db, job, transfer_image(job))
 
@@ -250,7 +250,7 @@ def card_request(db, card, *, source=None, refresh=False):
         return Outcome.ANIME_OR_VG
     if is_rush_id(card.card_id):
         path = image_path(card)
-        detail(f"{file_link(path)} - {card_name(db, card.card_id)} (ID {card.card_id}) - Rush Duel skipped.")
+        detail(f"{file_link(path)} - {card_label(db, card.card_id)} (ID {card.card_id}) - Rush Duel skipped.")
         return Outcome.RUSH
     source = source or image_url(card)
     if not card.artwork:
@@ -287,7 +287,7 @@ def install_archive_fallback(db, card, job):
         data = strip_exif(data)
     with db:
         changed = save_image(db, job._replace(source=source), (data, None, None))
-    detail(f"{file_link(job.path)} - {card_name(db, card.card_id)} (ID {local_id}) - used local artwork. {source_link(source)}")
+    detail(f"{file_link(job.path)} - {card_label(db, card.card_id)} (ID {local_id}) - used local artwork. {source_link(source)}")
     if not changed:
         return Outcome.UNCHANGED
     return Outcome.REPLACED if job.digest else Outcome.SAVED
@@ -381,7 +381,7 @@ def install_yugipedia_fallback(db, card, job, *, name=None, scan_options=None, p
             with db:
                 changed = save_image(db, job._replace(source=source), (data, None, None))
             action = "cropped Yugipedia full-card scan" if cropped else "used Yugipedia scan"
-            detail(f"{file_link(job.path)} - {card_name(db, card.card_id)} (ID {card.card_id}) - {action}. {source_link(source)}")
+            detail(f"{file_link(job.path)} - {card_label(db, card.card_id)} (ID {card.card_id}) - {action}. {source_link(source)}")
             if not changed:
                 return Outcome.UNCHANGED
             return Outcome.REPLACED if job.digest else Outcome.SAVED
@@ -495,6 +495,6 @@ def finish_transfers(db, pending):
             if changed:
                 outcome = Outcome.SAVED if job.digest is None else Outcome.REPLACED
                 action = "saved" if outcome is Outcome.SAVED else "replaced"
-                detail(f"{file_link(job.path)} - {card_name(db, card.card_id)} (ID {card.card_id}) - {action}. "
+                detail(f"{file_link(job.path)} - {card_label(db, card.card_id)} (ID {card.card_id}) - {action}. "
                        f"{source_link(job.source)}")
             yield DownloadResult(card, outcome)

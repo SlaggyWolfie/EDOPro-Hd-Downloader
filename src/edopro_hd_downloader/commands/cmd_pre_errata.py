@@ -18,7 +18,7 @@ from edopro_hd_downloader.session_log import file_link
 from edopro_hd_downloader import config
 from edopro_hd_downloader.web_access.image_colors import to_rgb
 from edopro_hd_downloader.console import progress_iter
-from edopro_hd_downloader.card_identity import card_page, install_databases, is_ignored_id
+from edopro_hd_downloader.card_identity import card_label, card_page, install_databases, is_ignored_id
 from edopro_hd_downloader.commands.typing import DownloaderCommand
 from edopro_hd_downloader.commands.utils import get_args
 from edopro_hd_downloader.tracker import image_record, open_manifest, record_artwork_attempt
@@ -380,7 +380,7 @@ def download_errata(args, *, preview=False):
                     continue
                 alias, name, description = next(iter(entries))
                 path = Path("pics") / f"{code}.jpg"
-                label = f"{file_link(path)} - {name} (ID {code})"
+                label = f"{file_link(path)} - {card_label(db, alias or code, name)} (ID {code})"
                 pinned = db.execute("SELECT file FROM historical_pins WHERE id = ?", (code,)).fetchone()
                 if pinned:
                     file = pinned["file"]

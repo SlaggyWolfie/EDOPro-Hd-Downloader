@@ -2,7 +2,7 @@ from contextlib import closing
 from pathlib import Path
 
 from edopro_hd_downloader.session_log import file_link
-from edopro_hd_downloader.card_identity import card_name, is_ignored_id
+from edopro_hd_downloader.card_identity import card_label, is_ignored_id
 from edopro_hd_downloader.console import progress_iter
 from edopro_hd_downloader.commands.typing import DownloaderCommand
 from edopro_hd_downloader.tracker import mark_unavailable, open_manifest
@@ -32,7 +32,7 @@ def audit_pictures(_):
                 html_files += int(html)
                 card_backs += int(not html)
             except OSError as error:
-                print(f"Could not audit {file_link(path)} - {card_name(db, int(path.stem))} (ID {path.stem}): {error}")
+                print(f"Could not audit {file_link(path)} - {card_label(db, int(path.stem))} (ID {path.stem}): {error}")
     print(f"Removed {card_backs} card-back placeholders and {html_files} HTML files saved as images.")
     return []
 

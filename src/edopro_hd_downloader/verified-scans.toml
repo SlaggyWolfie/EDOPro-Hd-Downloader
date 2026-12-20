@@ -129,3 +129,22 @@ crop = [59, 130, 421, 492]
 path = "5/5b/Pi%C3%B1aPlanet-PASO-JP-OP.png"
 size = [480, 700]
 crop = [59, 130, 421, 492]
+
+# Command Duel entries and promotional tokens use exact EDOPro image slots.
+[cards.95200021]
+path = "5/59/CommandDuelUseCard-CD-JP-C-21.png"
+
+[cards.95200025]
+path = "1/15/CommandDuelUseCard-CD-JP-C-25.png"
+
+[cards.95200101]
+path = "4/43/CommandDuelUseCard-CD2-JP-C.png"
+
+[cards.95200102]
+path = "e/e5/CommandDuelUseCard-CD2-JP-C-2.png"
+
+[cards.511003011]
+path = "e/e1/CharismaToken-VJMP-JP-C.png"
+
+[cards.511003040]
+path = "7/76/Token-QCDB-JP-SR-YugiMutoandYamiYugi.png"

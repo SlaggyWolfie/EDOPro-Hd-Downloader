@@ -4,7 +4,7 @@ from hashlib import sha256
 from pathlib import Path
 
 from edopro_hd_downloader.session_log import file_link, source_link
-from edopro_hd_downloader.card_identity import api_identity, local_card_name
+from edopro_hd_downloader.card_identity import card_label, api_identity, local_card_name
 from edopro_hd_downloader.commands.cmd_altarts import is_passcode, local_aliases
 from edopro_hd_downloader.commands.typing import DownloaderCommand
 from edopro_hd_downloader.commands.utils import get_args
@@ -23,7 +23,7 @@ def explain_artwork(user_input):
             name = local_card_name(code)
             if name == "name unavailable" and identity:
                 name = identity[0]
-            print(f"{name} (ID {code})")
+            print(f"{card_label(db, code, name)} (ID {code})")
             if code in aliases:
                 print(f"  EDOPro artwork alias for {aliases[code]}")
             if identity:

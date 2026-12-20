@@ -4,8 +4,12 @@ from contextlib import closing
 from pathlib import Path
 import re
 import sqlite3
+from urllib.parse import urlencode, urlsplit
+
+from edopro_hd_downloader.session_log import hyperlink
 
 API_IDENTITIES = {}
+API_CARD_PAGES = {}
 RUSH_IDS = set()
 TBR_IDS = set()
 ANIME_OR_VG_IDS = set()
@@ -26,6 +30,9 @@ def is_rush_record(card):
 
 def remember_api_cards(cards):
     for card in cards:
+        url = card.get("ygoprodeck_url") or ""
+        if urlsplit(url).hostname == "ygoprodeck.com" and url.startswith("https://"):
+            API_CARD_PAGES[card["id"]] = url
         images = card.get("card_images", [])
         ids = {card["id"], *(image["id"] for image in images)}
         if is_rush_record(card):
@@ -129,12 +136,26 @@ def api_identity(db, card_id):
 
 
 def card_page(card_id):
-    return f"https://ygoprodeck.com/card/?search={card_id}"
+    return API_CARD_PAGES.get(card_id, f"https://ygoprodeck.com/card/?search={card_id}")
 
 
 def card_name(db, card_id):
     identity = api_identity(db, card_id)
     return identity[0] if identity else local_card_name(card_id)
+
+
+def card_label(db, card_id, name=None, *, identity=None):
+    """Format a display name without changing names used in lookups or storage."""
+    if identity is None and card_id is not None:
+        identity = api_identity(db, card_id)
+    if name is None:
+        name = identity[0] if identity else local_card_name(card_id)
+    if identity:
+        return hyperlink(name, card_page(identity[1]))
+    if name.casefold() in {"name unavailable", "unknown", "???"}:
+        return name
+    query = urlencode({"search": name, "go": "Go"})
+    return hyperlink(name, f"https://yugipedia.com/wiki/Special:Search?{query}")
 
 
 def local_card_name(card_id):

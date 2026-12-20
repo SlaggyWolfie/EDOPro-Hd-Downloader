@@ -16,12 +16,15 @@ def file_link(path, *, label=None):
     """Show an image path as a link to its containing folder."""
     path = Path(path)
     label = path.as_posix() if label is None else label
+    folder = Path.cwd() / path.parent
+    return hyperlink(label, folder.as_uri())
+
+
+def hyperlink(label, url):
     if not (sys.stdout.isatty() or logging_active()):
         return label
     label = re.sub(r"[\x00-\x1f\x7f]", "", label)
-    folder = Path.cwd() / path.parent
-    return f"\x1b]8;;{folder.as_uri()}\x1b\\{label}\x1b]8;;\x1b\\"
-
+    return f"\x1b]8;;{url}\x1b\\{label}\x1b]8;;\x1b\\"
 
 def source_link(source):
     if "://" in source:

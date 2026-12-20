@@ -6,7 +6,7 @@ from urllib.parse import urlsplit
 from edopro_hd_downloader.session_log import file_link
 from edopro_hd_downloader.console import detail
 from edopro_hd_downloader.run_results import image_result
-from edopro_hd_downloader.card_identity import api_identity, card_page, local_card_name
+from edopro_hd_downloader.card_identity import card_label, api_identity, card_page, local_card_name
 
 from edopro_hd_downloader.commands.typing import DownloadCard
 from edopro_hd_downloader.config import state_path
@@ -139,7 +139,7 @@ def mark_unavailable(db, path, card_id, reason, source=None, *, remove=False, ap
         outcome = "Removed local file. Image unavailable."
     link = f" YGOPRODeck: {card_page(identity[1])}" if identity and not reason.startswith(RETIRED_REASON) else ""
     image_result(path, "unavailable", card_id=card_id, source=source, error=reason)
-    detail(f"{file_link(path)} - {name} (ID {card_id}) - {reason}. {outcome}{link}")
+    detail(f"{file_link(path)} - {card_label(db, card_id, name, identity=identity)} (ID {card_id}) - {reason}. {outcome}{link}")
 
 
 def record_artwork_attempt(db, path, provider, result):

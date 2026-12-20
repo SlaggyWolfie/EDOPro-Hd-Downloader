@@ -3,7 +3,7 @@ from datetime import datetime
 import sys
 from traceback import print_exc
 
-from edopro_hd_downloader.card_identity import card_name
+from edopro_hd_downloader.card_identity import card_label
 from edopro_hd_downloader.session_log import file_link
 from edopro_hd_downloader.archive_art import archive_session, directory_index
 from edopro_hd_downloader.web_access.scan_cache import scan_session
@@ -76,7 +76,7 @@ def run_command(db, user_input, *, fail_on_download_error=False):
                 path = image_path(item.card)
                 if item.outcome is Outcome.FAILED:
                     failed = True
-                    detail(f"{file_link(path)} - {card_name(db, item.card.card_id)} (ID {item.card.card_id}) - {item.error}")
+                    detail(f"{file_link(path)} - {card_label(db, item.card.card_id)} (ID {item.card.card_id}) - {item.error}")
     return not (failed and fail_on_download_error)
 
 

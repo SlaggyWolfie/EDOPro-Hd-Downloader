@@ -5,7 +5,7 @@ from urllib.parse import urlsplit
 
 import requests
 
-from edopro_hd_downloader.card_identity import card_name
+from edopro_hd_downloader.card_identity import card_label
 from edopro_hd_downloader.session_log import file_link
 from edopro_hd_downloader.card_identity import is_ignored_id
 from edopro_hd_downloader.commands.typing import DownloadCard, DownloaderCommand
@@ -50,7 +50,7 @@ def select_variant(db, code, region):
     with db:
         fetch_image(db, path, source, force=True)
         db.execute("INSERT OR REPLACE INTO overrides VALUES (?, ?, ?)", (passcode, f"{code} {region}", source))
-    print(f"Selected {code} {region} for {passcode}. {file_link(path)} - {card_name(db, passcode)}")
+    print(f"Selected {code} {region} for {passcode}. {file_link(path)} - {card_label(db, passcode)}")
 
 
 def reset_variant(db, value):
@@ -65,7 +65,7 @@ def reset_variant(db, value):
     with db:
         fetch_image(db, image_path(card), image_url(card), refresh=True)
         db.execute("DELETE FROM overrides WHERE passcode = ?", (passcode,))
-    print(f"Restored default art for {passcode}. {file_link(image_path(card))} - {card_name(db, passcode)}")
+    print(f"Restored default art for {passcode}. {file_link(image_path(card))} - {card_label(db, passcode)}")
 
 
 def run_art(user_input):

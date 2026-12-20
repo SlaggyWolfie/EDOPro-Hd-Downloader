@@ -15,7 +15,7 @@ from edopro_hd_downloader.session_log import file_link
 from edopro_hd_downloader import config
 from edopro_hd_downloader.archive_art import is_archive_source
 from edopro_hd_downloader.alias_art import stock_alias_image
-from edopro_hd_downloader.card_identity import install_databases, is_rush_id, is_ignored_id
+from edopro_hd_downloader.card_identity import card_label, install_databases, is_rush_id, is_ignored_id
 from edopro_hd_downloader.commands.cmd_pre_errata import fetch_scan
 from edopro_hd_downloader.console import detail, progress_iter
 from edopro_hd_downloader.prerelease_retirement import picture_index
@@ -201,7 +201,7 @@ def download_extended_art(requested):
                     try:
                         if fetch_scan(db, path, source, require_larger=stock_upgrade):
                             saved += 1
-                            detail(f"{file_link(path)} - {name} (ID {code}) - installed extended art from {file}. {source}")
+                            detail(f"{file_link(path)} - {card_label(db, code, name)} (ID {code}) - installed extended art from {file}. {source}")
                         else:
                             current += 1
                         break
@@ -209,7 +209,7 @@ def download_extended_art(requested):
                         continue
                 else:
                     missing += 1
-                    detail(f"{file_link(path)} - {name} (ID {code}) - no usable extended art.")
+                    detail(f"{file_link(path)} - {card_label(db, code, name)} (ID {code}) - no usable extended art.")
     except (OSError, ValueError, KeyError, TypeError, sqlite3.Error, requests.RequestException) as error:
         print(f"Extended art lookup could not finish. {error}")
     print(f"Extended artwork: {saved} installed, {current} already present, {missing} unavailable.")

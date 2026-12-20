@@ -16,7 +16,7 @@ from edopro_hd_downloader import config
 from edopro_hd_downloader.archive_art import archive_scan
 from edopro_hd_downloader.alias_art import alias_artwork_matcher, stock_alias_image
 from edopro_hd_downloader.console import detail, progress_iter
-from edopro_hd_downloader.card_identity import card_name, is_rush_id, is_rush_record, is_ignored_id, local_card_name
+from edopro_hd_downloader.card_identity import card_label, card_name, is_rush_id, is_rush_record, is_ignored_id, local_card_name
 from edopro_hd_downloader.commands.cmd_pre_errata import read_errata_cards
 from edopro_hd_downloader.commands.typing import DownloadCard, DownloaderCommand
 from edopro_hd_downloader.commands.utils import get_args
@@ -297,7 +297,7 @@ def upgrade_stock_aliases(requested, aliases):
             try:
                 replacement = find_stock_upgrade(db, code, parent, path, stock)
                 if replacement is None:
-                    detail(f"{file_link(path)} - {name} (ID {code}) - stock EDOPro image kept. No verified HD replacement.")
+                    detail(f"{file_link(path)} - {card_label(db, code, name)} (ID {code}) - stock EDOPro image kept. No verified HD replacement.")
                     continue
                 source, data = replacement
                 if path.suffix.lower() == ".png":
@@ -311,7 +311,7 @@ def upgrade_stock_aliases(requested, aliases):
                 with db:
                     job = ImageRequest(path, source, sha256(stock).hexdigest(), {})
                     save_image(db, job, (data, None, None))
-                detail(f"{file_link(path)} - {name} (ID {code}) - replaced stock EDOPro alternate artwork. {source_link(source)}")
+                detail(f"{file_link(path)} - {card_label(db, code, name)} (ID {code}) - replaced stock EDOPro alternate artwork. {source_link(source)}")
             except (DownloadPaused, OSError, ValueError, KeyError, requests.RequestException, Image.DecompressionBombError):
                 continue
 

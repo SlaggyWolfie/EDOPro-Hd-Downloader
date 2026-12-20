@@ -2,6 +2,12 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.9.4
+
+- List token artwork still missing after `alltokens`, with generating cards where local card text identifies them.
+- Link card names in CLI output and logs using known YGOPRODeck identities or a Yugipedia title lookup.
+- Bundle six verified scans for promotional tokens and Command Duel entries.
+
 ## 3.9.3
 
 - Discover token aliases in local EDOPro databases and fill missing token slots only from exact artwork sources.
