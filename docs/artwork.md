@@ -21,6 +21,10 @@ Known card backs are recognized with a coarse color signature that also works fo
 
 The downloader reads nearby alias relationships from local EDOPro `.cdb` files in read-only mode. For IDs it cannot resolve from the catalogue, it sends numeric passcodes in small batches to YGOPRODeck. It caches matches and misses until the catalogue version changes. For existing untracked aliases, the downloader compares the local bytes with the official EDOPro image for that exact ID. If they match, it can replace the stock file with a higher-resolution scan from YGOPRODeck or a verified Yugipedia scan. Custom artwork, unverified files, and selected overrides are kept. The stock file stays in place if there is no verified replacement. EDOPro can offer alternate art when its own database recognizes the corresponding passcode. [YGOPRODeck API guide](https://ygoprodeck.com/api-guide/) · [Project Ignis alias conventions](https://github.com/ProjectIgnis/BabelCDB)
 
+### Token artwork
+
+`alltokens` combines token IDs from EDOPro's local CDBs and YGOPRODeck's token catalogue. CDB aliases identify separate image slots, including IDs far from the base passcode. Existing images in `pics/` are kept. For empty slots, the command uses an explicit YGOPRODeck image ID, a local artwork file indexed under that exact ID, or a bundled verified scan. It follows the configured provider order and leaves unmatched slots empty.
+
 ### Local archive artwork
 
 Add paths to `local_artwork_source_paths` in `edopro-hd-downloader-config.toml`. Relative paths are resolved beside the config file. Paths are tried in list order within the `local_artwork_sources` provider.

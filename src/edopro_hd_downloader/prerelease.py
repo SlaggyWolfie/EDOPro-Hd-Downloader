@@ -148,10 +148,11 @@ def prerelease_gallery(db, card, entries, prerelease, matched_card):
 
 
 def resolve_prerelease_batch(db, cards):
-    if not cards:
+    eligible_ids = {card.card_id for card in cards if card.providers is None}
+    if not eligible_ids:
         return cards, {}
     prerelease = read_prerelease_cards()
-    if not any(card.card_id in prerelease for card in cards):
+    if not eligible_ids.intersection(prerelease):
         return cards, {}
     try:
         update_catalogue(db, int(time()))
@@ -161,7 +162,7 @@ def resolve_prerelease_batch(db, cards):
     catalogue = read_catalogue(db)
     indexes = index_catalogue(catalogue)
     selected = {row["passcode"] for row in db.execute("SELECT passcode FROM overrides")}
-    requested = {card.card_id for card in cards if card.card_id in prerelease}
+    requested = eligible_ids.intersection(prerelease)
     try:
         replacements = retirement_mappings(catalogue, date.today().isoformat(), requested=requested, selected=selected)
     except (OSError, sqlite3.Error) as error:
@@ -173,7 +174,7 @@ def resolve_prerelease_batch(db, cards):
     missing = superseded = refreshed = unchanged = failed = yugipedia = archived = 0
     with db:
         for card in progress_iter(cards, "Prerelease: matching YGOPRODeck and local IDs"):
-            entries = prerelease.get(card.card_id)
+            entries = prerelease.get(card.card_id) if card.providers is None else None
             if entries is None:
                 candidates.append(card)
                 continue

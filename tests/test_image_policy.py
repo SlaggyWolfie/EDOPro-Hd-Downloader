@@ -49,6 +49,44 @@ class ImagePolicyTest(unittest.TestCase):
         self.assertTrue(is_card_back(self.placeholder))
         self.assertFalse(is_card_back(self.front))
 
+    def test_alltokens_discovers_far_aliases_and_uses_only_exact_sources(self):
+        from edopro_hd_downloader import config
+        from edopro_hd_downloader.commands.cmd_alltokens import download_tokens
+        from edopro_hd_downloader.prerelease import resolve_prerelease_batch
+
+        with closing(sqlite3.connect("cards.cdb")) as db, db:
+            db.execute("CREATE TABLE datas (id, alias, type)")
+            db.executemany("INSERT INTO datas VALUES (?, ?, ?)", [
+                (100, 0, 0x4011), (101, 100, 0x4011), (1000, 100, 0x4011),
+                (1001, 100, 0x4011), (102, 100, 0x21),
+            ])
+        Path("pics/100.webp").write_bytes(self.front)
+        pack = Path("pack").resolve()
+        pack.mkdir()
+        image = jpeg(Image.new("RGB", (480, 700), "red"))
+        (pack / "1000.jpg").write_bytes(image)
+        module = "edopro_hd_downloader.web_access.downloader"
+        with (
+            patch.object(config, "LOCAL_ARTWORK_SOURCES", (pack,)),
+            patch("edopro_hd_downloader.commands.cmd_alltokens.get_all_tokens", return_value=[100, 101]),
+            patch(f"{module}.make_request", return_value=SimpleNamespace(
+                status_code=200, headers={}, content=self.front
+            )) as primary,
+            patch(f"{module}.find_card_scan") as gallery,
+            closing(open_manifest()) as db,
+            redirect_stdout(StringIO()),
+        ):
+            cards, sources = resolve_prerelease_batch(db, download_tokens("alltokens"))
+            self.assertEqual([card.card_id for card in cards], [101, 1000, 1001])
+            self.assertEqual({item.card.card_id: item.outcome for item in download_batch(db, cards, sources=sources)},
+                             {101: Outcome.SAVED, 1000: Outcome.SAVED, 1001: Outcome.UNAVAILABLE})
+        self.assertIn("/101.jpg", primary.call_args.args[0])
+        primary.assert_called_once()
+        gallery.assert_not_called()
+        self.assertTrue(Path("pics/100.webp").exists())
+        self.assertEqual(Path("pics/1000.jpg").read_bytes(), image)
+        self.assertFalse(Path("pics/1001.jpg").exists())
+
     def test_rejected_download_is_missing_until_a_valid_image_arrives(self):
         card = DownloadCard(77, False)
         response = SimpleNamespace(status_code=200, headers={}, content=self.placeholder)

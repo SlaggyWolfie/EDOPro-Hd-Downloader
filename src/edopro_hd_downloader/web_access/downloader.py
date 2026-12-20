@@ -318,10 +318,15 @@ def artwork_fallback(db, card, job, providers, *, gallery=None, recent=False):
     return None
 
 
+def download_providers(card):
+    return tuple(provider for provider in config.artwork_provider_order()
+                 if card.providers is None or provider in card.providers)
+
+
 def prepare_download(db, card, *, source=None, refresh=False):
     with db, measure_step("local cache checks"):
         job = card_request(db, card, source=source, refresh=refresh)
-    providers = config.artwork_provider_order()
+    providers = download_providers(card)
     if job is Outcome.RECENTLY_UNAVAILABLE:
         if not any(provider != "ygoprodeck" for provider in providers):
             return job
@@ -394,7 +399,7 @@ def install_yugipedia_fallback(db, card, job, *, name=None, scan_options=None, p
 def artwork_after_primary_miss(db, card, job):
     if urlsplit(job.source).hostname != "images.ygoprodeck.com":
         return None
-    providers = config.artwork_provider_order()
+    providers = download_providers(card)
     return artwork_fallback(db, card, job, providers[providers.index("ygoprodeck") + 1:])
 
 

@@ -2,6 +2,10 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.9.3
+
+- Discover token aliases in local EDOPro databases and fill missing token slots only from exact artwork sources.
+
 ## 3.9.2
 
 - Share candidate scans and stock reference downloads across artwork IDs during each command.

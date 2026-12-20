@@ -7,6 +7,7 @@ class DownloadCard(NamedTuple):
     card_id: int
     artwork: bool
     force: bool = False
+    providers: frozenset[str] | None = None
 
 
 DownloadStages = list[DownloadCard] | Iterator[list[DownloadCard]]
