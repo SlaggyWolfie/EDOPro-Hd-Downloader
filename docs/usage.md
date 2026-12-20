@@ -29,7 +29,7 @@ Press Tab in an interactive terminal to complete commands and supported argument
 | --- | --- |
 | `deck <name or path>` | Download images for an EDOPro deck. Names are looked up in `deck/`. Relative file paths start at the configured EDOPro directory. |
 | `allcards`, `allfields` | Download card images or cropped Field Spell art. |
-| `alltokens` | Fill missing token artwork from exact sources. Reads local CDB token IDs and aliases and checks existing images in `pics/`. Reports remaining missing slots and known generating cards. |
+| `alltokens [--yugipedia]` | Fill missing token artwork and upgrade matching stock art. The flag enables live Yugipedia discovery for one run. Reads local CDB token IDs and aliases and checks existing images in `pics/`. Reports remaining missing slots and known generating cards. |
 | `all` | Initialize sync on first use, download card images and Field Spell art, process local prerelease entries using `prerelease`. Then run `alt` for alternate and extended artwork discovery. |
 | `allnoprerelease` | Run the catalogue and bulk download stages of `all`. |
 | `allbase` | Download only card images and Field Spell art. |

@@ -9,6 +9,7 @@ ALIASES = {"altart": "alt", "altarts": "alt", "man": "help", "manual": "help"}
 
 DETAILS = {
     "all": "Initializes or refreshes the sync catalogue, then downloads full cards, Field Spell crops, and local prerelease artwork. It then runs alt.",
+    "alltokens": "Use alltokens --yugipedia for a one-run search, or enable Yugipedia in the config. Live scans must match the artwork of the exact EDOPro token slot.",
     "allcards": "Downloads full-card images, including artwork IDs listed by YGOPRODeck. For crops, run allfields. For local prerelease IDs, run prerelease.",
     "allnoprerelease": "Runs the catalogue and bulk image stages of all. Use prerelease or alt to run either follow-up scan separately.",
     "allbase": "Downloads full-card images and Field Spell crops directly from the bulk catalogue.",

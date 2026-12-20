@@ -11,7 +11,9 @@ from PIL import Image
 from edopro_hd_downloader import config
 from edopro_hd_downloader.alias_art import artwork_distance, artwork_sample, stock_alias_image
 from edopro_hd_downloader.archive_art import archive_scan
-from edopro_hd_downloader.card_identity import card_label, install_databases, is_ignored_id, is_rush_id
+from edopro_hd_downloader.card_identity import card_label, card_name, install_databases, is_ignored_id, is_rush_id
+from edopro_hd_downloader.commands.utils import get_args
+from edopro_hd_downloader.constants import EDOPRO_PICS
 from edopro_hd_downloader.commands.typing import CommandReturn, DownloadCard, DownloaderCommand
 from edopro_hd_downloader.console import detail, progress_iter
 from edopro_hd_downloader.id_conversor import convert_id
@@ -19,9 +21,11 @@ from edopro_hd_downloader.prerelease_retirement import picture_index
 from edopro_hd_downloader.session_log import file_link, source_link
 from edopro_hd_downloader.tracker import image_url, open_manifest
 from edopro_hd_downloader.web_access.downloader import IMAGE_ERRORS, ImageRequest, save_image, transfer_image
-from edopro_hd_downloader.web_access.request_helper import DownloadPaused
+from edopro_hd_downloader.web_access.placeholders import is_card_back
+from edopro_hd_downloader.web_access.request_helper import DownloadPaused, make_request
+from edopro_hd_downloader.web_access.scan_cache import scan_bytes
 from edopro_hd_downloader.web_access.ygoprodeck_api import get_all_tokens
-from edopro_hd_downloader.web_access.yugipedia import verified_card_scan
+from edopro_hd_downloader.web_access.yugipedia import find_card_scan, verified_card_scan
 
 TOKEN_TYPE = 0x4000
 LOCAL_EXACT_SOURCES = frozenset({"local_artwork_sources", "yugipedia_verified"})
@@ -69,10 +73,30 @@ def download_tokens(_: str, *, installed_tokens=None) -> CommandReturn:
     return cards
 
 
-def token_upgrade(slot, source_id, path, stock):
+def matching_token_art(stock):
+    reference = artwork_sample(stock)
+
+    def matches(data):
+        with Image.open(BytesIO(data)) as image:
+            if image.width < 480 or image.height < 680:
+                return False
+        return artwork_distance(reference, artwork_sample(data)) <= 10
+
+    return matches
+
+
+def token_upgrade(db, slot, source_id, path, stock):
     with Image.open(BytesIO(stock)) as image:
         width, height = image.size
-    reference = artwork_sample(stock)
+    same_art = matching_token_art(stock)
+
+    def larger_hd(data):
+        with Image.open(BytesIO(data)) as image:
+            return image.width >= 480 and image.height >= 680 and image.width > width and image.height > height
+
+    def matches(data):
+        return larger_hd(data) and same_art(data)
+
     for provider in config.artwork_provider_order():
         try:
             if provider == "ygoprodeck" and source_id is not None:
@@ -83,19 +107,45 @@ def token_upgrade(slot, source_id, path, stock):
                 scan = archive_scan(slot)
             elif provider == "yugipedia_verified":
                 scan = verified_card_scan(slot)
+            elif provider == "yugipedia":
+                scan = find_card_scan(db, card_name(db, slot), matches_artwork=matches)
             else:
                 continue
-            if scan is None:
-                continue
-            source, data = scan
-            with Image.open(BytesIO(data)) as image:
-                if image.width < 480 or image.height < 680 or image.width <= width or image.height <= height:
-                    continue
-            if artwork_distance(reference, artwork_sample(data)) <= 10:
-                return source, data
+            if scan is not None and larger_hd(scan[1]):
+                if provider == "yugipedia_verified" or same_art(scan[1]):
+                    return scan
         except (*IMAGE_ERRORS, Image.DecompressionBombError):
             continue
     return None
+
+
+def discover_missing_tokens(db, missing):
+    for slot, code in progress_iter(sorted(missing.items()), "Yugipedia: checking missing token artwork"):
+        path = Path("pics") / f"{slot}.jpg"
+        name = card_name(db, code)
+        if name.casefold() in {"name unavailable", "unknown", "???"}:
+            continue
+        try:
+            # The stock image for this exact slot is evidence of its artwork, even
+            # when several variants share a name or the slot is a CDB alias.
+            stock = scan_bytes(EDOPRO_PICS.format(slot), make_request)
+            if is_card_back(stock):
+                continue
+            scan = find_card_scan(db, name, matches_artwork=matching_token_art(stock))
+            if scan is None or slot in picture_index(path.parent):
+                continue
+            source, data = scan
+            if path.is_symlink():
+                continue
+            with db:
+                save_image(db, ImageRequest(path, source, None, {}), (data, None, None))
+            del missing[slot]
+            detail(f"{file_link(path)} - {card_label(db, code, name)} (ID {slot}) - installed matching Yugipedia token scan. {source_link(source)}")
+        except DownloadPaused:
+            print("Yugipedia token discovery paused by the artwork provider.")
+            break
+        except (*IMAGE_ERRORS, Image.DecompressionBombError):
+            continue
 
 
 def upgrade_stock_tokens(db, installed_tokens, installed):
@@ -117,7 +167,7 @@ def upgrade_stock_tokens(db, installed_tokens, installed):
             if stock is None:
                 continue
             label = f"{file_link(path)} - {card_label(db, slot)} (ID {slot})"
-            replacement = token_upgrade(slot, installed_tokens[slot], path, stock)
+            replacement = token_upgrade(db, slot, installed_tokens[slot], path, stock)
             if replacement is None:
                 detail(f"{label} - stock EDOPro token image kept. No matching HD artwork.")
                 continue
@@ -172,14 +222,30 @@ def token_generators(slots):
 
 
 def report_tokens(user_input):
+    args = get_args(user_input).split()
+    if args not in ([], ["--yugipedia"]):
+        print("Use alltokens [--yugipedia].")
+        return None
+    return token_stages(bool(args))
+
+
+def token_stages(use_yugipedia):
+    with config.allow_yugipedia(True if use_yugipedia else None):
+        yield from process_tokens()
+
+
+def process_tokens():
     installed_tokens = {}
-    cards = download_tokens(user_input, installed_tokens=installed_tokens)
+    cards = download_tokens("alltokens", installed_tokens=installed_tokens)
     yield cards
     installed = picture_index(Path("pics"))
     with closing(open_manifest()) as db:
         upgrade_stock_tokens(db, installed_tokens, installed)
     missing = {convert_id(card.card_id): card.card_id for card in cards
                if convert_id(card.card_id) not in installed}
+    if missing and config.yugipedia_available():
+        with closing(open_manifest()) as db:
+            discover_missing_tokens(db, missing)
     detail(f"Token artwork still missing: {len(missing):,}.")
     if not missing:
         return
@@ -199,4 +265,5 @@ COMMAND_ALLTOKENS = DownloaderCommand(
     name="alltokens",
     help_text="fills missing tokens, upgrades matching stock artwork, and lists missing slots with known generators",
     action=report_tokens,
+    shown_name="alltokens [--yugipedia]",
 )

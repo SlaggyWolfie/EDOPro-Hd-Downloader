@@ -54,7 +54,7 @@ class CommandCompleter(Completer):
                 names &= DOWNLOAD_COMMANDS | {"force", "silent"}
                 names -= modifiers
             choices = sorted(names)
-        elif command in {"alt", "errata"} and "--yugipedia" not in words:
+        elif command in {"alt", "alltokens", "errata"} and "--yugipedia" not in words:
             choices = ("--yugipedia", "--preview", "pin", "unpin") if command == "errata" and len(words) == 1 else ("--yugipedia",)
         elif command == "config":
             choices = config.boolean_setting_names() if len(words) == 1 else BOOLEAN_ACTIONS if len(words) == 2 else ()

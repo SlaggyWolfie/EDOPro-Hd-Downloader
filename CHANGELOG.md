@@ -2,6 +2,10 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.9.7
+
+- Enable exact token-art discovery through the Yugipedia setting or the one-run `alltokens --yugipedia` flag.
+
 ## 3.9.6
 
 - Upgrade low-resolution EDOPro stock token images with matching HD illustrations from exact artwork sources.
