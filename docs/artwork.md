@@ -23,7 +23,7 @@ The downloader reads nearby alias relationships from local EDOPro `.cdb` files i
 
 ### Token artwork
 
-`alltokens` combines token IDs from EDOPro's local CDBs and YGOPRODeck's token catalogue. CDB aliases identify separate image slots, including IDs far from the base passcode. Existing images in `pics/` are kept. For empty slots, the command uses an explicit YGOPRODeck image ID, a local artwork file indexed under that exact ID, or a bundled verified scan. It follows the configured provider order and leaves unmatched slots empty. Afterward, it lists the missing image slots and includes generating cards where the local CDB text identifies them. Card names in the terminal and session logs link to known YGOPRODeck entries or a Yugipedia title lookup.
+`alltokens` combines token IDs from EDOPro's local CDBs and YGOPRODeck's token catalogue. CDB aliases identify separate image slots, including IDs far from the base passcode. For an existing low-resolution JPEG, the command verifies that its bytes match stock EDOPro art before trying the same exact sources for a larger scan of the same illustration. Custom images and printing overrides are preserved. For empty slots, the command uses an explicit YGOPRODeck image ID, a local artwork file indexed under that exact ID, or a bundled verified scan. It follows the configured provider order and leaves unmatched slots empty. Afterward, it lists the missing image slots and includes generating cards where the local CDB text identifies them. Card names in the terminal and session logs link to known YGOPRODeck entries or a Yugipedia title lookup.
 
 ### Local archive artwork
 

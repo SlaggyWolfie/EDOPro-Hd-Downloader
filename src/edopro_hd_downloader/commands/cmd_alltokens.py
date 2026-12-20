@@ -1,19 +1,27 @@
-from contextlib import closing
-from pathlib import Path
-import sqlite3
-import re
 from collections import defaultdict
+from contextlib import closing
+from hashlib import sha256
+from io import BytesIO
+from pathlib import Path
+import re
+import sqlite3
+
+from PIL import Image
 
 from edopro_hd_downloader import config
+from edopro_hd_downloader.alias_art import artwork_distance, artwork_sample, stock_alias_image
+from edopro_hd_downloader.archive_art import archive_scan
 from edopro_hd_downloader.card_identity import card_label, install_databases, is_ignored_id, is_rush_id
 from edopro_hd_downloader.commands.typing import CommandReturn, DownloadCard, DownloaderCommand
-from edopro_hd_downloader.console import detail
-from edopro_hd_downloader.session_log import file_link
-from edopro_hd_downloader.tracker import open_manifest
+from edopro_hd_downloader.console import detail, progress_iter
 from edopro_hd_downloader.id_conversor import convert_id
 from edopro_hd_downloader.prerelease_retirement import picture_index
+from edopro_hd_downloader.session_log import file_link, source_link
+from edopro_hd_downloader.tracker import image_url, open_manifest
+from edopro_hd_downloader.web_access.downloader import IMAGE_ERRORS, ImageRequest, save_image, transfer_image
+from edopro_hd_downloader.web_access.request_helper import DownloadPaused
 from edopro_hd_downloader.web_access.ygoprodeck_api import get_all_tokens
-
+from edopro_hd_downloader.web_access.yugipedia import verified_card_scan
 
 TOKEN_TYPE = 0x4000
 LOCAL_EXACT_SOURCES = frozenset({"local_artwork_sources", "yugipedia_verified"})
@@ -36,7 +44,7 @@ def local_tokens():
     }
 
 
-def download_tokens(_: str) -> CommandReturn:
+def download_tokens(_: str, *, installed_tokens=None) -> CommandReturn:
     tokens = local_tokens()
     installed = picture_index(Path("pics"))
     # CDB aliases identify distinct slots, never an image URL for the parent.
@@ -48,6 +56,8 @@ def download_tokens(_: str) -> CommandReturn:
             by_slot.setdefault(slot, code)
 
     slots = {convert_id(code) for code in tokens} | by_slot.keys()
+    if installed_tokens is not None:
+        installed_tokens.update((slot, by_slot.get(slot)) for slot in slots & installed.keys())
     cards = [
         DownloadCard(by_slot[slot], False, providers=CATALOGUE_EXACT_SOURCES)
         if slot in by_slot else DownloadCard(slot, False, providers=LOCAL_EXACT_SOURCES)
@@ -57,6 +67,71 @@ def download_tokens(_: str) -> CommandReturn:
     print(f"Token artwork: {len(tokens):,} local CDB IDs ({sum(bool(parent) for parent in tokens.values()):,} aliases), "
           f"{len(slots & installed.keys()):,} installed, {len(cards):,} missing.")
     return cards
+
+
+def token_upgrade(slot, source_id, path, stock):
+    with Image.open(BytesIO(stock)) as image:
+        width, height = image.size
+    reference = artwork_sample(stock)
+    for provider in config.artwork_provider_order():
+        try:
+            if provider == "ygoprodeck" and source_id is not None:
+                source = image_url(DownloadCard(source_id, False))
+                data, _, _ = transfer_image(ImageRequest(path, source, None, {}))
+                scan = source, data
+            elif provider == "local_artwork_sources":
+                scan = archive_scan(slot)
+            elif provider == "yugipedia_verified":
+                scan = verified_card_scan(slot)
+            else:
+                continue
+            if scan is None:
+                continue
+            source, data = scan
+            with Image.open(BytesIO(data)) as image:
+                if image.width < 480 or image.height < 680 or image.width <= width or image.height <= height:
+                    continue
+            if artwork_distance(reference, artwork_sample(data)) <= 10:
+                return source, data
+        except (*IMAGE_ERRORS, Image.DecompressionBombError):
+            continue
+    return None
+
+
+def upgrade_stock_tokens(db, installed_tokens, installed):
+    overrides = {row[0] for row in db.execute("SELECT passcode FROM overrides")}
+    candidates = []
+    for slot in sorted(installed_tokens.keys() - overrides):
+        for path in installed.get(slot, ()):
+            if path.suffix.casefold() not in {".jpg", ".jpeg"}:
+                continue
+            try:
+                with Image.open(path) as image:
+                    if image.width < 480 or image.height < 680:
+                        candidates.append((slot, path))
+            except (*IMAGE_ERRORS, Image.DecompressionBombError):
+                continue
+    for slot, path in progress_iter(candidates, "Checking low-resolution token artwork"):
+        try:
+            stock = stock_alias_image(db, slot, path)
+            if stock is None:
+                continue
+            label = f"{file_link(path)} - {card_label(db, slot)} (ID {slot})"
+            replacement = token_upgrade(slot, installed_tokens[slot], path, stock)
+            if replacement is None:
+                detail(f"{label} - stock EDOPro token image kept. No matching HD artwork.")
+                continue
+            source, data = replacement
+            if path.is_symlink() or path.read_bytes() != stock:
+                continue
+            with db:
+                save_image(db, ImageRequest(path, source, sha256(stock).hexdigest(), {}), (data, None, None))
+            detail(f"{label} - upgraded stock EDOPro token artwork. {source_link(source)}")
+        except DownloadPaused:
+            print("Token artwork upgrades paused by the artwork provider.")
+            break
+        except (*IMAGE_ERRORS, Image.DecompressionBombError) as error:
+            detail(f"{file_link(path)} - token artwork upgrade skipped. {error}")
 
 
 def token_generators(slots):
@@ -97,9 +172,12 @@ def token_generators(slots):
 
 
 def report_tokens(user_input):
-    cards = download_tokens(user_input)
+    installed_tokens = {}
+    cards = download_tokens(user_input, installed_tokens=installed_tokens)
     yield cards
     installed = picture_index(Path("pics"))
+    with closing(open_manifest()) as db:
+        upgrade_stock_tokens(db, installed_tokens, installed)
     missing = {convert_id(card.card_id): card.card_id for card in cards
                if convert_id(card.card_id) not in installed}
     detail(f"Token artwork still missing: {len(missing):,}.")
@@ -119,6 +197,6 @@ def report_tokens(user_input):
 
 COMMAND_ALLTOKENS = DownloaderCommand(
     name="alltokens",
-    help_text="fills missing token artwork from exact sources and lists missing slots with known generators",
+    help_text="fills missing tokens, upgrades matching stock artwork, and lists missing slots with known generators",
     action=report_tokens,
 )
