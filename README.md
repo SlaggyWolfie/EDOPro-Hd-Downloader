@@ -1,4 +1,4 @@
-# EDOPro HD Downloader 3.9.4
+# EDOPro HD Downloader 3.9.5
 
 Silly fork of NiiMiyo’s Python downloader for Project Ignis: EDOPro. It downloads full-card JPEGs and cropped Field Spell artwork from YGOPRODeck and Yugipedia.
 
@@ -23,6 +23,7 @@ The Python package lives in `src/edopro_hd_downloader/` and tests live in `tests
 - Run `alt` to find missing variants for cards in `pics`, or `alt <ID>` for a specific card. Add `--yugipedia` for one run or use `yugipedia enable` to turn on gallery discovery in the config.
 - One possible source for Japanese artwork is Duelists Unite. Download the archive separately, then register the archive or its containing folder with `artsources add "<local path>"`. Registered folders are searched recursively. [Japanese Card Pics](https://duelistsunite.org/t/japanese-card-pics/115)
 - Run `prerelease` to find HD images for cards in EDOPro's local prerelease databases.
+- Run `reveal <ID or card name>` to select installed artwork in your file manager. Add `--field` before the ID or name for crops only.
 - Run `checkupdate` to check for a newer published version.
 - Run `cleanexif` to strip EXIF from existing Field Spell crops, or `help`, `man`, or `manual` for all commands.
 

@@ -20,6 +20,7 @@ DETAILS = {
     "errata": "Use errata --preview [--yugipedia] [ID ...] to review candidates, errata pin <ID> <Yugipedia filename> to select a printing, or errata unpin <ID> to restore automatic selection.",
     "yugipedia": "Use yugipedia <ID> [more IDs] for links. Use yugipedia enable, disable, toggle, or status for artwork access.",
     "config": "Use config to list Boolean settings. Use config artwork_sources.yugipedia disable to turn off gallery scans while keeping verified files eligible. Logging changes apply the next time the downloader starts.",
+    "reveal": "Use reveal <ID or card name> for installed card images and crops. Add --field before the ID or name to select crops only.",
     "clear": "Clears the downloader database, including sync history and artwork selections. Files in pics stay in place.",
 }
 

@@ -2,6 +2,11 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.9.5
+
+- Add `reveal` for opening installed artwork and Field Spell crops in the file manager by ID or card name.
+- Link artwork paths directly to files.
+
 ## 3.9.4
 
 - List token artwork still missing after `alltokens`, with generating cards where local card text identifies them.

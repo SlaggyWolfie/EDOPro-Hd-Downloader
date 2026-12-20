@@ -13,11 +13,10 @@ _HYPERLINK = re.compile(r"\x1b\]8;;([^\x1b]+)\x1b\\([^\x1b]*)\x1b\]8;;\x1b\\")
 
 
 def file_link(path, *, label=None):
-    """Show an image path as a link to its containing folder."""
+    """Show an image path as a link to the file."""
     path = Path(path)
     label = path.as_posix() if label is None else label
-    folder = Path.cwd() / path.parent
-    return hyperlink(label, folder.as_uri())
+    return hyperlink(label, path.absolute().as_uri())
 
 
 def hyperlink(label, url):

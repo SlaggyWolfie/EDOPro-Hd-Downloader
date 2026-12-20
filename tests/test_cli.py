@@ -412,7 +412,7 @@ class CliTest(unittest.TestCase):
                 self.assertEqual(list(tomllib.loads(updated)["artwork_sources"]),
                                  ["yugipedia", "local_artwork_sources", "ygoprodeck", "yugipedia_verified"])
 
-    def test_logged_image_links_use_folder_uris_without_terminal_escapes(self):
+    def test_logged_image_links_use_file_uris_without_terminal_escapes(self):
         from edopro_hd_downloader.session_log import LoggedStream, Transcript, file_link
 
         terminal, log = StringIO(), StringIO()
@@ -421,7 +421,7 @@ class CliTest(unittest.TestCase):
             redirect_stdout(LoggedStream(terminal, Transcript(log))),
         ):
             print(file_link(Path("pics/field/123.jpg")))
-        expected = f"pics/field/123.jpg <{(Path.cwd() / 'pics/field').as_uri()}>\n"
+        expected = f"pics/field/123.jpg <{(Path.cwd() / 'pics/field/123.jpg').as_uri()}>\n"
         self.assertEqual(log.getvalue(), expected)
         self.assertEqual(terminal.getvalue(), expected)
 
