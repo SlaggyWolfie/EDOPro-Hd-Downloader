@@ -59,7 +59,7 @@ def download_tokens(_: str, *, installed_tokens=None) -> CommandReturn:
         if not (is_rush_id(slot) or is_ignored_id(slot)):
             by_slot.setdefault(slot, code)
 
-    slots = {convert_id(code) for code in tokens} | by_slot.keys()
+    slots = {slot for code in tokens if not is_ignored_id(slot := convert_id(code))} | by_slot.keys()
     if installed_tokens is not None:
         installed_tokens.update((slot, by_slot.get(slot)) for slot in slots & installed.keys())
     cards = [

@@ -105,8 +105,21 @@ def is_tournament_placeholder_id(card_id):
     return 149694341 <= card_id <= 149694349
 
 
+def is_alternate_mode_id(card_id):
+    # EDOPro's mode-specific entries share these small passcode blocks.
+    return (
+        95_000_000 <= card_id <= 95_000_042  # Boss Duel
+        or 95_200_000 <= card_id <= 95_200_025  # Command Duel
+        or card_id in {95_200_101, 95_200_102, 511_005_093}  # Command Duel JP and Booster Draft Duel
+        or 511_003_041 <= card_id <= 511_003_044  # Battle Pack draft rules
+    )
+
+
 def is_ignored_id(card_id):
-    return is_tbr_id(card_id) or is_anime_or_vg_id(card_id) or is_tournament_placeholder_id(card_id)
+    return (
+        is_tbr_id(card_id) or is_anime_or_vg_id(card_id)
+        or is_tournament_placeholder_id(card_id) or is_alternate_mode_id(card_id)
+    )
 
 
 def api_identity(db, card_id):

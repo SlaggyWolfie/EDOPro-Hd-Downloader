@@ -2,6 +2,8 @@
 
 ## Repository and releases
 
+- Commit completed project changes, keeping distinct version bumps in separate commits. Build and install the updated executable in the maintainer’s `C:/ProjectIgnis` folder for local verification. Preserve the existing config and verify the installed version and affected command.
+
 - Work in the Silly fork. NiiMiyo's repository is upstream. Keep package code under `src/edopro_hd_downloader` and tests under `tests`.
 - Use semantic versioning. Use patch bumps for versioned incremental changes. The maintainer chooses when to make and tag a minor release. Tiny changes may be version-neutral. Update the version constant, README heading, and changelog together when bumping.
 - Keep the README focused on the project, licensing, installation, and quick usage. Put details in `docs/` and release history in `CHANGELOG.md`. Minor release notes cover changes since the preceding minor release. The first fork release covers changes since upstream.

@@ -2,6 +2,10 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.9.9
+
+- Exclude Command Duel, Boss Duel, and draft mode entries from artwork processing.
+
 ## 3.9.8
 
 - Allow bundled scans for the exact token ID to upgrade EDOPro stock images with a different illustration. Bundle the English Primal Being Token scan.

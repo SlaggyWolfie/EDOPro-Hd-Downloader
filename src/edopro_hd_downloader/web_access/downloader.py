@@ -16,7 +16,7 @@ from edopro_hd_downloader.session_log import file_link, source_link
 from edopro_hd_downloader import config
 from edopro_hd_downloader.archive_art import archive_revision, archive_scan, is_archive_source
 from edopro_hd_downloader.commands.typing import DownloadCard
-from edopro_hd_downloader.card_identity import card_label, api_identity, card_name, is_anime_or_vg_id, is_ignored_id, is_rush_id, is_tbr_id, is_tournament_placeholder_id
+from edopro_hd_downloader.card_identity import card_label, api_identity, card_name, is_alternate_mode_id, is_anime_or_vg_id, is_ignored_id, is_rush_id, is_tbr_id, is_tournament_placeholder_id
 from edopro_hd_downloader.console import detail, measure_step, work_step
 from edopro_hd_downloader.id_conversor import convert_id
 from edopro_hd_downloader.run_results import image_result
@@ -47,6 +47,7 @@ class Outcome(Enum):
     TBR = auto()
     TOURNAMENT_PLACEHOLDER = auto()
     ANIME_OR_VG = auto()
+    ALTERNATE_MODE = auto()
     RETIRED = auto()
     DUPLICATE = auto()
     FAILED = auto()
@@ -234,7 +235,7 @@ def save_image(db, job, result):
 def fetch_image(db, path, source, *, refresh=False, force=False):
     card_id = int(path.stem)
     if is_ignored_id(card_id):
-        raise ValueError(f"Card {card_id} is marked TBR.")
+        raise ValueError(f"Card {card_id} is excluded from artwork downloads.")
     if is_rush_id(card_id):
         raise ValueError(f"{file_link(path)} - {card_label(db, card_id)} (ID {card_id}) - Rush Duel skipped.")
     job = prepare_image(db, path, source, card_id, refresh=refresh, force=force)
@@ -248,6 +249,8 @@ def card_request(db, card, *, source=None, refresh=False):
         return Outcome.TBR
     if is_anime_or_vg_id(card.card_id) or is_anime_or_vg_id(convert_id(card.card_id)):
         return Outcome.ANIME_OR_VG
+    if is_alternate_mode_id(card.card_id) or is_alternate_mode_id(convert_id(card.card_id)):
+        return Outcome.ALTERNATE_MODE
     if is_rush_id(card.card_id):
         path = image_path(card)
         detail(f"{file_link(path)} - {card_label(db, card.card_id)} (ID {card.card_id}) - Rush Duel skipped.")
