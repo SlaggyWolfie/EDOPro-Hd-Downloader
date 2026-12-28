@@ -129,7 +129,33 @@ path = "e/e1/CharismaToken-VJMP-JP-C.png"
 [cards.511003040]
 path = "7/76/Token-QCDB-JP-SR-YugiMutoandYamiYugi.png"
 
-# Official overframe previews as a last resort for these exact prerelease slots.
+# Exact alternate slots matched against their EDOPro artwork.
+[cards.4031929]
+path = "a/aa/ChangeofHeart-YCP2-JP-OP.png"
+alternate = true
+
+[cards.38033120]
+path = "2/2d/DarkMagicianGirl-2026-JP-UR.png"
+alternate = true
+
+[cards.38517738]
+path = "9/9b/BlueEyesAlternativeWhiteDragon-MVB1-JP-UR-EA.png"
+alternate = true
+
+[cards.90846360]
+path = "a/aa/RivalryofWarlords-YCP2-JP-OP.png"
+alternate = true
+
+[cards.97268404]
+path = "1/11/EffectVeiler-25YC-JP-UR.png"
+alternate = true
+
+# Official set previews as a last resort for these exact alternate slots.
 [official_previews]
 100466101 = "https://img.yugioh-card.com/japan/products/rc05/images/rc05001pse-of.jpg"
 101404169 = "https://img.yugioh-card.com/japan/products/paso/images/paso069pse-of.jpg"
+10443959 = "https://img.yugioh-card.com/japan/products/rc05/images/rc05035-of.jpg"
+19535694 = "https://img.yugioh-card.com/japan/products/rc05/images/rc05042-ukiyoe.jpg"
+33854625 = "https://img.yugioh-card.com/japan/products/rc05/images/rc05023-alt.jpg"
+57134593 = "https://img.yugioh-card.com/japan/products/rc05/images/rc05027-alt.jpg"
+84192581 = "https://img.yugioh-card.com/japan/products/rc05/images/rc05029-of.jpg"

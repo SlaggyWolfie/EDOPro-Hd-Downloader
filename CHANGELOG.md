@@ -2,6 +2,10 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.11.1
+
+- Add five verified Yugipedia scans and five official Konami previews for alternate artwork slots. These include the Calbee alternate printings, the World Championship Dark Magician Girl, and stock upgrades for Blue-Eyes Alternative White Dragon and Effect Veiler.
+
 ## 3.11.0
 
 - Recognize prerelease artwork variants offset by 100 alongside the existing nearby ID checks.
