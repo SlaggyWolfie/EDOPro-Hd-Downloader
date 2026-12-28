@@ -1,6 +1,7 @@
 from contextlib import closing
 from hashlib import sha256
 from html import unescape
+from itertools import chain
 import json
 from pathlib import Path
 import re
@@ -14,7 +15,7 @@ import requests
 from edopro_hd_downloader.session_log import file_link
 from edopro_hd_downloader import config
 from edopro_hd_downloader.archive_art import is_archive_source
-from edopro_hd_downloader.alias_art import stock_alias_image
+from edopro_hd_downloader.alias_art import prerelease_art_aliases, stock_alias_image
 from edopro_hd_downloader.card_identity import card_label, install_databases, is_rush_id, is_ignored_id
 from edopro_hd_downloader.commands.cmd_pre_errata import fetch_scan
 from edopro_hd_downloader.console import detail, progress_iter
@@ -49,7 +50,7 @@ def local_variants(selected, requested):
                       AND variant.ot IN (1, 2, 3, 256, 257, 258, 259)
                       AND base.ot IN (1, 2, 3, 256, 257, 258, 259)
                 """)
-                for code, base, name, alternate in rows:
+                for code, base, name, alternate in chain(rows, prerelease_art_aliases(db)):
                     if (
                         code not in selected
                         and (requested is None or code in requested or base in requested)

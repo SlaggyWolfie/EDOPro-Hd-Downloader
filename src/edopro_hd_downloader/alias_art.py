@@ -12,6 +12,21 @@ from edopro_hd_downloader.web_access.request_helper import DownloadPaused, make_
 from edopro_hd_downloader.web_access.scan_cache import scan_bytes
 
 
+def prerelease_art_aliases(db):
+    """Find +100 variants from same-set prerelease rows with the same name."""
+    return db.execute("""
+        SELECT variant.id, base.id, original.name, alternate.name
+        FROM datas AS variant JOIN datas AS base ON base.id = variant.id - 100
+        JOIN texts AS original ON original.id = base.id
+        JOIN texts AS alternate ON alternate.id = variant.id
+        WHERE variant.ot IN (256, 257, 258, 259)
+          AND base.ot IN (256, 257, 258, 259)
+          AND variant.id / 1000 = base.id / 1000
+          AND original.name = alternate.name COLLATE NOCASE
+          AND original.name <> ''
+    """)
+
+
 def artwork_sample(data):
     with Image.open(BytesIO(data)) as image:
         width, height = image.size

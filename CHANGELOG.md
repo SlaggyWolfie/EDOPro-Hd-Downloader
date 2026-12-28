@@ -2,6 +2,10 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.10.2
+
+- Recognize prerelease alternate and extended artwork IDs offset by 100 alongside the existing nearby ID checks.
+
 ## 3.10.1
 
 - Exclude nine special-purpose token IDs used for name changes, announcements, or the generic placeholder. Keep summoned tokens eligible, including Happiña Token and Alchemy Beast Token.

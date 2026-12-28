@@ -14,7 +14,7 @@ import requests
 from edopro_hd_downloader.session_log import file_link, source_link
 from edopro_hd_downloader import config
 from edopro_hd_downloader.archive_art import archive_scan
-from edopro_hd_downloader.alias_art import alias_artwork_matcher, stock_alias_image
+from edopro_hd_downloader.alias_art import alias_artwork_matcher, prerelease_art_aliases, stock_alias_image
 from edopro_hd_downloader.console import detail, progress_iter
 from edopro_hd_downloader.card_identity import card_label, card_name, is_rush_id, is_rush_record, is_ignored_id, local_card_name
 from edopro_hd_downloader.commands.cmd_pre_errata import read_errata_cards
@@ -60,6 +60,12 @@ def local_aliases():
                     "SELECT id, alias FROM datas WHERE alias > 0 AND ABS(id - alias) BETWEEN 1 AND 10"
                 ):
                     aliases.setdefault(code, parent)
+                try:
+                    for code, parent, _, _ in prerelease_art_aliases(db):
+                        aliases.setdefault(code, parent)
+                except sqlite3.Error:
+                    # Some expansions only expose the basic alias columns.
+                    pass
         except sqlite3.Error as error:
             print(f"Could not read artwork aliases from {path}: {error}")
     return aliases
