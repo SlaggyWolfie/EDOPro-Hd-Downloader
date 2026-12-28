@@ -25,7 +25,8 @@ from edopro_hd_downloader.web_access.jpeg_metadata import strip_exif
 from edopro_hd_downloader.web_access.placeholders import is_card_back
 from edopro_hd_downloader.web_access.request_helper import DownloadPaused, make_request
 from edopro_hd_downloader.web_access.yugipedia import (
-    VERIFIED_ALIAS_IDS, VERIFIED_FIELD_CROPS, VERIFIED_SCANS, find_card_scan, verified_card_scan, verified_field_crop,
+    OFFICIAL_PREVIEWS, VERIFIED_ALIAS_IDS, VERIFIED_FIELD_CROPS, VERIFIED_SCANS, find_card_scan,
+    official_preview_scan, verified_card_scan, verified_field_crop,
 )
 
 IMAGE_WORKERS = 32
@@ -116,6 +117,7 @@ def prepare_image(db, path, source, card_id, *, refresh=False, force=False, allo
         allow_cached_fallback and previous is not None and not same_source and not (refresh or force)
         and urlsplit(source).hostname == "images.ygoprodeck.com"
         and (urlsplit(previous["url"]).hostname == "img.yugipedia.com"
+             or previous["url"] == OFFICIAL_PREVIEWS.get(int(path.stem))
              or is_archive_source(previous["url"], int(path.stem)))
     )
     verified_stamp = (
@@ -218,7 +220,8 @@ def save_image(db, job, result):
         remember_image_stamp(db, job.path, digest, stamp)
     db.execute("DELETE FROM unavailable_images WHERE path = ?", (job.path.as_posix(),))
     host = urlsplit(job.source).hostname
-    provider = {"images.ygoprodeck.com": "YGOPRODeck", "img.yugipedia.com": "Yugipedia"}.get(host)
+    provider = {"images.ygoprodeck.com": "YGOPRODeck", "img.yugipedia.com": "Yugipedia",
+                "img.yugioh-card.com": "Konami"}.get(host)
     record_artwork_attempt(db, job.path, provider or host or "Local artwork",
                            "installed" if digest != job.digest else "already present")
     if (job.path.stem.isdecimal() and is_archive_source(job.source, int(job.path.stem))
@@ -296,7 +299,7 @@ def install_archive_fallback(db, card, job):
     return Outcome.REPLACED if job.digest else Outcome.SAVED
 
 
-def artwork_fallback(db, card, job, providers, *, gallery=None, recent=False):
+def artwork_fallback(db, card, job, providers, *, gallery=None, recent=False, allow_preview=None):
     for provider in providers:
         if provider == "local_artwork_sources":
             outcome = install_archive_fallback(db, card, job)
@@ -318,6 +321,22 @@ def artwork_fallback(db, card, job, providers, *, gallery=None, recent=False):
             continue
         if outcome is not None:
             return outcome
+    if allow_preview is None:
+        allow_preview = "yugipedia_verified" in providers
+    if (
+        allow_preview and not card.artwork
+        and card.card_id in OFFICIAL_PREVIEWS and not job.path.exists() and not job.path.is_symlink()
+    ):
+        try:
+            scan = official_preview_scan(card.card_id)
+            if scan is not None and not job.path.exists() and not job.path.is_symlink():
+                source, data = scan
+                with db:
+                    save_image(db, job._replace(source=source), (data, None, None))
+                detail(f"{file_link(job.path)} - {card_label(db, card.card_id)} (ID {card.card_id}) - used verified Konami preview. {source}")
+                return Outcome.SAVED
+        except (*IMAGE_ERRORS, Image.DecompressionBombError):
+            pass
     return None
 
 
@@ -339,7 +358,7 @@ def prepare_download(db, card, *, source=None, refresh=False):
     if isinstance(job, Outcome) or urlsplit(job.source).hostname != "images.ygoprodeck.com":
         return job
     primary = providers.index("ygoprodeck") if "ygoprodeck" in providers else len(providers)
-    outcome = artwork_fallback(db, card, job, providers[:primary])
+    outcome = artwork_fallback(db, card, job, providers[:primary], allow_preview=primary == len(providers) and "yugipedia_verified" in providers)
     if outcome is not None:
         return outcome
     return job if primary < len(providers) else Outcome.UNAVAILABLE
@@ -403,7 +422,8 @@ def artwork_after_primary_miss(db, card, job):
     if urlsplit(job.source).hostname != "images.ygoprodeck.com":
         return None
     providers = download_providers(card)
-    return artwork_fallback(db, card, job, providers[providers.index("ygoprodeck") + 1:])
+    return artwork_fallback(db, card, job, providers[providers.index("ygoprodeck") + 1:],
+                            allow_preview="yugipedia_verified" in providers)
 
 
 def download_image(db, card, *, source=None, refresh=False):

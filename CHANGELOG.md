@@ -2,6 +2,10 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.10.4
+
+- Add verified Konami extended-art previews for prerelease Ka Diabound and Burn Stream of Destruction. Prefer exact HD artwork and preserve custom art.
+
 ## 3.10.3
 
 - Retire ten verified full-card fallbacks after confirming exact YGOPRODeck coverage. Keep the Field Spell crop sources and update the Pinya Planet scan URL.

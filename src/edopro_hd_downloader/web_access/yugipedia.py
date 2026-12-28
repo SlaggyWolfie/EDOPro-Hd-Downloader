@@ -272,11 +272,12 @@ with files("edopro_hd_downloader").joinpath("verified-scans.toml").open("rb") as
 VERIFIED_SCANS = {int(code): scan["path"] for code, scan in _verified_manifest["cards"].items()}
 VERIFIED_ALIAS_IDS = {
     int(code) for code, scan in _verified_manifest["cards"].items() if scan.get("alternate", False)
-}
+} | {int(code) for code in _verified_manifest.get("official_previews", {})}
 CONFIRMED_EXTENDED = {
     scan["extended_printing"]: "File:" + scan["path"].rsplit("/", 1)[-1]
     for scan in _verified_manifest["cards"].values() if "extended_printing" in scan
 }
+OFFICIAL_PREVIEWS = {int(code): url for code, url in _verified_manifest.get("official_previews", {}).items()}
 VERIFIED_FIELD_CROPS = {int(code): crop for code, crop in _verified_manifest["field_crops"].items()}
 
 
@@ -290,6 +291,14 @@ def verified_card_scan(card_id):
         return None
     url = verified_scan_url(card_id)
     return url, card_scan(scan_bytes(url, make_request, headers=YUGIPEDIA_HEADERS), allow_small=True)
+
+
+def official_preview_scan(card_id):
+    url = OFFICIAL_PREVIEWS.get(card_id)
+    if not url or not config.artwork_provider_enabled("yugipedia_verified"):
+        return None
+    data = scan_bytes(url, make_request)
+    return url, card_scan(data, allow_small=True)
 
 
 def verified_field_crop(card_id):

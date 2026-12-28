@@ -24,12 +24,12 @@ from edopro_hd_downloader.constants import ID_CONVERSION, YGOPRODECK_CARDS_URL
 from edopro_hd_downloader.extended_art import download_extended_art
 from edopro_hd_downloader.prerelease_retirement import picture_index
 from edopro_hd_downloader.sync import read_catalogue, update_catalogue
-from edopro_hd_downloader.tracker import image_path, image_url, mark_unavailable, open_manifest, record_artwork_attempt
+from edopro_hd_downloader.tracker import image_path, image_record, image_url, mark_unavailable, open_manifest, record_artwork_attempt
 from edopro_hd_downloader.web_access.downloader import (
     ImageRequest, Outcome, artwork_fallback, card_request, save_image, transfer_image,
 )
 from edopro_hd_downloader.web_access.request_helper import DownloadPaused, make_request
-from edopro_hd_downloader.web_access.yugipedia import VERIFIED_SCANS, find_card_scan, verified_card_scan
+from edopro_hd_downloader.web_access.yugipedia import OFFICIAL_PREVIEWS, find_card_scan, official_preview_scan, verified_card_scan
 
 LOOKUP_WORKERS = 8
 NO_MATCH = "No card matching your query was found"
@@ -294,16 +294,22 @@ def upgrade_stock_aliases(requested, aliases):
             for path in pictures.get(code, ())
         ]
         for code, parent, path in progress_iter(candidates, "Checking existing alternate artwork"):
-            stock = stock_alias_image(db, code, path)
-            if stock is None:
-                continue
-            name = local_card_name(code)
-            if name == "name unavailable":
-                name = card_name(db, parent)
             try:
+                record = image_record(db, path)
+                preview = record and record["url"] == OFFICIAL_PREVIEWS.get(code)
+                stock = stock_alias_image(db, code, path)
+                if preview:
+                    local = path.read_bytes()
+                    if sha256(local).hexdigest() == record["digest"]:
+                        stock = local
+                if stock is None:
+                    continue
+                name = local_card_name(code)
+                if name == "name unavailable":
+                    name = card_name(db, parent)
                 replacement = find_stock_upgrade(db, code, parent, path, stock)
                 if replacement is None:
-                    detail(f"{file_link(path)} - {card_label(db, code, name)} (ID {code}) - stock EDOPro image kept. No verified HD replacement.")
+                    detail(f"{file_link(path)} - {card_label(db, code, name)} (ID {code}) - existing alternate image kept. No verified upgrade.")
                     continue
                 source, data = replacement
                 if path.suffix.lower() == ".png":
@@ -317,7 +323,7 @@ def upgrade_stock_aliases(requested, aliases):
                 with db:
                     job = ImageRequest(path, source, sha256(stock).hexdigest(), {})
                     save_image(db, job, (data, None, None))
-                detail(f"{file_link(path)} - {card_label(db, code, name)} (ID {code}) - replaced stock EDOPro alternate artwork. {source_link(source)}")
+                detail(f"{file_link(path)} - {card_label(db, code, name)} (ID {code}) - upgraded alternate artwork. {source_link(source)}")
             except (DownloadPaused, OSError, ValueError, KeyError, requests.RequestException, Image.DecompressionBombError):
                 continue
 
@@ -352,6 +358,12 @@ def find_stock_upgrade(db, code, parent, path, stock):
                 return scan
         except (OSError, ValueError, requests.RequestException):
             continue
+    try:
+        scan = official_preview_scan(code)
+        if scan is not None and larger(scan[1]):
+            return scan
+    except (OSError, ValueError, requests.RequestException):
+        pass
     return None
 
 

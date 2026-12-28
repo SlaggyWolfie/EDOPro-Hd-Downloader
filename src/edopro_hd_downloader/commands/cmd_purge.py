@@ -31,6 +31,7 @@ EDOPRO_FIELDS = "https://pics.projectignis.org:2096/field/{}.png"
 PROVIDERS = {
     "images.ygoprodeck.com": "YGOPRODeck",
     "img.yugipedia.com": "Yugipedia",
+    "img.yugioh-card.com": "Konami",
     "pics.projectignis.org": "EDOPro",
 }
 

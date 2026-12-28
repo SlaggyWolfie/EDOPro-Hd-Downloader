@@ -28,7 +28,7 @@ from edopro_hd_downloader.tracker import RETIRED_REASON, image_path, image_recor
 from edopro_hd_downloader.web_access.downloader import ImageRequest, Outcome, artwork_fallback, card_request
 from edopro_hd_downloader.web_access.placeholders import is_card_back
 from edopro_hd_downloader.web_access.request_helper import DownloadPaused
-from edopro_hd_downloader.web_access.yugipedia import CONFIRMED_EXTENDED, resolve_wiki_title
+from edopro_hd_downloader.web_access.yugipedia import CONFIRMED_EXTENDED, OFFICIAL_PREVIEWS, resolve_wiki_title
 
 DELTA_DATABASES = Path("repositories/delta-bagooska")
 TYPE_FIELD = 0x80000
@@ -168,6 +168,7 @@ def resolve_prerelease_batch(db, cards):
     except (OSError, sqlite3.Error) as error:
         print(f"Could not check local prerelease protections. {error}")
         replacements = {}
+    official = 0
     pictures = {}
     candidates = []
     sources = {}
@@ -221,7 +222,9 @@ def resolve_prerelease_batch(db, cards):
                 gallery=lambda: prerelease_gallery(db, card, entries, prerelease, matched_card),
             ) is not None:
                 installed = image_record(db, image_path(card))
-                if installed and installed["url"].startswith("https://img.yugipedia.com/"):
+                if installed and installed["url"] == OFFICIAL_PREVIEWS.get(card.card_id):
+                    official += 1
+                elif installed and installed["url"].startswith("https://img.yugipedia.com/"):
                     yugipedia += 1
                 else:
                     archived += 1
@@ -238,7 +241,7 @@ def resolve_prerelease_batch(db, cards):
                 )
     print(
         f"Prerelease artwork: {len(sources):,} YGOPRODeck sources matched, {yugipedia:,} from Yugipedia, "
-        f"{archived:,} from local artwork sources, {missing:,} without a match, "
+        f"{official:,} from verified Konami previews, {archived:,} from local artwork sources, {missing:,} without a match, "
         f"{superseded:,} skipped because the released artwork is already present."
     )
     if refreshed or unchanged or failed:
