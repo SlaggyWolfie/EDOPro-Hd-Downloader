@@ -80,36 +80,6 @@ path = "3/30/KingofBeastsRisenfromtheValleyofFlames-IMPH-JP-PScR.png"
 alternate = true
 extended_printing = "IMPH-JP048"
 
-[cards.101404010]
-path = "1/1a/InfernityDwarfZERO-PASO-JP-OP.png"
-
-[cards.101404011]
-path = "3/36/InfernityNecromancerZERO-PASO-JP-OP.png"
-
-[cards.101404012]
-path = "a/af/InfernityArchfiendZERO-PASO-JP-OP.png"
-
-[cards.101404013]
-path = "c/c3/InfernityDestroyerZERO-PASO-JP-OP.png"
-
-[cards.101404036]
-path = "a/ab/HundredEyesDragontheEyesoftheUnderworld-PASO-JP-OP.png"
-
-[cards.101404037]
-path = "4/4e/DarkTunerInfernityNightmare-PASO-JP-OP.png"
-
-[cards.101404038]
-path = "c/c8/EarthboundTitanCcapacApu-PASO-JP-OP.png"
-
-[cards.101404054]
-path = "c/ce/SatisfactionPride-PASO-JP-OP.png"
-
-[cards.101404055]
-path = "6/66/ZeroSatisfaction-PASO-JP-OP.png"
-
-[cards.101404074]
-path = "6/61/MaxSatisfaction-PASO-JP-OP.png"
-
 [cards.101404127]
 path = "2/29/BlueEyesChaosMAXIMUMDragon-PASO-JP-OP-EA.png"
 alternate = true
@@ -125,12 +95,13 @@ size = [480, 700]
 crop = [59, 130, 421, 492]
 
 [field_crops.101404054]
+path = "c/ce/SatisfactionPride-PASO-JP-OP.png"
 size = [480, 700]
 crop = [59, 130, 421, 492]
 
 
 [field_crops.101404056]
-path = "5/5b/Pi%C3%B1aPlanet-PASO-JP-OP.png"
+path = "b/b7/PinyaPlanet-PASO-JP-OP.png"
 size = [480, 700]
 crop = [59, 130, 421, 492]
 
