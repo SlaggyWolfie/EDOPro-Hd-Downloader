@@ -2,6 +2,16 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.11.0
+
+- Recognize prerelease artwork variants offset by 100 alongside the existing nearby ID checks.
+- Use verified Konami extended-art previews for Ka Diabound and Burn Stream of Destruction when higher-resolution exact artwork is unavailable. Preserve custom artwork and printing overrides.
+- Support the English Black Luster Soldier Normal Monster scan at EDOPro ID 10000100.
+- Retire ten full-card fallbacks now covered by YGOPRODeck. Keep the Field Spell crop fallbacks and update the Pinya Planet scan URL.
+- Exclude nine special-purpose token slots while keeping summoned tokens eligible.
+
+[Changes since 3.10.0](https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/compare/3.10.0...3.11.0)
+
 ## 3.10.5
 
 - Add a verified English Black Luster Soldier Normal Monster scan at EDOPro ID 10000100, separate from the Ritual Monster.

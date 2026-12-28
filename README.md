@@ -1,4 +1,4 @@
-# EDOPro HD Downloader 3.10.5
+# EDOPro HD Downloader 3.11.0
 
 Silly fork of NiiMiyo’s Python downloader for Project Ignis: EDOPro. It downloads full-card JPEGs and cropped Field Spell artwork from YGOPRODeck and Yugipedia.
 
@@ -42,13 +42,14 @@ The generated TOML includes an ordered `[artwork_sources]` table. By default, ne
 - Alternate-art discovery and printing overrides, with cleanup for card-back placeholders and Field Spell EXIF.
 - Portable configuration, existing EDOPro folder support, and a standalone Windows build.
 
-### Changes since 3.9.0
+### Changes since 3.10.0
 
-- `alltokens` resolves local aliases, reports missing art and known generators, and upgrades verified stock artwork while preserving custom art.
-- `reveal` selects images and Field Spell crops in the file manager, and artwork links open the files directly.
-- Artwork commands share repeated lookups and support card-site links by name.
+- Discover prerelease artwork variants offset by 100 alongside the existing nearby ID checks.
+- Use verified Konami extended-art previews for Ka Diabound and Burn Stream of Destruction when higher-resolution exact artwork is unavailable.
+- Support the English Black Luster Soldier Normal Monster printing under EDOPro ID `10000100`.
+- Skip special-purpose token IDs and keep verified Field Spell crop fallbacks.
 
-[3.10.0 release and Windows download](https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/releases/tag/3.10.0)
+[3.11.0 release and Windows download](https://github.com/SlaggyWolfie/EDOPro-Hd-Downloader/releases/tag/3.11.0)
 
 [Read the full changelog since NiiMiyo v2.3](CHANGELOG.md).
 
