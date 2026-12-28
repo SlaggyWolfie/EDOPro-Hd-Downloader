@@ -2,6 +2,10 @@
 
 This changelog covers the Silly fork from [NiiMiyo v2.3](https://github.com/NiiMiyo/EDOPro-Hd-Downloader/releases/tag/2.3). The numbered entries between tags document the changes that went into the next release.
 
+## 3.10.5
+
+- Add a verified English Black Luster Soldier Normal Monster scan at EDOPro ID 10000100, separate from the Ritual Monster.
+
 ## 3.10.4
 
 - Add verified Konami extended-art previews for prerelease Ka Diabound and Burn Stream of Destruction. Prefer exact HD artwork and preserve custom art.

@@ -6,6 +6,7 @@ from edopro_hd_downloader.card_identity import card_label
 from edopro_hd_downloader.session_log import file_link
 from edopro_hd_downloader import config
 from edopro_hd_downloader.card_identity import is_ignored_id, is_rush_id
+from edopro_hd_downloader.web_access.yugipedia import VERIFIED_STANDALONE_IDS
 from edopro_hd_downloader.commands.cmd_altarts import is_passcode, local_aliases, picture_ids
 from edopro_hd_downloader.commands.cmd_deck import download_deck
 from edopro_hd_downloader.commands.cmd_pre_errata import read_errata_cards
@@ -60,7 +61,7 @@ def alternate_candidates(catalogue, args):
             and not any(is_rush_id(value) or is_ignored_id(value) for value in (code, parent))
         }
     seeds |= {aliases[code] for code in seeds if code in aliases}
-    codes = seeds.copy() if ids else set()
+    codes = seeds.copy() if ids else {code for code in VERIFIED_STANDALONE_IDS if not is_ignored_id(code)}
     codes |= {code for code, parent in aliases.items() if parent in seeds}
     for record in catalogue:
         images = {image["id"] for image in record["images"]}

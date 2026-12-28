@@ -29,7 +29,7 @@ from edopro_hd_downloader.web_access.downloader import (
     ImageRequest, Outcome, artwork_fallback, card_request, save_image, transfer_image,
 )
 from edopro_hd_downloader.web_access.request_helper import DownloadPaused, make_request
-from edopro_hd_downloader.web_access.yugipedia import OFFICIAL_PREVIEWS, find_card_scan, official_preview_scan, verified_card_scan
+from edopro_hd_downloader.web_access.yugipedia import OFFICIAL_PREVIEWS, VERIFIED_STANDALONE_IDS, find_card_scan, official_preview_scan, verified_card_scan
 
 LOOKUP_WORKERS = 8
 NO_MATCH = "No card matching your query was found"
@@ -234,7 +234,8 @@ def install_missing_alternates(requested, unmatched, aliases):
     remaining = []
     with closing(open_manifest()) as db:
         selected = {row["passcode"] for row in db.execute("SELECT passcode FROM overrides")}
-        candidates = unmatched | {
+        standalone = VERIFIED_STANDALONE_IDS if requested is None else VERIFIED_STANDALONE_IDS & requested
+        candidates = unmatched | {code for code in standalone if not is_ignored_id(code)} | {
             code for code, parent in aliases.items()
             if (requested is None or code in requested or parent in requested)
             and not any(is_rush_id(value) or is_ignored_id(value) for value in (code, parent))
@@ -279,17 +280,15 @@ def install_missing_alternates(requested, unmatched, aliases):
 
 
 def upgrade_stock_aliases(requested, aliases):
-    if not aliases:
-        return
     pictures = picture_index(Path("pics"))
     historical = read_errata_cards()
     with closing(open_manifest()) as db:
         selected = {row["passcode"] for row in db.execute("SELECT passcode FROM overrides")}
         candidates = [
             (code, parent, path)
-            for code, parent in sorted(aliases.items())
+            for code, parent in sorted((aliases | dict.fromkeys(VERIFIED_STANDALONE_IDS)).items())
             if code not in historical and code not in selected
-            and not any(is_rush_id(value) or is_ignored_id(value) for value in (code, parent))
+            and not any(is_rush_id(value) or is_ignored_id(value) for value in (code, parent or code))
             and (requested is None or code in requested or parent in requested)
             for path in pictures.get(code, ())
         ]
@@ -305,7 +304,7 @@ def upgrade_stock_aliases(requested, aliases):
                 if stock is None:
                     continue
                 name = local_card_name(code)
-                if name == "name unavailable":
+                if name == "name unavailable" and parent is not None:
                     name = card_name(db, parent)
                 replacement = find_stock_upgrade(db, code, parent, path, stock)
                 if replacement is None:
@@ -349,11 +348,13 @@ def find_stock_upgrade(db, code, parent, path, stock):
                 scan = archive_scan(code)
             elif provider == "yugipedia_verified":
                 scan = verified_card_scan(code)
-            else:
+            elif parent is not None:
                 matcher = alias_artwork_matcher(code, parent, stock)
                 scan = find_card_scan(
                     db, local_card_name(parent), matches_artwork=lambda data: larger(data) and matcher(data)
                 ) if matcher else None
+            else:
+                continue
             if scan is not None and larger(scan[1]):
                 return scan
         except (OSError, ValueError, requests.RequestException):

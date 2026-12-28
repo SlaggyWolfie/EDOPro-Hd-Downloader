@@ -134,3 +134,5 @@ The downloader removes EXIF from newly fetched Field Spell JPEGs in `pics/field`
 In the sample checked for this project, full-card JPEGs contained no EXIF. Some crops had only a tiny block, while crops with embedded thumbnails saved several KiB each. Full-card JPEGs keep their original bytes.
 
 Verified Konami previews for Ka Diabound (`100466101`) and Burn Stream of Destruction (`101404169`) use the bundled verified-scans setting. The official previews are 240 × 350. The downloader tries exact artwork sources first and can use a preview to fill an empty slot or upgrade a smaller, byte-verified stock file. `alt` can upgrade an installed preview when a larger exact image becomes available. Custom images and printing overrides stay in place.
+
+Use `alt 10000100` to get the verified English Black Luster Soldier Normal Monster scan. EDOPro assigns this card an internal ID because the printing has no official password. The verified source can fill an empty slot or upgrade an exact stock image. The Ritual Monster has its own artwork slot.

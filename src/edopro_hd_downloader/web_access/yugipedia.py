@@ -270,9 +270,12 @@ def card_scan(data, *, field=False, allow_small=False):
 with files("edopro_hd_downloader").joinpath("verified-scans.toml").open("rb") as manifest:
     _verified_manifest = tomllib.load(manifest)
 VERIFIED_SCANS = {int(code): scan["path"] for code, scan in _verified_manifest["cards"].items()}
+VERIFIED_STANDALONE_IDS = {
+    int(code) for code, scan in _verified_manifest["cards"].items() if scan.get("standalone", False)
+}
 VERIFIED_ALIAS_IDS = {
     int(code) for code, scan in _verified_manifest["cards"].items() if scan.get("alternate", False)
-} | {int(code) for code in _verified_manifest.get("official_previews", {})}
+} | VERIFIED_STANDALONE_IDS | {int(code) for code in _verified_manifest.get("official_previews", {})}
 CONFIRMED_EXTENDED = {
     scan["extended_printing"]: "File:" + scan["path"].rsplit("/", 1)[-1]
     for scan in _verified_manifest["cards"].values() if "extended_printing" in scan

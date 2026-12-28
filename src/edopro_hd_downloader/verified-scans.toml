@@ -1,4 +1,9 @@
 # Vetted exact EDOPro IDs. Paths are relative to https://img.yugipedia.com/.
+# English Normal Monster printing. EDOPro assigns an internal ID because it has no password.
+[cards.10000100]
+path = "3/32/BlackLusterSoldier-25TH-EN-UR-LE.png"
+standalone = true
+
 [cards.38817296]
 path = "5/56/UltimateSky-UT01-JP-OP.png"
 alternate = true
